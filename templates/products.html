@@ -1,0 +1,804 @@
+{% extends "base.html" %}
+{% block title %}CommerAI: Məhsullarım{% endblock %}
+{% block head %}
+<style>
+.hidden { display: none !important; }
+
+.products-page { display: flex; flex-direction: column; gap: 1rem; font-family: var(--font-sans); }
+.page-header { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 0.75rem; }
+.page-header h1 { font-size: 1.5rem; font-weight: 700; margin: 0; color: var(--text); }
+.page-header p { font-size: 0.875rem; color: var(--text-3); margin: 0.25rem 0 0; }
+.page-actions { display: flex; flex-wrap: wrap; gap: 0.5rem; }
+
+.btn { padding: 0.5rem 0.95rem; border-radius: 0.65rem; font-size: 0.85rem; font-weight: 500; font-family: var(--font-sans); border: 1px solid var(--border); background: var(--surface); color: var(--text); cursor: pointer; text-decoration: none; display: inline-flex; align-items: center; justify-content: center; transition: background 0.15s ease; }
+.btn:hover { background: var(--surface-2); }
+.btn-primary { background: var(--primary); color: #fff; border-color: var(--primary); }
+.btn-primary:hover { background: var(--primary-dark); border-color: var(--primary-dark); }
+.btn-sm { padding: 0.25rem 0.7rem; font-size: 0.75rem; }
+
+.filter-bar { background: var(--surface); border: 1px solid var(--border); border-radius: 0.85rem; padding: 0.75rem; }
+.filter-row { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 0.5rem; }
+.filter-left { display: flex; flex-wrap: wrap; align-items: center; gap: 0.5rem; }
+
+.cat-wrapper { position: relative; }
+.cat-toggle { display: inline-flex; align-items: center; gap: 0.3rem; padding: 0.48rem 0.75rem; border-radius: 0.6rem; border: 1px solid var(--border); background: var(--surface); font-size: 0.85rem; font-family: var(--font-sans); cursor: pointer; color: var(--text); }
+.cat-toggle:hover { background: var(--surface-2); }
+.cat-toggle svg { width: 1rem; height: 1rem; }
+.cat-list { position: absolute; left: 0; top: 100%; margin-top: 0.3rem; width: 13rem; max-height: 16rem; overflow-y: auto; background: var(--surface); border: 1px solid var(--border); border-radius: 0.65rem; box-shadow: 0 8px 24px rgba(0,0,0,0.12); z-index: 30; padding: 0.25rem 0; }
+.cat-item { display: block; width: 100%; text-align: left; padding: 0.5rem 0.75rem; font-size: 0.85rem; font-family: var(--font-sans); background: none; border: none; cursor: pointer; color: var(--text); }
+.cat-item:hover { background: var(--surface-2); }
+.cat-item.active { background: var(--primary-soft); color: var(--primary); font-weight: 600; }
+
+.search-toggle { padding: 0.48rem; border-radius: 0.6rem; border: 1px solid var(--border); background: var(--surface); cursor: pointer; display: inline-flex; align-items: center; }
+.search-toggle:hover { background: var(--surface-2); }
+.search-toggle svg { width: 1.15rem; height: 1.15rem; color: var(--text); }
+.search-input { width: 9.5rem; padding: 0.48rem 0.75rem; border: 1px solid var(--border); border-radius: 0.6rem; background: var(--bg); color: var(--text); font-size: 0.85rem; font-family: var(--font-sans); }
+.search-input:focus { outline: 2px solid var(--primary); border-color: var(--primary); }
+@media (min-width: 640px) { .search-input { width: 14rem; } }
+
+.sort-select { padding: 0.48rem 0.75rem; border: 1px solid var(--border); border-radius: 0.6rem; background: var(--bg); color: var(--text); font-size: 0.85rem; font-family: var(--font-sans); }
+
+.product-grid { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 0.65rem; align-items: stretch; }
+@media (min-width: 640px) { .product-grid { gap: 1rem; } }
+@media (min-width: 1024px) { .product-grid { grid-template-columns: repeat(3, minmax(0, 1fr)); } }
+.product-card { display: flex; flex-direction: column; height: 100%; background: var(--surface); border: 1px solid var(--border); border-radius: 0.9rem; overflow: hidden; transition: border-color 0.15s ease; }
+.product-card:hover { border-color: var(--border-2); }
+.product-card.out-of-stock { opacity: 0.72; }
+.product-image { display: flex; align-items: center; justify-content: center; aspect-ratio: 1 / 1; padding: 0.65rem; background: var(--bg); overflow: hidden; text-decoration: none; }
+.product-image img { width: 100%; height: 100%; object-fit: contain; }
+.product-image.grayscale { filter: grayscale(1); }
+.product-image .placeholder { color: var(--text-3); font-size: 0.75rem; }
+.product-body { display: flex; flex-direction: column; flex: 1; gap: 0.4rem; padding: 0.8rem; }
+.product-title-row { display: flex; align-items: flex-start; justify-content: space-between; gap: 0.35rem; }
+.product-title { font-weight: 600; font-size: 0.88rem; line-height: 1.35; color: var(--text); text-decoration: none; overflow: hidden; display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; word-break: break-word; }
+.product-title:hover { text-decoration: underline; }
+.product-cat { flex-shrink: 0; font-size: 0.68rem; font-weight: 500; padding: 0.15rem 0.5rem; border-radius: 999px; background: var(--primary-soft); color: var(--primary); }
+.product-price { font-size: 1.02rem; font-weight: 700; color: var(--primary); margin: 0; }
+.product-desc { font-size: 0.76rem; color: var(--text-2); margin: 0; overflow: hidden; display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; word-break: break-word; }
+.product-footer { margin-top: auto; padding-top: 0.55rem; border-top: 1px solid var(--border); display: flex; flex-wrap: wrap; align-items: center; gap: 0.35rem; font-size: 0.7rem; }
+.badge { padding: 0.15rem 0.5rem; border-radius: 999px; background: var(--surface-2); color: var(--text-2); }
+.badge.out { color: var(--text-3); }
+.link-primary { color: var(--primary); text-decoration: none; background: none; border: none; padding: 0; cursor: pointer; font-size: inherit; font-family: var(--font-sans); font-weight: 500; }
+.link-primary:hover { text-decoration: underline; }
+.link-muted { color: var(--text-3); text-decoration: none; background: none; border: none; padding: 0; cursor: pointer; font-size: inherit; font-family: var(--font-sans); }
+.link-muted:hover { color: var(--text); text-decoration: underline; }
+.product-footer form { display: inline; }
+.product-footer .ml-auto { margin-left: auto; }
+
+.empty-state { padding: 2.5rem 1rem; text-align: center; background: var(--surface); border: 1px solid var(--border); border-radius: 0.85rem; color: var(--text-3); }
+
+.modal { position: fixed; inset: 0; z-index: 60; font-family: var(--font-sans); }
+.modal-backdrop { position: absolute; inset: 0; background: rgba(0,0,0,0.5); }
+.modal-content { position: relative; margin: 1.5rem auto; max-width: 42rem; max-height: 90vh; overflow-y: auto; background: var(--surface); border-radius: 0.9rem; box-shadow: 0 12px 32px rgba(0,0,0,0.25); padding: 1.1rem; }
+@media (min-width: 640px) { .modal-content { padding: 1.5rem; } }
+.modal-header { display: flex; align-items: center; justify-content: space-between; margin-bottom: 1rem; }
+.modal-header h2 { font-size: 1.125rem; font-weight: 700; margin: 0; color: var(--text); }
+.modal-close { font-size: 1.5rem; line-height: 1; padding: 0 0.5rem; background: none; border: none; cursor: pointer; color: var(--text); }
+
+.tabs { display: flex; border-bottom: 1px solid var(--border); margin-bottom: 0.75rem; }
+.tab { flex: 1; padding: 0.5rem 1rem; font-size: 0.875rem; font-weight: 500; font-family: var(--font-sans); background: none; border: none; border-bottom: 2px solid transparent; cursor: pointer; color: var(--text-3); }
+.tab:hover { color: var(--text); }
+.tab.active { border-bottom-color: var(--primary); color: var(--primary); }
+
+.pane { padding: 0.75rem; background: var(--bg); border: 1px solid var(--border); border-radius: 0.65rem; margin-bottom: 1rem; display: flex; flex-direction: column; gap: 0.5rem; }
+.pane-label { display: block; font-size: 0.875rem; font-weight: 500; color: var(--text); }
+.pane-row { display: flex; flex-direction: column; gap: 0.5rem; }
+@media (min-width: 640px) { .pane-row { flex-direction: row; } }
+.pane-hint { font-size: 0.75rem; color: var(--text-3); margin: 0; }
+.pane-status { font-size: 0.75rem; color: var(--text-3); margin: 0; }
+.text-input { width: 100%; padding: 0.625rem; border: 1px solid var(--border); border-radius: 0.55rem; background: var(--surface); color: var(--text); font-size: 0.875rem; font-family: var(--font-sans); box-sizing: border-box; }
+.text-input:focus { outline: 2px solid var(--primary); border-color: var(--primary); }
+.form-file { width: 100%; font-size: 0.875rem; font-family: var(--font-sans); color: var(--text-3); box-sizing: border-box; }
+.form-file::file-selector-button { margin-right: 0.75rem; padding: 0.5rem 1rem; border-radius: 0.5rem; border: 0; font-size: 0.875rem; font-weight: 500; font-family: var(--font-sans); background: var(--primary-soft); color: var(--primary); cursor: pointer; }
+.form-file::file-selector-button:hover { background: var(--primary-soft-2); }
+
+.crop-editor { margin-bottom: 1rem; padding: 0.75rem; background: var(--bg); border: 1px solid var(--border); border-radius: 0.65rem; display: flex; flex-direction: column; gap: 0.5rem; }
+.crop-header { display: flex; align-items: center; justify-content: space-between; gap: 0.5rem; }
+.crop-header p { font-size: 0.875rem; font-weight: 500; margin: 0; color: var(--text); }
+.crop-hint { font-size: 0.75rem; color: var(--text-3); }
+.crop-stage { position: relative; display: inline-block; max-width: 100%; border: 1px solid var(--border); border-radius: 0.5rem; overflow: hidden; cursor: crosshair; user-select: none; background: rgba(0,0,0,0.2); touch-action: none; }
+.crop-source { display: block; max-height: 260px; width: auto; pointer-events: none; }
+.crop-box { position: absolute; border: 2px solid var(--primary); background: var(--primary-soft-2); pointer-events: none; }
+.crop-actions { display: flex; flex-wrap: wrap; gap: 0.5rem; align-items: center; padding-top: 0.25rem; }
+
+.form-group { margin-bottom: 0.75rem; }
+.form-label { display: block; font-size: 0.875rem; font-weight: 500; margin-bottom: 0.25rem; color: var(--text); }
+.form-input, .form-textarea { width: 100%; padding: 0.625rem; background: var(--bg); border: 1px solid var(--border); border-radius: 0.55rem; color: var(--text); font-size: 0.875rem; font-family: var(--font-sans); box-sizing: border-box; }
+.form-input:focus, .form-textarea:focus { outline: 2px solid var(--primary); border-color: var(--primary); }
+.form-textarea { resize: vertical; min-height: 4rem; }
+.form-row { display: grid; grid-template-columns: 1fr; gap: 0.75rem; margin-bottom: 0.75rem; }
+@media (min-width: 640px) { .form-row { grid-template-columns: 1fr 1fr; } }
+.form-check { display: flex; align-items: center; gap: 0.5rem; font-size: 0.875rem; color: var(--text); }
+.form-check input { accent-color: var(--primary); }
+.form-actions { display: flex; justify-content: flex-end; gap: 0.5rem; padding-top: 0.5rem; }
+
+.preview-wrap { margin-top: 0.75rem; }
+.preview-img { height: 8rem; border-radius: 0.5rem; object-fit: contain; border: 1px solid var(--border); max-width: 100%; }
+</style>
+{% endblock %}
+
+{% block content %}
+<div class="products-page">
+    <div class="page-header">
+        <div>
+            <h1>Məhsullarım</h1>
+            <p>Mağazanız üçün məhsullar əlavə edin.</p>
+        </div>
+        <div class="page-actions">
+            <button type="button" id="copy-shop" class="btn">Mağaza linkini kopyala</button>
+            <a href="/shop/{{ shop_slug }}" target="_blank" rel="noopener" class="btn">Mağazaya bax</a>
+            <button type="button" id="open-add" class="btn btn-primary">+ Əlavə et</button>
+        </div>
+    </div>
+
+    {% if products %}
+    <div class="filter-bar">
+        <div class="filter-row">
+            <div class="filter-left">
+                <div class="cat-wrapper">
+                    <button id="cat-toggle" type="button" class="cat-toggle">
+                        <span id="cat-label">Kateqoriyalar</span>
+                        <svg fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M19 9l-7 7-7-7"/></svg>
+                    </button>
+                    <div id="cat-list" class="cat-list hidden">
+                        <button type="button" class="cat-item active" data-cat="__all__">Hamısı</button>
+                        {% for c in categories %}
+                        <button type="button" class="cat-item" data-cat="{{ c }}">{{ c }}</button>
+                        {% endfor %}
+                    </div>
+                </div>
+
+                <button id="search-toggle" type="button" class="search-toggle" aria-label="Axtarış">
+                    <svg fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M21 21l-4.35-4.35m0 0A7.5 7.5 0 1010.5 18a7.5 7.5 0 006.15-3.35z"/></svg>
+                </button>
+                <div id="search-wrap" class="hidden">
+                    <input id="search-input" type="text" placeholder="Məhsul axtar..." class="search-input">
+                </div>
+            </div>
+
+            <select id="sort-select" class="sort-select">
+                <option value="newest">Ən yenilər</option>
+                <option value="price-asc">Qiymət ↑</option>
+                <option value="price-desc">Qiymət ↓</option>
+                <option value="name-asc">Ad A-Z</option>
+            </select>
+        </div>
+    </div>
+
+    <div id="product-grid" class="product-grid">
+        {% for p in products %}
+        <article class="product-card {% if not p.in_stock %}out-of-stock{% endif %}"
+                 data-category="{{ p.category or 'Digər' }}"
+                 data-title="{{ p.title|lower }}"
+                 data-desc="{{ (p.description or '')|lower }}"
+                 data-price="{{ p.price if p.price is not none else '' }}"
+                 data-id="{{ p.id }}">
+            <a href="/p/{{ p.id }}" class="product-image {% if not p.in_stock %}grayscale{% endif %}">
+                {% if p.image_url %}
+                <img src="{{ p.image_url }}" alt="{{ p.title }}" loading="lazy">
+                {% else %}
+                <span class="placeholder">Şəkil yoxdur</span>
+                {% endif %}
+            </a>
+            <div class="product-body">
+                <div class="product-title-row">
+                    <a href="/p/{{ p.id }}" class="product-title">{{ p.title }}</a>
+                    <span class="product-cat">{{ p.category or 'Digər' }}</span>
+                </div>
+                {% if p.price is not none %}
+                <p class="product-price">{{ p.price }} ₼</p>
+                {% endif %}
+                {% if p.description %}
+                <p class="product-desc">{{ p.description }}</p>
+                {% endif %}
+                <div class="product-footer">
+                    {% if p.in_stock %}
+                    <span class="badge">Stokda var</span>
+                    {% else %}
+                    <span class="badge out">Stokda yoxdur</span>
+                    {% endif %}
+                    <form method="POST" action="/products/stock">
+                        <input type="hidden" name="product_id" value="{{ p.id }}">
+                        <input type="hidden" name="in_stock" value="{{ '0' if p.in_stock else '1' }}">
+                        <button type="submit" class="link-primary">{{ 'Yoxdur et' if p.in_stock else 'Var et' }}</button>
+                    </form>
+                    <button type="button" class="edit-product link-primary" data-edit-id="{{ p.id }}">Redaktə</button>
+                    <form method="POST" action="/products/delete" onsubmit="return confirm('Bu məhsul silinsin?')" class="ml-auto">
+                        <input type="hidden" name="product_id" value="{{ p.id }}">
+                        <button type="submit" class="link-muted">Sil</button>
+                    </form>
+                </div>
+            </div>
+        </article>
+        {% endfor %}
+    </div>
+    <div id="no-results" class="empty-state hidden">Axtarışa uyğun məhsul tapılmadı.</div>
+    <script id="products-data" type="application/json">{{ products|tojson }}</script>
+    {% else %}
+    <div class="empty-state">Hələ məhsul yoxdur. Yuxarıdakı “Əlavə et” düyməsi ilə başlayın.</div>
+    {% endif %}
+</div>
+
+<!-- Əlavə et / Redaktə pəncərəsi -->
+<div id="add-modal" class="modal hidden">
+    <div id="modal-backdrop" class="modal-backdrop"></div>
+    <div class="modal-content">
+        <div class="modal-header">
+            <h2 id="modal-title">Məhsul əlavə et</h2>
+            <button type="button" id="close-add" class="modal-close" aria-label="Bağla">×</button>
+        </div>
+
+        <div class="tabs">
+            <button type="button" id="tab-link" class="tab active">Link ilə əlavə et</button>
+            <button type="button" id="tab-image" class="tab">Şəkillə əlavə et</button>
+        </div>
+
+        <div id="pane-link" class="pane">
+            <label class="pane-label" for="ai-url">Məhsul linkini yapışdırın</label>
+            <div class="pane-row">
+                <input id="ai-url" type="url" placeholder="https://..." class="text-input">
+                <button id="ai-read" type="button" class="btn btn-primary">AI ilə oxu</button>
+            </div>
+            <p id="ai-status" class="pane-status"></p>
+        </div>
+
+        <div id="pane-image" class="pane hidden">
+            <label class="pane-label" for="ai-screenshot">Məhsul səhifəsinin ekran şəklini seçin</label>
+            <div class="pane-row">
+                <input id="ai-screenshot" type="file" accept="image/*" class="form-file">
+                <button id="ai-image-read" type="button" class="btn btn-primary">Şəkildən oxu</button>
+            </div>
+            <p class="pane-hint">İpucu: ekran şəklini <b>Ctrl+V</b> ilə də yapışdıra bilərsiniz. Yüklədikdən sonra şəklin üzərində istədiyiniz hissəni sürüşdürüb seçə bilərsiniz.</p>
+            <p id="ai-image-status" class="pane-status"></p>
+        </div>
+
+        <div id="crop-editor" class="crop-editor hidden">
+            <div class="crop-header">
+                <p>Şəkildən istədiyiniz hissəni seçin</p>
+                <span class="crop-hint">Siçanla / barmaqla sürüşdürün</span>
+            </div>
+            <div id="crop-stage" class="crop-stage">
+                <img id="crop-source" class="crop-source" alt="Ekran şəkli">
+                <div id="crop-box" class="crop-box"></div>
+            </div>
+            <div class="crop-actions">
+                <button type="button" id="crop-ai" class="btn btn-sm hidden">AI təklifi</button>
+                <button type="button" id="crop-full" class="btn btn-sm">Tam şəkil</button>
+                <span id="crop-status" class="pane-status"></span>
+            </div>
+        </div>
+
+        <form id="add-form" method="POST" action="/products" enctype="multipart/form-data">
+            <input type="hidden" id="p-id" name="product_id" value="">
+            <div class="form-group">
+                <label class="form-label" for="p-title">Məhsul adı</label>
+                <input id="p-title" name="title" type="text" required maxlength="200" class="form-input">
+            </div>
+            <div class="form-row">
+                <div>
+                    <label class="form-label" for="p-price">Qiymət (₼)</label>
+                    <input id="p-price" name="price" type="number" step="0.01" min="0" class="form-input">
+                </div>
+                <div>
+                    <label class="form-label" for="p-category">Kateqoriya</label>
+                    <input id="p-category" name="category" type="text" maxlength="50" list="cat-list-dl" placeholder="Məsələn: Geyim" class="form-input">
+                    <datalist id="cat-list-dl">
+                        {% for c in categories %}<option value="{{ c }}"></option>{% endfor %}
+                    </datalist>
+                </div>
+            </div>
+            <div class="form-group">
+                <label class="form-label" for="p-description">Açıqlama</label>
+                <textarea id="p-description" name="description" rows="3" maxlength="2000" class="form-textarea"></textarea>
+            </div>
+            <div class="form-row">
+                <div>
+                    <label class="form-label" for="p-image-url">Şəkil linki</label>
+                    <input id="p-image-url" name="image_url" type="text" placeholder="https://.../sekil.jpg və ya /static/uploads/..." class="form-input">
+                </div>
+                <div>
+                    <label class="form-label" for="p-image-file">və ya şəkil yüklə</label>
+                    <input id="p-image-file" name="image_file" type="file" accept="image/*" class="form-file">
+                </div>
+            </div>
+            <div id="p-preview-wrap" class="preview-wrap hidden">
+                <img id="p-preview" class="preview-img" alt="Ön izləmə">
+            </div>
+            <label class="form-check">
+                <input id="p-in-stock" type="checkbox" name="in_stock" value="1" checked>
+                <span>Stokda var</span>
+            </label>
+            <div class="form-actions">
+                <button type="button" id="cancel-add" class="btn">Ləğv et</button>
+                <button type="submit" class="btn btn-primary">Yadda saxla</button>
+            </div>
+        </form>
+    </div>
+</div>
+{% endblock %}
+
+{% block scripts %}
+<script>
+(function () {
+  const cards = Array.from(document.querySelectorAll('.product-card'));
+  const grid = document.getElementById('product-grid');
+  const noResults = document.getElementById('no-results');
+  let currentCategory = '__all__';
+  let searchQuery = '';
+  let sortBy = 'newest';
+
+  const catToggle = document.getElementById('cat-toggle');
+  const catList = document.getElementById('cat-list');
+  const catLabel = document.getElementById('cat-label');
+  const catItems = document.querySelectorAll('.cat-item');
+  const searchToggle = document.getElementById('search-toggle');
+  const searchWrap = document.getElementById('search-wrap');
+  const searchInput = document.getElementById('search-input');
+  const sortSelect = document.getElementById('sort-select');
+
+  if (catToggle && catList) {
+    catToggle.addEventListener('click', function (e) {
+      e.stopPropagation();
+      catList.classList.toggle('hidden');
+    });
+    document.addEventListener('click', function (e) {
+      if (!catList.contains(e.target) && e.target !== catToggle && !catToggle.contains(e.target)) {
+        catList.classList.add('hidden');
+      }
+    });
+  }
+
+  catItems.forEach(function (btn) {
+    btn.addEventListener('click', function () {
+      currentCategory = btn.dataset.cat;
+      catLabel.textContent = currentCategory === '__all__' ? 'Kateqoriyalar' : currentCategory;
+      catItems.forEach(function (b) { b.classList.remove('active'); });
+      btn.classList.add('active');
+      catList.classList.add('hidden');
+      applyFilterSort();
+    });
+  });
+
+  if (searchToggle && searchWrap) {
+    searchToggle.addEventListener('click', function () {
+      searchWrap.classList.toggle('hidden');
+      if (!searchWrap.classList.contains('hidden')) {
+        searchInput.focus();
+      } else {
+        searchInput.value = '';
+        searchQuery = '';
+        applyFilterSort();
+      }
+    });
+  }
+
+  if (searchInput) {
+    searchInput.addEventListener('input', function () {
+      searchQuery = searchInput.value.trim().toLowerCase();
+      applyFilterSort();
+    });
+  }
+
+  if (sortSelect) {
+    sortSelect.addEventListener('change', function () {
+      sortBy = sortSelect.value;
+      applyFilterSort();
+    });
+  }
+
+  function applyFilterSort() {
+    if (!cards.length) return;
+    const q = searchQuery;
+    const sorted = cards.slice().sort(function (a, b) {
+      if (sortBy === 'newest' || sortBy === 'oldest') {
+        const ia = Number(a.dataset.id || 0);
+        const ib = Number(b.dataset.id || 0);
+        return sortBy === 'newest' ? ib - ia : ia - ib;
+      }
+      if (sortBy === 'price-asc' || sortBy === 'price-desc') {
+        const pa = a.dataset.price === '' ? null : Number(a.dataset.price);
+        const pb = b.dataset.price === '' ? null : Number(b.dataset.price);
+        if (pa === null && pb === null) return 0;
+        if (pa === null) return 1;
+        if (pb === null) return -1;
+        return sortBy === 'price-asc' ? pa - pb : pb - pa;
+      }
+      if (sortBy === 'name-asc' || sortBy === 'name-desc') {
+        const na = a.dataset.title || '';
+        const nb = b.dataset.title || '';
+        return sortBy === 'name-asc' ? na.localeCompare(nb, 'az') : nb.localeCompare(na, 'az');
+      }
+      return 0;
+    });
+
+    let visible = 0;
+    sorted.forEach(function (card) {
+      const catMatch = currentCategory === '__all__' || card.dataset.category === currentCategory;
+      const textMatch = !q || (card.dataset.title || '').includes(q) || (card.dataset.desc || '').includes(q);
+      if (catMatch && textMatch) { card.classList.remove('hidden'); visible++; }
+      else { card.classList.add('hidden'); }
+      grid.appendChild(card);
+    });
+    if (noResults) noResults.classList.toggle('hidden', visible > 0);
+  }
+
+  const modal = document.getElementById('add-modal');
+  const modalTitle = document.getElementById('modal-title');
+  const addForm = document.getElementById('add-form');
+  const productIdInput = document.getElementById('p-id');
+  const titleInput = document.getElementById('p-title');
+  const priceInput = document.getElementById('p-price');
+  const categoryInput = document.getElementById('p-category');
+  const descInput = document.getElementById('p-description');
+  const inStockInput = document.getElementById('p-in-stock');
+  const aiStatus = document.getElementById('ai-status');
+  const aiImageStatus = document.getElementById('ai-image-status');
+  const cropStatus = document.getElementById('crop-status');
+
+  let PRODUCTS_MAP = {};
+  try {
+    const raw = document.getElementById('products-data');
+    if (raw) {
+      const arr = JSON.parse(raw.textContent || '[]');
+      arr.forEach(function (p) { PRODUCTS_MAP[String(p.id)] = p; });
+    }
+  } catch (e) {}
+
+  function openModal() { modal.classList.remove('hidden'); }
+  function closeModal() { modal.classList.add('hidden'); }
+
+  function resetModalState() {
+    aiStatus.textContent = '';
+    aiImageStatus.textContent = '';
+    cropStatus.textContent = '';
+    document.getElementById('ai-url').value = '';
+    aiScreenshotInput.value = '';
+    cropEditor.classList.add('hidden');
+    cropImage = null;
+    aiBboxPct = null;
+    currentBboxPct = null;
+    useCropFile = false;
+    submitting = false;
+    cropSource.removeAttribute('src');
+  }
+
+  function openAddModal() {
+    addForm.reset();
+    addForm.action = '/products';
+    modalTitle.textContent = 'Məhsul əlavə et';
+    productIdInput.value = '';
+    inStockInput.checked = true;
+    resetModalState();
+    showPreview('');
+    showTab('link');
+    openModal();
+  }
+
+  function openEditModal(p) {
+    addForm.reset();
+    addForm.action = '/products/update';
+    modalTitle.textContent = 'Məhsulu redaktə et';
+    productIdInput.value = p.id || '';
+    titleInput.value = p.title || '';
+    priceInput.value = (p.price !== null && p.price !== undefined) ? p.price : '';
+    categoryInput.value = p.category || '';
+    descInput.value = p.description || '';
+    inStockInput.checked = p.in_stock !== false;
+    resetModalState();
+    imageUrlInput.value = p.image_url || '';
+    showPreview(p.image_url || '');
+    showTab('link');
+    openModal();
+  }
+
+  document.getElementById('open-add').addEventListener('click', openAddModal);
+  document.getElementById('close-add').addEventListener('click', closeModal);
+  document.getElementById('cancel-add').addEventListener('click', closeModal);
+  document.getElementById('modal-backdrop').addEventListener('click', closeModal);
+
+  document.querySelectorAll('.edit-product').forEach(function (btn) {
+    btn.addEventListener('click', function () {
+      const p = PRODUCTS_MAP[String(btn.dataset.editId)];
+      if (p) openEditModal(p);
+    });
+  });
+
+  const tabLink = document.getElementById('tab-link');
+  const tabImage = document.getElementById('tab-image');
+  const paneLink = document.getElementById('pane-link');
+  const paneImage = document.getElementById('pane-image');
+
+  function showTab(name) {
+    if (name === 'link') {
+      tabLink.classList.add('active');
+      tabImage.classList.remove('active');
+      paneLink.classList.remove('hidden');
+      paneImage.classList.add('hidden');
+    } else {
+      tabImage.classList.add('active');
+      tabLink.classList.remove('active');
+      paneImage.classList.remove('hidden');
+      paneLink.classList.add('hidden');
+    }
+  }
+  tabLink.addEventListener('click', function () { showTab('link'); });
+  tabImage.addEventListener('click', function () { showTab('image'); });
+
+  const previewWrap = document.getElementById('p-preview-wrap');
+  const previewImg = document.getElementById('p-preview');
+  const imageUrlInput = document.getElementById('p-image-url');
+  const imageFileInput = document.getElementById('p-image-file');
+
+  function showPreview(src) {
+    if (!src) {
+      previewWrap.classList.add('hidden');
+      previewImg.removeAttribute('src');
+      return;
+    }
+    previewImg.src = src;
+    previewWrap.classList.remove('hidden');
+  }
+
+  const cropEditor = document.getElementById('crop-editor');
+  const cropStage = document.getElementById('crop-stage');
+  const cropSource = document.getElementById('crop-source');
+  const cropBox = document.getElementById('crop-box');
+  const cropAiBtn = document.getElementById('crop-ai');
+  const cropFullBtn = document.getElementById('crop-full');
+
+  let cropImage = null;
+  let aiBboxPct = null;
+  let currentBboxPct = null;
+  let isDragging = false;
+  let dragStart = null;
+  let useCropFile = false;
+  let submitting = false;
+
+  function renderCropBox() {
+    if (!currentBboxPct) { cropBox.style.display = 'none'; return; }
+    cropBox.style.display = 'block';
+    cropBox.style.left = currentBboxPct.left + '%';
+    cropBox.style.top = currentBboxPct.top + '%';
+    cropBox.style.width = currentBboxPct.width + '%';
+    cropBox.style.height = currentBboxPct.height + '%';
+  }
+
+  function bbox1000ToPct(bbox) {
+    if (!Array.isArray(bbox) || bbox.length !== 4) return null;
+    const xmin = Math.max(0, Math.min(1000, Number(bbox[0])));
+    const ymin = Math.max(0, Math.min(1000, Number(bbox[1])));
+    const xmax = Math.max(0, Math.min(1000, Number(bbox[2])));
+    const ymax = Math.max(0, Math.min(1000, Number(bbox[3])));
+    const w = xmax - xmin;
+    const h = ymax - ymin;
+    if (w < 30 || h < 30) return null;
+    return { left: xmin / 10, top: ymin / 10, width: w / 10, height: h / 10 };
+  }
+
+  function generateCropFile() {
+    return new Promise(function (resolve, reject) {
+      if (!cropImage || !currentBboxPct) { reject(new Error('Kəsmə sahəsi yoxdur')); return; }
+      const natW = cropImage.naturalWidth;
+      const natH = cropImage.naturalHeight;
+      const sx = Math.round(currentBboxPct.left / 100 * natW);
+      const sy = Math.round(currentBboxPct.top / 100 * natH);
+      const sw = Math.max(1, Math.round(currentBboxPct.width / 100 * natW));
+      const sh = Math.max(1, Math.round(currentBboxPct.height / 100 * natH));
+      const canvas = document.createElement('canvas');
+      canvas.width = sw;
+      canvas.height = sh;
+      const ctx = canvas.getContext('2d');
+      ctx.drawImage(cropImage, sx, sy, sw, sh, 0, 0, sw, sh);
+      canvas.toBlob(function (blob) {
+        if (!blob) { reject(new Error('Blob yaradılmadı')); return; }
+        resolve({ blob: blob, width: sw, height: sh });
+      }, 'image/jpeg', 0.92);
+    });
+  }
+
+  async function applyCropToForm() {
+    try {
+      const res = await generateCropFile();
+      const file = new File([res.blob], 'crop.jpg', { type: 'image/jpeg' });
+      const dt = new DataTransfer();
+      dt.items.add(file);
+      imageFileInput.files = dt.files;
+      imageUrlInput.value = '';
+      useCropFile = true;
+      showPreview(URL.createObjectURL(res.blob));
+      cropStatus.textContent = 'Seçilmiş şəkil hazırdır (' + res.width + '×' + res.height + ')';
+    } catch (e) { cropStatus.textContent = ''; }
+  }
+
+  function loadScreenshotIntoStage(file) {
+    const url = URL.createObjectURL(file);
+    const img = new Image();
+    img.onload = function () {
+      cropImage = img;
+      cropSource.src = url;
+      cropEditor.classList.remove('hidden');
+      if (!currentBboxPct) currentBboxPct = { left: 20, top: 15, width: 60, height: 70 };
+      renderCropBox();
+      applyCropToForm();
+    };
+    img.src = url;
+  }
+
+  function pointerToPct(evt) {
+    const rect = cropStage.getBoundingClientRect();
+    const x = Math.min(100, Math.max(0, (evt.clientX - rect.left) / rect.width * 100));
+    const y = Math.min(100, Math.max(0, (evt.clientY - rect.top) / rect.height * 100));
+    return { x: x, y: y };
+  }
+
+  cropStage.addEventListener('pointerdown', function (evt) {
+    if (!cropImage) return;
+    isDragging = true;
+    cropStage.setPointerCapture(evt.pointerId);
+    const p = pointerToPct(evt);
+    dragStart = p;
+    currentBboxPct = { left: p.x, top: p.y, width: 0, height: 0 };
+    renderCropBox();
+  });
+
+  cropStage.addEventListener('pointermove', function (evt) {
+    if (!isDragging || !dragStart) return;
+    const p = pointerToPct(evt);
+    const left = Math.min(dragStart.x, p.x);
+    const top = Math.min(dragStart.y, p.y);
+    const width = Math.abs(p.x - dragStart.x);
+    const height = Math.abs(p.y - dragStart.y);
+    currentBboxPct = { left: left, top: top, width: width, height: height };
+    renderCropBox();
+  });
+
+  cropStage.addEventListener('pointerup', function () {
+    if (!isDragging) return;
+    isDragging = false;
+    if (!currentBboxPct || currentBboxPct.width < 4 || currentBboxPct.height < 4) {
+      if (aiBboxPct) currentBboxPct = Object.assign({}, aiBboxPct);
+      renderCropBox();
+      return;
+    }
+    applyCropToForm();
+  });
+
+  cropFullBtn.addEventListener('click', function () {
+    currentBboxPct = { left: 0, top: 0, width: 100, height: 100 };
+    renderCropBox();
+    applyCropToForm();
+  });
+
+  cropAiBtn.addEventListener('click', function () {
+    if (aiBboxPct) {
+      currentBboxPct = Object.assign({}, aiBboxPct);
+      renderCropBox();
+      applyCropToForm();
+    }
+  });
+
+  imageFileInput.addEventListener('change', function () {
+    useCropFile = false;
+    const file = imageFileInput.files && imageFileInput.files[0];
+    if (file) showPreview(URL.createObjectURL(file));
+  });
+
+  imageUrlInput.addEventListener('input', function () {
+    showPreview(imageUrlInput.value.trim());
+  });
+
+  function fillForm(data) {
+    let filled = 0;
+    if (data.title) { titleInput.value = data.title; filled++; }
+    if (data.description) { descInput.value = data.description; filled++; }
+    if (data.price !== null && data.price !== undefined && data.price !== '') { priceInput.value = data.price; filled++; }
+    if (data.category) { categoryInput.value = data.category; filled++; }
+    if (data.image_url) { imageUrlInput.value = data.image_url; showPreview(data.image_url); filled++; }
+    return filled;
+  }
+
+  const aiBtn = document.getElementById('ai-read');
+  aiBtn.addEventListener('click', async function () {
+    const url = document.getElementById('ai-url').value.trim();
+    if (!url) { aiStatus.textContent = 'Link yazın.'; return; }
+    aiBtn.disabled = true;
+    aiStatus.textContent = 'Oxunur...';
+    try {
+      const response = await fetch('/products/ai-link', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/x-www-form-urlencoded' },
+        body: new URLSearchParams({ url: url }),
+      });
+      if (response.status === 401) { location.href = '/login'; return; }
+      let data = null;
+      try { data = await response.json(); } catch (parseError) { throw new Error('Server düzgün cavab qaytarmadı'); }
+      if (!response.ok || data.error) { aiStatus.textContent = (data && data.error) || 'Link oxunmadı.'; return; }
+      const filled = fillForm(data);
+      if (filled === 0) { aiStatus.textContent = 'Linkdən məlumat çıxarılmadı. “Şəkillə əlavə et” tabını sınayın.'; }
+      else { aiStatus.textContent = 'Məlumatlar dolduruldu (' + filled + ' sahə). Yoxlayıb dəyişə bilərsiniz.'; titleInput.scrollIntoView({ behavior: 'smooth', block: 'center' }); }
+    } catch (error) {
+      aiStatus.textContent = error.message || 'Xəta baş verdi. Yenidən yoxlayın.';
+    } finally { aiBtn.disabled = false; }
+  });
+
+  const aiImageBtn = document.getElementById('ai-image-read');
+  const aiScreenshotInput = document.getElementById('ai-screenshot');
+
+  async function sendScreenshot(file) {
+    if (!file) { aiImageStatus.textContent = 'Şəkil seçin və ya Ctrl+V ilə yapışdırın.'; return; }
+    currentBboxPct = null;
+    aiBboxPct = null;
+    cropAiBtn.classList.add('hidden');
+    loadScreenshotIntoStage(file);
+    aiImageBtn.disabled = true;
+    aiImageStatus.textContent = 'Şəkil oxunur...';
+    try {
+      const formData = new FormData();
+      formData.append('screenshot', file, file.name || 'screenshot.png');
+      const response = await fetch('/products/ai-image', { method: 'POST', body: formData });
+      if (response.status === 401) { location.href = '/login'; return; }
+      let data = null;
+      try { data = await response.json(); } catch (parseError) { throw new Error('Server düzgün cavab qaytarmadı'); }
+      if (!response.ok || data.error) { aiImageStatus.textContent = (data && data.error) || 'Şəkil oxunmadı.'; return; }
+      const filled = fillForm(data);
+      if (Array.isArray(data.bbox)) {
+        const pct = bbox1000ToPct(data.bbox);
+        if (pct) {
+          aiBboxPct = pct;
+          currentBboxPct = Object.assign({}, pct);
+          cropAiBtn.classList.remove('hidden');
+          renderCropBox();
+          applyCropToForm();
+        }
+      }
+      if (filled === 0) { aiImageStatus.textContent = 'Şəkildən məlumat çıxarılmadı.'; }
+      else { aiImageStatus.textContent = 'Şəkildən dolduruldu (' + filled + ' sahə). Şəklin üzərində istədiyiniz hissəni seçə bilərsiniz.'; titleInput.scrollIntoView({ behavior: 'smooth', block: 'center' }); }
+    } catch (error) {
+      aiImageStatus.textContent = error.message || 'Xəta baş verdi. Yenidən yoxlayın.';
+    } finally { aiImageBtn.disabled = false; }
+  }
+
+  aiImageBtn.addEventListener('click', function () {
+    const file = aiScreenshotInput.files && aiScreenshotInput.files[0];
+    sendScreenshot(file);
+  });
+
+  document.addEventListener('paste', function (event) {
+    if (modal.classList.contains('hidden')) return;
+    const items = (event.clipboardData && event.clipboardData.items) || [];
+    for (const item of items) {
+      if (item.type && item.type.indexOf('image') === 0) {
+        const file = item.getAsFile();
+        if (file) { event.preventDefault(); showTab('image'); sendScreenshot(file); break; }
+      }
+    }
+  });
+
+  addForm.addEventListener('submit', function (event) {
+    if (submitting) return;
+    if (useCropFile && cropImage && currentBboxPct) {
+      event.preventDefault();
+      submitting = true;
+      generateCropFile().then(function (res) {
+        const file = new File([res.blob], 'crop.jpg', { type: 'image/jpeg' });
+        const dt = new DataTransfer();
+        dt.items.add(file);
+        imageFileInput.files = dt.files;
+        addForm.submit();
+      }).catch(function () { submitting = false; addForm.submit(); });
+    }
+  });
+
+  const copyBtn = document.getElementById('copy-shop');
+  if (copyBtn) {
+    copyBtn.addEventListener('click', async function () {
+      const url = location.origin + '/shop/{{ shop_slug }}';
+      try {
+        await navigator.clipboard.writeText(url);
+        alert('Mağaza linki kopyalandı:\n' + url);
+      } catch (error) { prompt('Linki kopyalayın:', url); }
+    });
+  }
+})();
+</script>
+{% endblock %}

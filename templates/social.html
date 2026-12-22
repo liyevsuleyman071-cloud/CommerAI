@@ -1,0 +1,71 @@
+{% extends "base.html" %}
+{% block title %}CommerAI: Sosial şəbəkə (YouTube){% endblock %}
+{% block head %}
+<style>
+.social-page { max-width: 46rem; margin: 0 auto; display: flex; flex-direction: column; gap: 1rem; }
+.social-header h1 { font-size: 1.5rem; font-weight: 700; margin: 0; color: var(--text); }
+.social-header p { font-size: 0.875rem; color: var(--text-3); margin: 0.25rem 0 0; }
+.alert { padding: 0.75rem 1rem; border-radius: 0.65rem; font-size: 0.875rem; background: var(--surface-2); color: var(--text-2); }
+.social-card { background: var(--surface); border: 1px solid var(--border); border-radius: 0.9rem; padding: 1.35rem; display: flex; flex-direction: column; gap: 0.9rem; }
+.social-card h2 { font-size: 1.1rem; font-weight: 700; margin: 0; color: var(--text); }
+.social-card p { font-size: 0.875rem; color: var(--text-2); margin: 0; }
+.form-stack { display: flex; flex-direction: column; gap: 0.85rem; }
+.field-label { display: block; font-size: 0.85rem; font-weight: 500; margin-bottom: 0.3rem; color: var(--text); }
+.field-hint { display: block; font-size: 0.75rem; color: var(--text-3); margin-top: 0.25rem; }
+.field-input { width: 100%; padding: 0.625rem 0.75rem; border-radius: 0.6rem; border: 1px solid var(--border); background: var(--bg); color: var(--text); font-size: 0.875rem; font-family: var(--font-sans); box-sizing: border-box; }
+.field-input:focus { outline: 2px solid var(--primary); border-color: var(--primary); }
+.btn-row { display: flex; justify-content: flex-end; gap: 0.5rem; padding-top: 0.25rem; }
+.btn-primary { padding: 0.6rem 1.2rem; border-radius: 0.65rem; border: none; background: var(--primary); color: #fff; font-size: 0.875rem; font-weight: 600; font-family: var(--font-sans); cursor: pointer; }
+.btn-primary:hover { background: var(--primary-dark); }
+.status-box { padding: 0.85rem 1rem; border-radius: 0.65rem; background: var(--bg); border: 1px solid var(--border); font-size: 0.875rem; color: var(--text-2); display: flex; flex-direction: column; gap: 0.3rem; }
+.status-label { font-size: 0.75rem; color: var(--text-3); }
+</style>
+{% endblock %}
+
+{% block content %}
+<div class="social-page">
+    <div class="social-header">
+        <h1>Sosial şəbəkə — YouTube</h1>
+        <p>Ümumi YouTube hesab məlumatlarınızı buradan yadda saxlayın.</p>
+    </div>
+
+    {% if ok %}
+    <div class="alert">YouTube hesabı yeniləndi.</div>
+    {% elif err %}
+    <div class="alert">Məlumat saxlanarkən xəta baş verdi.</div>
+    {% endif %}
+
+    <div class="social-card">
+        <h2>YouTube hesabı</h2>
+        <p>Kanal adını / ID-sini və istəsəniz API açarını daxil edib saxlayın.</p>
+
+        <form method="POST" action="/social/youtube" class="form-stack">
+            <div>
+                <label for="yt-channel" class="field-label">YouTube kanal adı və ya ID</label>
+                <input id="yt-channel" name="youtube_channel" type="text" maxlength="255"
+                       value="{{ account.youtube_channel if account and account.youtube_channel else '' }}"
+                       placeholder="@kanal və ya UC..." class="field-input">
+                <span class="field-hint">Ümumi hesab məlumatı kimi bazada saxlanılır.</span>
+            </div>
+
+            <div>
+                <label for="yt-key" class="field-label">YouTube API açarı (istəyə bağlı)</label>
+                <input id="yt-key" name="youtube_api_key" type="password" maxlength="255"
+                       value="{{ account.youtube_api_key if account and account.youtube_api_key else '' }}"
+                       placeholder="AIza..." class="field-input">
+                <span class="field-hint">Sonrakı addımda şərhləri oxumaq və cavab vermək üçün istifadə olunacaq.</span>
+            </div>
+
+            <div class="btn-row">
+                <button type="submit" class="btn-primary">Yadda saxla</button>
+            </div>
+        </form>
+
+        <div class="status-box">
+            <span class="status-label">Cari vəziyyət</span>
+            <div><strong>Kanal:</strong> {{ account.youtube_channel if account and account.youtube_channel else "Qeyd edilməyib" }}</div>
+            <div><strong>API açarı:</strong> {{ "Əlavə edilib" if account and account.youtube_api_key else "Yoxdur" }}</div>
+        </div>
+    </div>
+</div>
+{% endblock %}

@@ -1,0 +1,370 @@
+"""Məhsullar: satıcının öz məhsulları, AI ilə link/şəkil oxuma, redaktə və public mağaza."""
+import re
+import uuid
+from pathlib import Path
+from urllib.parse import quote
+
+from fastapi import APIRouter, File, Form, Request, UploadFile
+from fastapi.responses import JSONResponse, PlainTextResponse, RedirectResponse
+
+from config import templates
+from database import (create_product, delete_product, get_product,
+                      get_products, get_user_by_slug, get_user_product,
+                      get_user_public, update_product, update_product_stock)
+from product_ai import read_product_link
+from product_image_ai import read_product_screenshot
+from security import get_user_id, too_many_attempts
+
+router = APIRouter()
+
+UPLOAD_DIR = Path(__file__).resolve().parent.parent / "static" / "uploads" / "products"
+ALLOWED_EXT = {".jpg", ".jpeg", ".png", ".webp", ".gif"}
+MAX_IMAGE_BYTES = 5 * 1024 * 1024
+MAX_SCREENSHOT_BYTES = 10 * 1024 * 1024
+
+
+def _parse_price(raw: str):
+    if raw is None:
+        return None
+    value = str(raw).strip().replace(",", ".")
+    if not value:
+        return None
+    try:
+        number = float(value)
+    except ValueError:
+        return None
+    return round(number, 2) if number >= 0 else None
+
+
+def _save_image(file: UploadFile) -> str | None:
+    if not file or not file.filename:
+        return None
+    ext = Path(file.filename).suffix.lower()
+    if ext not in ALLOWED_EXT:
+        raise ValueError("Şəkil formatı dəstəklənmir (jpg, png, webp, gif)")
+    data = file.file.read(MAX_IMAGE_BYTES + 1)
+    if not data:
+        return None
+    if len(data) > MAX_IMAGE_BYTES:
+        raise ValueError("Şəkil 5 MB-dan böyükdür")
+    UPLOAD_DIR.mkdir(parents=True, exist_ok=True)
+    name = f"{uuid.uuid4().hex}{ext}"
+    (UPLOAD_DIR / name).write_bytes(data)
+    return f"/static/uploads/products/{name}"
+
+
+def _whatsapp_digits(phone: str) -> str:
+    digits = re.sub(r"\D", "", phone or "")
+    if digits.startswith("994"):
+        return digits
+    if digits.startswith("0") and len(digits) == 10:
+        return "994" + digits[1:]
+    if len(digits) == 9:
+        return "994" + digits
+    return digits
+
+
+@router.get("/products")
+def products_page(request: Request):
+    user_id = get_user_id(request)
+    if not user_id:
+        return RedirectResponse("/login", status_code=303)
+
+    try:
+        products = get_products(user_id)
+        me = get_user_public(user_id)
+        shop_slug = (me.get("shop_slug") if me else None) or user_id
+    except Exception as error:
+        print("Məhsullar oxunmadı:", getattr(error, "message", error))
+        products = []
+        shop_slug = user_id
+
+    categories = sorted({(p.get("category") or "Digər") for p in products})
+    response = templates.TemplateResponse(
+        request=request, name="products.html",
+        context={"products": products, "categories": categories,
+                 "user_id": user_id, "shop_slug": shop_slug},
+    )
+    response.headers["Cache-Control"] = "no-store"
+    return response
+
+
+@router.post("/products")
+def add_product(
+    request: Request,
+    title: str = Form(),
+    description: str = Form(""),
+    price: str = Form(""),
+    category: str = Form(""),
+    image_url: str = Form(""),
+    in_stock: str | None = Form(None),
+    image_file: UploadFile | None = File(None),
+):
+    user_id = get_user_id(request)
+    if not user_id:
+        return PlainTextResponse("Daxil olmalısınız", status_code=401)
+
+    title = title.strip()[:200]
+    if len(title) < 2:
+        return PlainTextResponse("Məhsul adı ən azı 2 simvol olmalıdır", status_code=400)
+
+    description = description.strip()[:2000]
+    category = (category.strip() or "Digər")[:50]
+    image_url = image_url.strip()[:1000]
+    if image_url and not image_url.startswith(("http://", "https://", "/static/")):
+        image_url = ""
+
+    try:
+        saved_url = _save_image(image_file) if image_file else None
+    except ValueError as error:
+        return PlainTextResponse(str(error), status_code=400)
+
+    final_image = saved_url or image_url
+    in_stock_bool = in_stock == "1" if in_stock is not None else True
+
+    try:
+        create_product(user_id, title, description, _parse_price(price),
+                       final_image, category, in_stock_bool)
+    except Exception as error:
+        print("Məhsul saxlanmadı:", type(error).__name__)
+        return PlainTextResponse("Məhsul saxlanmadı, yenidən yoxlayın", status_code=500)
+
+    return RedirectResponse("/products", status_code=303)
+
+
+@router.post("/products/update")
+def update_product_view(
+    request: Request,
+    product_id: str = Form(),
+    title: str = Form(),
+    description: str = Form(""),
+    price: str = Form(""),
+    category: str = Form(""),
+    image_url: str = Form(""),
+    in_stock: str | None = Form(None),
+    image_file: UploadFile | None = File(None),
+):
+    user_id = get_user_id(request)
+    if not user_id:
+        return PlainTextResponse("Daxil olmalısınız", status_code=401)
+
+    try:
+        pid = int(product_id)
+    except ValueError:
+        return PlainTextResponse("Yanlış məhsul id-si", status_code=400)
+
+    existing = get_user_product(user_id, pid)
+    if not existing:
+        return PlainTextResponse("Məhsul tapılmadı", status_code=404)
+
+    title = title.strip()[:200]
+    if len(title) < 2:
+        return PlainTextResponse("Məhsul adı ən azı 2 simvol olmalıdır", status_code=400)
+
+    description = description.strip()[:2000]
+    category = (category.strip() or "Digər")[:50]
+    image_url = image_url.strip()[:1000]
+    if image_url and not image_url.startswith(("http://", "https://", "/static/")):
+        image_url = ""
+
+    try:
+        saved_url = _save_image(image_file) if image_file else None
+    except ValueError as error:
+        return PlainTextResponse(str(error), status_code=400)
+
+    final_image = saved_url or image_url or (existing.get("image_url") or "")
+    in_stock_bool = in_stock == "1" if in_stock is not None else False
+
+    try:
+        update_product(user_id, pid, title, description, _parse_price(price),
+                       final_image, category, in_stock_bool)
+    except Exception as error:
+        print("Məhsul yenilənmədi:", type(error).__name__)
+        return PlainTextResponse("Yenilənmədi, yenidən yoxlayın", status_code=500)
+
+    return RedirectResponse("/products", status_code=303)
+
+
+@router.post("/products/delete")
+def remove_product(request: Request, product_id: str = Form()):
+    user_id = get_user_id(request)
+    if not user_id:
+        return PlainTextResponse("Daxil olmalısınız", status_code=401)
+    try:
+        pid = int(product_id)
+    except ValueError:
+        return PlainTextResponse("Yanlış məhsul id-si", status_code=400)
+    try:
+        delete_product(user_id, pid)
+    except Exception as error:
+        print("Məhsul silinmədi:", type(error).__name__)
+        return PlainTextResponse("Silinmədi, yenidən yoxlayın", status_code=500)
+    return RedirectResponse("/products", status_code=303)
+
+
+@router.post("/products/stock")
+def toggle_stock(request: Request, product_id: str = Form(), in_stock: str = Form()):
+    """Satıcı məhsulun stok vəziyyətini dəyişir."""
+    user_id = get_user_id(request)
+    if not user_id:
+        return PlainTextResponse("Daxil olmalısınız", status_code=401)
+    try:
+        pid = int(product_id)
+    except ValueError:
+        return PlainTextResponse("Yanlış məhsul id-si", status_code=400)
+    try:
+        update_product_stock(user_id, pid, in_stock == "1")
+    except Exception as error:
+        print("Stok yenilənmədi:", type(error).__name__)
+        return PlainTextResponse("Yenilənmədi, yenidən yoxlayın", status_code=500)
+    return RedirectResponse("/products", status_code=303)
+
+
+@router.get("/p/{product_id}")
+def product_detail(request: Request, product_id: int):
+    """Məhsulun öz səhifəsi (public)."""
+    try:
+        product = get_product(product_id)
+    except Exception as error:
+        print("Məhsul oxunmadı:", type(error).__name__)
+        product = None
+
+    if not product:
+        return templates.TemplateResponse(
+            request=request, name="product_detail.html",
+            context={"product": None, "seller": None, "whatsapp_url": "", "shop_url": "/"},
+            status_code=404,
+        )
+
+    seller = None
+    whatsapp = ""
+    try:
+        seller = get_user_public(product["user_id"])
+        if seller:
+            whatsapp = _whatsapp_digits(seller.get("phone") or "")
+    except Exception as error:
+        print("Satıcı oxunmadı:", type(error).__name__)
+
+    base = str(request.base_url).rstrip("/")
+    product_url = f"{base}/p/{product['id']}"
+
+    og_image = (product.get("image_url") or "").strip()
+    if og_image and not og_image.startswith(("http://", "https://")):
+        og_image = base + og_image if og_image.startswith("/") else base + "/" + og_image
+
+    whatsapp_url = ""
+    if whatsapp:
+        msg = f"Salam! Bu məhsul haqqında məlumat almaq istəyirəm:\n📦 {product['title']}"
+        if product.get("price") is not None:
+            msg += f"\n💰 {product['price']} ₼"
+        msg += f"\n🔗 {product_url}"
+        whatsapp_url = f"https://wa.me/{whatsapp}?text={quote(msg)}"
+
+    shop_key = (seller.get("shop_slug") if seller else None) or product["user_id"]
+    shop_url = f"/shop/{shop_key}"
+
+    response = templates.TemplateResponse(
+        request=request, name="product_detail.html",
+        context={
+            "product": product,
+            "seller": seller,
+            "whatsapp_url": whatsapp_url,
+            "og_image": og_image,
+            "og_url": product_url,
+            "shop_url": shop_url,
+        },
+    )
+    response.headers["Cache-Control"] = "no-store"
+    return response
+
+
+@router.post("/products/ai-link")
+def ai_link(request: Request, url: str = Form()):
+    user_id = get_user_id(request)
+    if not user_id:
+        return JSONResponse({"error": "Daxil olmalısınız"}, status_code=401)
+
+    if too_many_attempts(f"ailink:{user_id}", limit=10, window=60):
+        return JSONResponse({"error": "Çox tez-tez sorğu göndərirsiniz. Bir az gözləyin."}, status_code=429)
+
+    url = url.strip()
+    if not url:
+        return JSONResponse({"error": "Link boşdur"}, status_code=400)
+
+    try:
+        result = read_product_link(url)
+    except Exception as error:
+        print("AI link xətası:", type(error).__name__, error)
+        return JSONResponse({"error": "Link oxunarkən xəta baş verdi. Əl ilə doldurun."}, status_code=500)
+    return JSONResponse(result)
+
+
+@router.post("/products/ai-image")
+async def ai_image(request: Request, screenshot: UploadFile = File(...)):
+    """Screenshot-dan Vision AI ilə məhsul məlumatı oxuyur."""
+    user_id = get_user_id(request)
+    if not user_id:
+        return JSONResponse({"error": "Daxil olmalısınız"}, status_code=401)
+
+    if too_many_attempts(f"aiimg:{user_id}", limit=10, window=60):
+        return JSONResponse({"error": "Çox tez-tez sorğu göndərirsiniz. Bir az gözləyin."}, status_code=429)
+
+    data = await screenshot.read()
+    if not data:
+        return JSONResponse({"error": "Şəkil boşdur"}, status_code=400)
+    if len(data) > MAX_SCREENSHOT_BYTES:
+        return JSONResponse({"error": "Şəkil 10 MB-dan böyükdür"}, status_code=400)
+
+    try:
+        result = read_product_screenshot(data)
+    except Exception as error:
+        print("AI şəkil xətası:", type(error).__name__, error)
+        return JSONResponse({"error": "Şəkil oxunarkən xəta baş verdi. Əl ilə doldurun."}, status_code=500)
+    return JSONResponse(result)
+
+
+def _render_public_shop(request: Request, shop_key: str):
+    try:
+        seller = get_user_by_slug(shop_key) or get_user_public(shop_key)
+        products = get_products(seller["id"]) if seller else []
+    except Exception as error:
+        print("Mağaza oxunmadı:", type(error).__name__)
+        seller = None
+        products = []
+
+    if not seller:
+        return templates.TemplateResponse(
+            request=request, name="user_products.html",
+            context={"seller": None, "products": [], "categories": [],
+                     "whatsapp": "", "shop_url_full": ""},
+            status_code=404,
+        )
+
+    categories = sorted({(p.get("category") or "Digər") for p in products})
+    whatsapp = _whatsapp_digits(seller.get("phone") or "")
+    base = str(request.base_url).rstrip("/")
+    slug = seller.get("shop_slug") or seller["id"]
+    shop_url_full = f"{base}/shop/{slug}"
+
+    response = templates.TemplateResponse(
+        request=request, name="user_products.html",
+        context={
+            "seller": seller,
+            "products": products,
+            "categories": categories,
+            "whatsapp": whatsapp,
+            "shop_url_full": shop_url_full,
+        },
+    )
+    response.headers["Cache-Control"] = "no-store"
+    return response
+
+
+@router.get("/shop/{shop_key}")
+def public_shop(request: Request, shop_key: str):
+    return _render_public_shop(request, shop_key)
+
+
+@router.get("/user_products/{shop_key}")
+def public_products(request: Request, shop_key: str):
+    return _render_public_shop(request, shop_key)

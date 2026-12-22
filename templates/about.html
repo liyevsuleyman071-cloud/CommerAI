@@ -1,0 +1,52 @@
+{% extends "base.html" %}
+{% block title %}CommerAI: Haqqımızda{% endblock %}
+{% block head %}
+<style>
+.about-page { max-width: 48rem; margin: 0 auto; padding: 1.5rem 0.5rem; color: var(--text); }
+.about-page h1 { font-size: 1.9rem; font-weight: 700; margin: 0 0 1rem; }
+.about-page h2 { font-size: 1.25rem; font-weight: 600; margin: 1.5rem 0 0.75rem; }
+.about-page p { color: var(--text-2); line-height: 1.65; margin: 0 0 1rem; }
+.about-page ul { list-style: disc; padding-left: 1.5rem; margin: 0 0 1rem; }
+.about-page li { color: var(--text-2); line-height: 1.65; margin: 0 0 0.3rem; }
+.about-page a { color: var(--primary); text-decoration: none; font-weight: 500; }
+.about-page a:hover { text-decoration: underline; }
+.about-page .muted li, .about-page .muted { color: var(--text-3); }
+</style>
+{% endblock %}
+{% block content %}
+<section class="about-page">
+    <h1>Haqqımızda</h1>
+    <p>CommerAI kiçik satıcıların öz məhsul kataloqunu yaratması və paylaşması üçün platformadır. Reseller-lər, Instagram səhifələri və kiçik mağazalar üçün nəzərdə tutulub.</p>
+
+    <h2>Nə edirik?</h2>
+    <ul>
+        <li>Məhsul linkini AI ilə oxuyub Azərbaycanca kart hazırlayırıq (ad, qiymət, açıqlama, kateqoriya, şəkil).</li>
+        <li>Məhsul ekran şəklindən məlumatı oxuyuruq (Vision AI), şəkli saytda kəsirik.</li>
+        <li>Hər satıcıya unikal mağaza linki veririk — kateqoriya, axtarış, sıralama ilə.</li>
+        <li>Alıcı səbət yığır, WhatsApp ilə satıcıya sifariş göndərir. Saytda kart ödənişi yoxdur.</li>
+        <li>Satıcı üçün AI köməkçi: məhsullar haqqında suallar, internet axtarışı, link oxuma.</li>
+    </ul>
+
+    <h2>Niyə CommerAI?</h2>
+    <ul>
+        <li>Azərbaycanda kiçik satıcılar üçün nəzərdə tutulmuş AI əsaslı kataloq platforması.</li>
+        <li>Kart ödənişi tələb etmir — sifarişlər WhatsApp ilə gedir, bu Azərbaycan bazarına uyğundur.</li>
+        <li>Məhsul kartını əl ilə yazmaq lazım deyil — AI linkdən və ya şəkildən oxuyur.</li>
+        <li>Pulsuz başlamaq mümkündür.</li>
+    </ul>
+
+    <h2>İnkişaf mərhələsi</h2>
+    <p>Layihə aktiv inkişaf mərhələsindədir. Növbəti addımlar:</p>
+    <ul class="muted">
+        <li>Telefon nömrəsinin təsdiqi (SMS / WhatsApp OTP)</li>
+        <li>Kart ödənişi (gələcəkdə)</li>
+        <li>Rəylər və reytinq</li>
+        <li>Mərkəzi kataloq (bütün satıcıların məhsulları bir yerdə)</li>
+    </ul>
+
+    <p>
+        <a href="/signup">Qeydiyyatdan keç</a> və ya
+        <a href="/login">daxil ol</a>.
+    </p>
+</section>
+{% endblock %}

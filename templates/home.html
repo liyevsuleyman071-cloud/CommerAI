@@ -1,0 +1,89 @@
+{% extends "base.html" %}
+{% block title %}CommerAI: Ana səhifə{% endblock %}
+{% block head %}
+<style>
+.home-hero { max-width: 64rem; margin: 0 auto; padding: 2.25rem 1rem 1.5rem; text-align: center; }
+.home-hero h1 { font-size: clamp(1.85rem, 4vw, 2.7rem); font-weight: 700; margin: 0 0 1rem; color: var(--text); }
+.home-hero p { color: var(--text-2); max-width: 42rem; margin: 0 auto; line-height: 1.65; font-size: 1rem; }
+.home-actions { display: flex; flex-wrap: wrap; justify-content: center; gap: 0.75rem; margin-top: 1.5rem; }
+.btn { display: inline-flex; align-items: center; justify-content: center; padding: 0.7rem 1.45rem; border-radius: 0.75rem; font-size: 0.92rem; font-weight: 500; text-decoration: none; border: 1px solid var(--border); background: var(--surface); color: var(--text); cursor: pointer; transition: background 0.15s ease; }
+.btn:hover { background: var(--surface-2); }
+.btn-primary { background: var(--primary); color: #fff; border-color: var(--primary); }
+.btn-primary:hover { background: var(--primary-dark); border-color: var(--primary-dark); }
+
+.section { max-width: 72rem; margin: 0 auto; padding: 2rem 1rem; }
+.section-narrow { max-width: 56rem; }
+.section-title { font-size: 1.5rem; font-weight: 700; text-align: center; margin: 0 0 1.5rem; color: var(--text); }
+.feature-grid { display: grid; gap: 1rem; grid-template-columns: 1fr; }
+@media (min-width: 640px) { .feature-grid { grid-template-columns: repeat(2, 1fr); } }
+@media (min-width: 1024px) { .feature-grid { grid-template-columns: repeat(3, 1fr); } }
+.feature-card { padding: 1.35rem; border-radius: 0.9rem; background: var(--surface); border: 1px solid var(--border); }
+.feature-card h3 { font-weight: 600; margin: 0 0 0.5rem; color: var(--text); font-size: 1.02rem; }
+.feature-card p { margin: 0; font-size: 0.875rem; color: var(--text-2); line-height: 1.55; }
+
+.steps { list-style: none; padding: 0; margin: 0; display: flex; flex-direction: column; gap: 0.85rem; color: var(--text-2); }
+.steps li { display: flex; gap: 0.75rem; line-height: 1.6; background: var(--surface); border: 1px solid var(--border); border-radius: 0.8rem; padding: 0.85rem 1rem; }
+.steps .num { font-weight: 700; color: var(--primary); flex-shrink: 0; }
+.steps-cta { text-align: center; margin-top: 2rem; }
+</style>
+{% endblock %}
+{% block content %}
+<section class="home-hero">
+    <h1>Satıcıların işini asanlaşdırırıq</h1>
+    <p>Linki yapışdır, AI məhsul kartını Azərbaycanca hazırlasın. Öz mağaza linkini paylaş, alıcı səbət yığıb WhatsApp ilə sifariş etsin.</p>
+    <div class="home-actions">
+        {% if logged_in %}
+        <a href="/products" class="btn btn-primary">Məhsullarıma keç</a>
+        <a href="/chat" class="btn">AI köməkçi</a>
+        {% else %}
+        <a href="/signup" class="btn btn-primary">Pulsuz başla</a>
+        <a href="/login" class="btn">Giriş</a>
+        {% endif %}
+    </div>
+</section>
+
+<section class="section">
+    <h2 class="section-title">Nə edə bilərsən?</h2>
+    <div class="feature-grid">
+        <div class="feature-card">
+            <h3>Link ilə məhsul əlavə et</h3>
+            <p>Temu, Trendyol, Faberlic və s. saytlardan linki yapışdır — AI ad, qiymət, açıqlama, kateqoriya və şəkli 1 dəqiqədə Azərbaycanca hazırlayır.</p>
+        </div>
+        <div class="feature-card">
+            <h3>Şəkildən oxu</h3>
+            <p>Məhsul səhifəsinin ekran şəklini yüklə (və ya Ctrl+V ilə yapışdır) — AI məlumatı oxuyur, şəkli saytda özün kəsirsən.</p>
+        </div>
+        <div class="feature-card">
+            <h3>Öz mağazan</h3>
+            <p>Unikal mağaza linki (/shop/...). Kateqoriyalar, axtarış və sıralama ilə alıcı rahat tapır.</p>
+        </div>
+        <div class="feature-card">
+            <h3>WhatsApp ilə sifariş</h3>
+            <p>Alıcı səbət yığır, "WhatsApp ilə sifariş et" düyməsi hazır mesajla açılır. Kart ödənişi lazım deyil.</p>
+        </div>
+        <div class="feature-card">
+            <h3>AI köməkçi</h3>
+            <p>Məhsulların haqqında suallar ver ("ən bahalı hansıdır?", "neçə saatım var?"), internetdə axtarış et.</p>
+        </div>
+        <div class="feature-card">
+            <h3>Paylaşma</h3>
+            <p>Mağaza və məhsul linklərini WhatsApp, Telegram, Facebook, X, LinkedIn, Reddit ilə paylaş.</p>
+        </div>
+    </div>
+</section>
+
+<section class="section section-narrow">
+    <h2 class="section-title">Necə işləyir?</h2>
+    <ol class="steps">
+        <li><span class="num">1.</span><span>Qeydiyyatdan keç və ya daxil ol.</span></li>
+        <li><span class="num">2.</span><span>/products səhifəsində "+ Əlavə et" — link yapışdır və ya ekran şəklini yüklə.</span></li>
+        <li><span class="num">3.</span><span>Mağaza linkini (/profile-də görünür) Instagram və WhatsApp-da paylaş.</span></li>
+        <li><span class="num">4.</span><span>Alıcı mağazaya baxır, səbət yığır, WhatsApp-da sənə yazır.</span></li>
+    </ol>
+    {% if not logged_in %}
+    <div class="steps-cta">
+        <a href="/signup" class="btn btn-primary">Pulsuz başla</a>
+    </div>
+    {% endif %}
+</section>
+{% endblock %}

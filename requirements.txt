@@ -1,0 +1,14 @@
+fastapi
+uvicorn
+jinja2
+python-multipart
+supabase
+bcrypt
+langchain_core
+langchain_groq
+langgraph
+httpx
+beautifulsoup4
+curl_cffi
+pillow
+ddgs

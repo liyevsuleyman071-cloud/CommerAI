@@ -1,0 +1,98 @@
+"""chat.html üçün: çat səhifəsi və mesaj göndərmək. Yalnız daxil olanlar üçün."""
+from fastapi import APIRouter, Form, Request
+from fastapi.responses import PlainTextResponse, RedirectResponse, StreamingResponse
+
+from agent import stream_agent
+from config import templates
+from database import clear_history, get_history, save_message
+from security import check_rate, get_user_id
+
+router = APIRouter()
+
+# Mesaj limitləri: dəqiqədə 10, saatda 20, gündə 100
+SEND_LIMITS = [(10, 60), (20, 3600), (100, 86400)]
+LIMIT_MESSAGES = {
+    "minute": "Çox sürətli yazırsınız. Bir az gözləyin.",
+    "hour": "Saatlıq mesaj limitinə çatdınız (20 mesaj). Bir az sonra yoxlayın.",
+    "day": "Gündəlik mesaj limitinə çatdınız (100 mesaj). Sabah davam edin.",
+}
+
+
+@router.get("/chat")
+def chat_page(request: Request):
+    user_id = get_user_id(request)
+    if not user_id:
+        return RedirectResponse("/login", status_code=303)
+
+    try:
+        history = get_history(user_id)
+    except Exception as error:
+        print("Tarixçə oxunmadı:", type(error).__name__)
+        history = []
+
+    response = templates.TemplateResponse(
+        request=request, name="chat.html", context={"history": history}
+    )
+    response.headers["Cache-Control"] = "no-store"
+    return response
+
+
+@router.post("/send")
+def send_message(request: Request, message: str = Form()):
+    """Cavabı düz mətn axını kimi göndərir. Səhifədəki JavaScript onu parça-parça oxuyur."""
+    user_id = get_user_id(request)
+    if not user_id:
+        return PlainTextResponse("Daxil olmalısınız", status_code=401)
+
+    message = message.strip()[:2000]
+    if not message:
+        return PlainTextResponse("")
+
+    limited, reason = check_rate(f"send:{user_id}", SEND_LIMITS)
+    if limited:
+        return PlainTextResponse(
+            LIMIT_MESSAGES.get(reason, "Çox mesaj göndərdiniz."),
+            status_code=429,
+        )
+
+    base_url = str(request.base_url).rstrip("/")
+
+    def generate():
+        parts = []
+        try:
+            history = get_history(user_id, limit=10)
+            for piece in stream_agent(user_id, base_url, history, message):
+                parts.append(piece)
+                yield piece
+        except Exception as error:
+            print("Agent xətası:", type(error).__name__, error)
+            yield ("\n\n[Cavab yarımçıq qaldı]" if parts
+                   else "Hazırda cavab verə bilmirəm, bir az sonra yoxlayın.")
+            return
+
+        answer = "".join(parts).strip()
+        if answer:
+            try:
+                save_message(user_id, message, answer)
+            except Exception as error:
+                print("Mesaj saxlanmadı:", type(error).__name__)
+
+    return StreamingResponse(
+        generate(),
+        media_type="text/plain; charset=utf-8",
+        headers={"Cache-Control": "no-cache", "X-Accel-Buffering": "no"},
+    )
+
+
+@router.post("/chat/clear")
+def clear_chat(request: Request):
+    """Söhbəti təmizləyir: yalnız daxil olmuş istifadəçinin öz mesajları silinir."""
+    user_id = get_user_id(request)
+    if not user_id:
+        return PlainTextResponse("Daxil olmalısınız", status_code=401)
+    try:
+        clear_history(user_id)
+    except Exception as error:
+        print("Söhbət silinmədi:", type(error).__name__)
+        return PlainTextResponse("Silinmədi, yenidən yoxlayın", status_code=500)
+    return PlainTextResponse("")

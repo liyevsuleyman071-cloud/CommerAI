@@ -1,0 +1,44 @@
+<button type="button" class="share-btn native-share-trigger" data-url="{{ share_url }}" data-title="{{ share_title }}">
+  <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+    <circle cx="18" cy="5" r="3"></circle>
+    <circle cx="6" cy="12" r="3"></circle>
+    <circle cx="18" cy="19" r="3"></circle>
+    <line x1="8.59" y1="13.51" x2="15.42" y2="17.49"></line>
+    <line x1="15.41" y1="6.51" x2="8.59" y2="10.49"></line>
+  </svg>
+  <span>Paylaş</span>
+</button>
+<script>
+(function () {
+  if (window.__shareBound) return;
+  window.__shareBound = true;
+
+  document.addEventListener("click", async function (e) {
+    const btn = e.target.closest(".native-share-trigger");
+    if (!btn) return;
+    const url = btn.dataset.url || location.href;
+    const title = btn.dataset.title || document.title;
+
+    if (navigator.share) {
+      try {
+        await navigator.share({ title: title, url: url });
+        return;
+      } catch (err) {
+        if (err && err.name === "AbortError") return;
+      }
+    }
+
+    try {
+      await navigator.clipboard.writeText(url);
+      const label = btn.querySelector("span");
+      if (label) {
+        const prev = label.textContent;
+        label.textContent = "Kopyalandı";
+        setTimeout(function () { label.textContent = prev; }, 1200);
+      }
+    } catch (err) {
+      prompt("Linki kopyalayın:", url);
+    }
+  });
+})();
+</script>

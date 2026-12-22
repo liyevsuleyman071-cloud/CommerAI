@@ -1,0 +1,121 @@
+<!DOCTYPE html>
+<html lang="az">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>{% block title %}CommerAI{% endblock %}</title>
+    <link rel="preconnect" href="https://fonts.googleapis.com">
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+    <link href="https://fonts.googleapis.com/css2?family=Plus+Jakarta+Sans:wght@400;500;600;700&family=Space+Grotesk:wght@600;700&display=swap" rel="stylesheet">
+    <script>
+      window.DEFAULT_THEME = '#2563eb';
+      window.hexToRgb = function (hex) {
+        hex = String(hex || '').trim().replace('#', '');
+        if (hex.length === 3) hex = hex.split('').map(function (c) { return c + c; }).join('');
+        if (!/^[0-9a-fA-F]{6}$/.test(hex)) return [37, 99, 235];
+        const n = parseInt(hex, 16);
+        return [(n >> 16) & 255, (n >> 8) & 255, n & 255];
+      };
+      window.rgbToHex = function (rgb) {
+        return '#' + rgb.map(function (c) { return c.toString(16).padStart(2, '0'); }).join('');
+      };
+      window.mixRgb = function (rgb, target, ratio) {
+        return rgb.map(function (c, i) { return Math.round(c * (1 - ratio) + target[i] * ratio); });
+      };
+      window.applyThemeColor = function (hex, persist) {
+        const base = window.hexToRgb(hex);
+        const dark = window.mixRgb(base, [0, 0, 0], 0.18);
+        const light = window.mixRgb(base, [255, 255, 255], 0.75);
+        const root = document.documentElement.style;
+        root.setProperty('--p-rgb', base.join(' '));
+        root.setProperty('--p-dark-rgb', dark.join(' '));
+        root.setProperty('--p-light-rgb', light.join(' '));
+        const normalized = window.rgbToHex(base);
+        window.currentThemeColor = normalized;
+        if (persist) localStorage.setItem('theme_color', normalized);
+        return normalized;
+      };
+      window.applyThemeColor(localStorage.getItem('theme_color') || window.DEFAULT_THEME, false);
+    </script>
+    <style>
+      :root {
+        --font-sans: "Plus Jakarta Sans", system-ui, -apple-system, "Segoe UI", Roboto, sans-serif;
+        --font-display: "Space Grotesk", "Plus Jakarta Sans", system-ui, -apple-system, sans-serif;
+        --bg: #ffffff;
+        --surface: #ffffff;
+        --surface-2: #f1f5f9;
+        --border: #e5e7eb;
+        --text: #0f172a;
+        --text-2: #475569;
+        --text-3: #94a3b8;
+        --primary: rgb(var(--p-rgb, 37 99 235));
+        --primary-dark: rgb(var(--p-dark-rgb, 29 78 216));
+        --primary-soft: rgba(var(--p-rgb, 37 99 235) / 0.1);
+      }
+      @media (prefers-color-scheme: dark) {
+        :root {
+          --bg: #0f172a;
+          --surface: #111827;
+          --surface-2: #1e293b;
+          --border: #1e293b;
+          --text: #f8fafc;
+          --text-2: #cbd5e1;
+          --text-3: #94a3b8;
+        }
+      }
+      *, *::before, *::after { box-sizing: border-box; }
+      html, body { margin: 0; padding: 0; }
+      body {
+        background: var(--bg);
+        color: var(--text);
+        font-family: var(--font-sans);
+        line-height: 1.5;
+        min-height: 100vh;
+      }
+      h1, h2, h3, .public-logo {
+        font-family: var(--font-display);
+        letter-spacing: -0.02em;
+      }
+      .hidden { display: none !important; }
+      .public-header {
+        position: fixed;
+        top: 0;
+        left: 0;
+        right: 0;
+        z-index: 50;
+        height: 3.75rem;
+        display: flex;
+        align-items: center;
+        justify-content: space-between;
+        padding: 0 1rem;
+        background: var(--surface);
+        border-bottom: 1px solid var(--border);
+      }
+      .public-logo {
+        font-size: 1.2rem;
+        font-weight: 700;
+        color: var(--primary);
+        text-decoration: none;
+      }
+      .public-subtitle {
+        font-size: 0.75rem;
+        color: var(--text-3);
+      }
+      .public-main { padding-top: 3.75rem; }
+      .public-content { padding: 1rem; }
+    </style>
+    {% block head %}{% endblock %}
+</head>
+<body>
+<header class="public-header">
+    <a href="/" class="public-logo">CommerAI</a>
+    <span class="public-subtitle">Onlayn mağaza</span>
+</header>
+<main class="public-main">
+    <div class="public-content">
+        {% block content %}{% endblock %}
+    </div>
+</main>
+{% block scripts %}{% endblock %}
+</body>
+</html>

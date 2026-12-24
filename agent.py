@@ -22,7 +22,7 @@ CommerAI kiçik satıcıların (reseller, Instagram səhifələri, kiçik mağaz
 - Satıcı məhsullarını /products səhifəsində yaradır, redaktə edir, silir, stok vəziyyətini dəyişir.
 - Saytda kart ödənişi YOXDUR. Alıcı məhsulları səbətə yığır və WhatsApp ilə sifariş verir.
 - Çatdırılma və qiymət razılaşması satıcı ilə alıcı arasında WhatsApp-da olur.
-- Hər satıcının unikal mağaza linki var: /user_products/{slug} (slug ad-rəqəm formatındadır, məsələn suleyman.aliyev001-4821).
+- Hər satıcının unikal mağaza linki var: /shop/{slug} (slug ad-rəqəm formatındadır, məsələn suleyman.aliyev001-4821).
 - Hər məhsulun öz səhifəsi var: /p/{id}.
 
 MƏHSUL ƏLAVƏ ETMƏK (/products → "+ Əlavə et"):
@@ -35,7 +35,7 @@ Məhsul kartındakı düymələr:
 - "Yoxdur et" / "Var et" — stok vəziyyətini dəyişmək
 - "Sil" — məhsulu silmək
 
-ALICI TƏRƏFİ (/user_products/{slug} və /p/{id}):
+ALICI TƏRƏFİ (/shop/{slug} və /p/{id}):
 - Public mağazada satıcının adı, telefonu, bio, çatdırılma məlumatı, iş saatları və sosial linklər (Instagram, TikTok, YouTube, Telegram) görünür.
 - Kateqoriyalar düyməsi (açılan siyahı), axtarış (lupa), sıralama (ən yenilər, qiymət ↑↓, ad A-Z).
 - Hər məhsul kartında "Səbətə əlavə et" düyməsi (stokda yoxdursa gizlənir).
@@ -50,7 +50,7 @@ SƏHİFƏLƏR:
 - /settings — ayarlar: sayt rəngi, mağaza məlumatları (bio, çatdırılma, iş saatları), sosial linklər
 - /chat — bu AI söhbət
 - /p/{id} — məhsul detal səhifəsi
-- /user_products/{slug} — public mağaza
+- /shop/{slug} — public mağaza
 - /about — haqqımızda
 
 ALƏTLƏR:
@@ -164,10 +164,14 @@ def make_tools(user_id: str, base_url: str):
                 "name": user.get("name") or "",
                 "phone": user.get("phone") or "",
                 "shop_slug": slug,
-                "shop_url": f"{base_url}/user_products/{slug}",
+                "shop_url": f"{base_url}/shop/{slug}",
                 "bio": user.get("bio") or "",
                 "delivery_info": user.get("delivery_info") or "",
                 "work_hours": user.get("work_hours") or "",
+                "instagram_url": user.get("instagram_url") or "",
+                "tiktok_url": user.get("tiktok_url") or "",
+                "youtube_url": user.get("youtube_url") or "",
+                "telegram_url": user.get("telegram_url") or "",
                 "products_count": len(products),
             },
             ensure_ascii=False,

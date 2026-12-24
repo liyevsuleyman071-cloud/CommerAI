@@ -17,7 +17,7 @@ VISION_MODEL = os.getenv(
 PROMPT = (
     "Sən onlayn mağaza məhsul səhifəsinin ekran şəklindən məlumat oxuyan köməkçisən. "
     "YALNIZ JSON qaytar, başqa heç nə yazma:\n"
-    '{"title": "...", "description": "...", "price": 9.09, "currency": "AZN", '
+    '{"title": "...", "description": "...", "price": 12.34, "currency": "AZN", '
     '"category": "...", "bbox": [xmin, ymin, xmax, ymax]}\n'
     "QAYDALAR:\n"
     "1. DİL: title, description, category Azərbaycan dilində olsun.\n"

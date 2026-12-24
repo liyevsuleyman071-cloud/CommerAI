@@ -36,9 +36,15 @@ def create_user(phone: str, name: str, password_hash: str):
     ).execute()
     return result.data[0]
 
+_PUBLIC_COLS = (
+    "id,name,phone,shop_slug,delivery_info,work_hours,bio,"
+    "instagram_url,tiktok_url,youtube_url,telegram_url,"
+    "youtube_channel"
+)
 
 _STORE_COLS = (
     "id,name,phone,shop_slug,delivery_info,work_hours,bio,"
+    "instagram_url,tiktok_url,youtube_url,telegram_url,"
     "youtube_channel,youtube_api_key"
 )
 
@@ -54,15 +60,8 @@ def get_user(user_id: str):
 def get_user_public(user_id: str):
     """Public mağaza səhifəsi üçün ad, telefon, slug və mağaza məlumatları."""
     result = (client().table("users")
-              .select(_STORE_COLS)
+              .select(_PUBLIC_COLS)
               .eq("id", user_id).limit(1).execute())
-    return result.data[0] if result.data else None
-
-
-def get_user_by_slug(slug: str):
-    result = (client().table("users")
-              .select(_STORE_COLS)
-              .eq("shop_slug", slug).limit(1).execute())
     return result.data[0] if result.data else None
 
 
@@ -70,12 +69,23 @@ def update_user_name(user_id: str, name: str):
     client().table("users").update({"name": name}).eq("id", user_id).execute()
 
 
-def update_store_info(user_id: str, delivery_info: str, work_hours: str, bio: str):
-    """Satıcının mağaza məlumatlarını yeniləyir."""
+def get_user_by_slug(slug: str):
+    result = (client().table("users")
+              .select(_PUBLIC_COLS)
+              .eq("shop_slug", slug).limit(1).execute())
+    return result.data[0] if result.data else None
+
+def update_store_info(user_id: str, delivery_info: str, work_hours: str, bio: str,
+                      instagram_url: str = "", tiktok_url: str = "",
+                      youtube_url: str = "", telegram_url: str = ""):
     client().table("users").update({
         "delivery_info": delivery_info,
         "work_hours": work_hours,
         "bio": bio,
+        "instagram_url": instagram_url,
+        "tiktok_url": tiktok_url,
+        "youtube_url": youtube_url,
+        "telegram_url": telegram_url,
     }).eq("id", user_id).execute()
 
 
@@ -137,7 +147,7 @@ def get_products(user_id: str, limit: int = 200):
     return result.data
 
 
-def get_product(product_id: int):
+def get_public_product(product_id: int):
     """Public məhsul (satıcı məlumatı olmadan, yalnız məhsul)."""
     result = (client().table("products")
               .select("id,user_id,title,description,price,image_url,category,in_stock,created_at")

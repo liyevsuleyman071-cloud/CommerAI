@@ -8,7 +8,7 @@ from fastapi import APIRouter, File, Form, Request, UploadFile
 from fastapi.responses import JSONResponse, PlainTextResponse, RedirectResponse
 
 from config import templates
-from database import (create_product, delete_product, get_product,
+from database import (create_product, delete_product, get_public_product,
                       get_products, get_user_by_slug, get_user_product,
                       get_user_public, update_product, update_product_stock)
 from product_ai import read_product_link
@@ -224,7 +224,7 @@ def toggle_stock(request: Request, product_id: str = Form(), in_stock: str = For
 def product_detail(request: Request, product_id: int):
     """Məhsulun öz səhifəsi (public)."""
     try:
-        product = get_product(product_id)
+        product =get_public_product(product_id)
     except Exception as error:
         print("Məhsul oxunmadı:", type(error).__name__)
         product = None

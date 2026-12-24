@@ -3,52 +3,362 @@
 {% block head %}
 <style>
 .hidden { display: none !important; }
-.detail-page { max-width: 56rem; margin: 0 auto; padding: 0.5rem 0; display: flex; flex-direction: column; gap: 1rem; }
-.breadcrumb { font-size: 0.875rem; color: var(--text-3); }
-.breadcrumb a { color: var(--text-3); text-decoration: none; }
-.breadcrumb a:hover { color: var(--primary); }
 
-.detail-grid { display: grid; grid-template-columns: 1fr; gap: 1.5rem; background: var(--surface); border: 1px solid var(--border); border-radius: 0.9rem; overflow: hidden; }
-@media (min-width: 768px) { .detail-grid { grid-template-columns: 1fr 1fr; } }
-.detail-image { display: flex; align-items: center; justify-content: center; padding: 1rem; min-height: 300px; background: var(--bg); }
+.detail-page {
+  max-width: 64rem;
+  margin: 0 auto;
+  padding: 0.25rem 0;
+  display: flex;
+  flex-direction: column;
+  gap: 1rem;
+}
+
+.breadcrumb {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.3rem;
+  font-size: 0.85rem;
+  color: var(--text-3);
+  text-decoration: none;
+  align-self: flex-start;
+  padding: 0.3rem 0.65rem;
+  border-radius: 999px;
+  transition: background 0.15s ease, color 0.15s ease;
+}
+.breadcrumb:hover {
+  background: var(--hover-bg);
+  color: var(--text);
+}
+.breadcrumb svg { width: 14px; height: 14px; }
+
+.detail-grid {
+  display: grid;
+  grid-template-columns: 1fr;
+  gap: 0;
+  background: var(--surface);
+  border: 1px solid var(--border);
+  border-radius: 20px;
+  overflow: hidden;
+}
+@media (min-width: 768px) {
+  .detail-grid { grid-template-columns: 1fr 1fr; }
+}
+
+.detail-image {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  padding: 1.25rem;
+  min-height: 300px;
+  background:
+    radial-gradient(60% 60% at 50% 35%, rgba(var(--p-rgb, 37 99 235) / .08), transparent 70%),
+    var(--bg);
+  overflow: hidden;
+}
 .detail-image.out-of-stock { filter: grayscale(1); opacity: 0.7; }
-.detail-image img { width: 100%; height: 100%; max-height: 500px; object-fit: contain; }
-.detail-image .placeholder { color: var(--text-3); }
+.detail-image img {
+  width: 100%;
+  height: 100%;
+  max-height: 500px;
+  object-fit: contain;
+  transition: transform 0.3s ease;
+}
+.detail-image:hover img { transform: scale(1.03); }
+.detail-image .placeholder { color: var(--text-3); font-size: 0.9rem; }
 
-.detail-info { padding: 1.5rem; display: flex; flex-direction: column; gap: 1rem; }
-.detail-cat { display: inline-block; font-size: 0.75rem; font-weight: 500; padding: 0.15rem 0.55rem; border-radius: 999px; background: var(--primary-soft); color: var(--primary); margin-bottom: 0.5rem; }
-.detail-title { font-size: 1.5rem; font-weight: 700; margin: 0; color: var(--text); word-break: break-word; }
-.detail-price { font-size: 1.875rem; font-weight: 700; color: var(--primary); margin: 0; }
-.stock-badge { display: inline-block; font-size: 0.875rem; font-weight: 500; padding: 0.25rem 0.75rem; border-radius: 0.5rem; background: var(--surface-2); color: var(--text-2); }
+.detail-info {
+  padding: 1.5rem;
+  display: flex;
+  flex-direction: column;
+  gap: 1rem;
+}
+@media (min-width: 768px) {
+  .detail-info { padding: 2rem; }
+}
+
+.detail-cat {
+  display: inline-block;
+  font-size: 0.72rem;
+  font-weight: 600;
+  padding: 0.2rem 0.6rem;
+  border-radius: 999px;
+  background: var(--primary-soft);
+  color: var(--primary);
+  margin-bottom: 0.55rem;
+  letter-spacing: 0.01em;
+}
+.detail-title {
+  font-family: var(--font-display);
+  font-size: clamp(1.3rem, 2.5vw, 1.65rem);
+  font-weight: 700;
+  line-height: 1.2;
+  letter-spacing: -0.02em;
+  margin: 0;
+  color: var(--text);
+  word-break: break-word;
+}
+.detail-price {
+  font-family: var(--font-display);
+  font-size: clamp(1.8rem, 3.5vw, 2.15rem);
+  font-weight: 700;
+  color: var(--text);
+  margin: 0;
+  letter-spacing: -0.02em;
+}
+.detail-price .currency {
+  font-size: 0.55em;
+  font-weight: 600;
+  color: var(--text-3);
+  margin-left: 0.15em;
+}
+.stock-badge {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.35rem;
+  font-size: 0.82rem;
+  font-weight: 600;
+  padding: 0.3rem 0.75rem;
+  border-radius: 999px;
+  background: var(--surface-2);
+  color: var(--text-2);
+  border: 1px solid var(--border);
+  align-self: flex-start;
+}
+.stock-badge::before {
+  content: "";
+  width: 7px;
+  height: 7px;
+  border-radius: 999px;
+  background: #16a34a;
+}
 .stock-badge.out { color: var(--text-3); }
-.detail-desc-label { font-size: 0.875rem; font-weight: 600; color: var(--text-3); margin: 0 0 0.25rem; }
-.detail-desc { font-size: 0.875rem; color: var(--text-2); white-space: pre-wrap; word-break: break-word; margin: 0; line-height: 1.6; }
-.detail-actions { margin-top: auto; display: flex; flex-direction: column; gap: 0.75rem; }
-.btn-cart-detail { display: flex; align-items: center; justify-content: center; width: 100%; padding: 0.75rem 1rem; border-radius: 0.65rem; background: var(--primary); color: #fff; font-weight: 600; font-size: 0.9rem; font-family: var(--font-sans); border: none; cursor: pointer; transition: background 0.15s ease; }
-.btn-cart-detail:hover { background: var(--primary-dark); }
-.btn-wa { display: flex; align-items: center; justify-content: center; gap: 0.5rem; width: 100%; padding: 0.75rem 1rem; border-radius: 0.65rem; background: var(--surface-2); color: var(--text); border: 1px solid var(--border); font-weight: 600; font-size: 0.9rem; font-family: var(--font-sans); text-decoration: none; cursor: pointer; }
-.btn-wa:hover { background: var(--border); }
-.detail-meta-row { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 0.5rem; }
-.cart-shop-link { font-size: 0.8rem; color: var(--primary); text-decoration: none; font-weight: 500; }
+.stock-badge.out::before { background: var(--text-3); }
+
+.detail-desc-label {
+  font-size: 0.75rem;
+  font-weight: 600;
+  color: var(--text-3);
+  margin: 0 0 0.4rem;
+  text-transform: uppercase;
+  letter-spacing: 0.06em;
+}
+.detail-desc {
+  font-size: 0.92rem;
+  color: var(--text-2);
+  white-space: pre-wrap;
+  word-break: break-word;
+  margin: 0;
+  line-height: 1.65;
+}
+
+.detail-actions {
+  margin-top: auto;
+  display: flex;
+  flex-direction: column;
+  gap: 0.7rem;
+  padding-top: 0.5rem;
+}
+.btn-cart-detail {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 0.5rem;
+  width: 100%;
+  padding: 0.85rem 1rem;
+  border-radius: 0.75rem;
+  background: var(--primary);
+  color: #fff;
+  font-weight: 600;
+  font-size: 0.95rem;
+  font-family: var(--font-sans);
+  border: none;
+  cursor: pointer;
+  transition: background 0.15s ease, transform 0.15s ease, box-shadow 0.2s ease;
+  box-shadow: 0 12px 26px -12px rgba(var(--p-rgb, 37 99 235) / .8);
+}
+.btn-cart-detail:hover {
+  background: var(--primary-dark);
+  transform: translateY(-1px);
+}
+.btn-cart-detail:active { transform: translateY(0); }
+.btn-cart-detail svg { width: 1.05rem; height: 1.05rem; }
+
+.btn-wa {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 0.5rem;
+  width: 100%;
+  padding: 0.8rem 1rem;
+  border-radius: 0.75rem;
+  background: rgba(37, 211, 102, 0.14);
+  color: #16a34a;
+  border: 1px solid rgba(37, 211, 102, 0.32);
+  font-weight: 600;
+  font-size: 0.92rem;
+  font-family: var(--font-sans);
+  text-decoration: none;
+  cursor: pointer;
+  transition: background 0.15s ease, transform 0.15s ease;
+}
+@media (prefers-color-scheme: dark) {
+  .btn-wa { color: #4ade80; }
+}
+.btn-wa:hover {
+  background: rgba(37, 211, 102, 0.22);
+  transform: translateY(-1px);
+}
+.btn-wa svg { width: 1.05rem; height: 1.05rem; }
+
+.detail-meta-row {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 0.5rem;
+}
+.cart-shop-link {
+  font-size: 0.8rem;
+  color: var(--primary);
+  text-decoration: none;
+  font-weight: 500;
+}
 .cart-shop-link:hover { text-decoration: underline; }
 
-.seller-card { background: var(--surface); border: 1px solid var(--border); border-radius: 0.9rem; padding: 1rem; display: flex; flex-direction: column; gap: 0.75rem; }
-.seller-header { display: flex; align-items: center; gap: 0.75rem; }
-.seller-avatar { width: 2.75rem; height: 2.75rem; border-radius: 999px; background: var(--primary-soft); color: var(--primary); display: flex; align-items: center; justify-content: center; font-weight: 700; font-size: 1.125rem; flex-shrink: 0; }
-.seller-info { flex: 1; }
-.seller-name { font-weight: 600; margin: 0; color: var(--text); }
-.seller-label { font-size: 0.875rem; color: var(--text-3); margin: 0; }
-.btn-outline { padding: 0.5rem 1rem; border-radius: 0.65rem; border: 1px solid var(--border); font-size: 0.875rem; text-decoration: none; color: var(--text); background: var(--surface); }
-.btn-outline:hover { background: var(--surface-2); }
-.seller-meta { padding-top: 0.75rem; border-top: 1px solid var(--border); font-size: 0.875rem; display: flex; flex-direction: column; gap: 0.25rem; }
-.seller-bio { color: var(--text-2); margin: 0; line-height: 1.5; }
-.seller-extra { display: flex; flex-wrap: wrap; gap: 0.25rem 1rem; font-size: 0.75rem; color: var(--text-3); }
-.seller-socials { padding-top: 0.75rem; border-top: 1px solid var(--border); display: flex; flex-wrap: wrap; gap: 0.5rem; font-size: 0.75rem; }
-.seller-socials a { padding: 0.25rem 0.5rem; border-radius: 0.35rem; border: 1px solid var(--border); color: var(--text); text-decoration: none; }
-.seller-socials a:hover { background: var(--surface-2); }
+/* ---------- SELLER CARD ---------- */
+.seller-card {
+  background: var(--surface);
+  border: 1px solid var(--border);
+  border-radius: 18px;
+  padding: 1.15rem;
+  display: flex;
+  flex-direction: column;
+  gap: 0.85rem;
+}
+@media (min-width: 640px) {
+  .seller-card { padding: 1.4rem; }
+}
+.seller-header {
+  display: flex;
+  align-items: center;
+  gap: 0.85rem;
+}
+.seller-avatar {
+  width: 3rem;
+  height: 3rem;
+  border-radius: 999px;
+  background: var(--primary);
+  color: #fff;
+  display: grid;
+  place-items: center;
+  font-family: var(--font-display);
+  font-weight: 700;
+  font-size: 1.25rem;
+  flex-shrink: 0;
+  box-shadow: 0 0 0 3px var(--surface), 0 0 0 5px rgba(var(--p-rgb, 37 99 235) / .25);
+}
+.seller-info { flex: 1; min-width: 0; }
+.seller-name {
+  font-weight: 600;
+  margin: 0;
+  color: var(--text);
+  font-size: 0.95rem;
+}
+.seller-label {
+  font-size: 0.78rem;
+  color: var(--text-3);
+  margin: 0.15rem 0 0;
+}
+.btn-outline {
+  padding: 0.5rem 0.95rem;
+  border-radius: 999px;
+  border: 1px solid var(--border);
+  font-size: 0.8rem;
+  font-weight: 500;
+  text-decoration: none;
+  color: var(--text);
+  background: var(--surface);
+  transition: background 0.15s ease, border-color 0.15s ease;
+  white-space: nowrap;
+}
+.btn-outline:hover {
+  background: var(--hover-bg);
+  border-color: var(--border-2);
+}
 
-.share-btn { display: inline-flex; align-items: center; gap: 0.4rem; padding: 0.45rem 0.85rem; border-radius: 0.6rem; border: 1px solid var(--border); font-size: 0.8rem; font-weight: 500; font-family: var(--font-sans); background: var(--surface); color: var(--text); text-decoration: none; cursor: pointer; }
-.share-btn:hover { background: var(--surface-2); }
+.seller-meta {
+  padding-top: 0.85rem;
+  border-top: 1px solid var(--border);
+  display: flex;
+  flex-direction: column;
+  gap: 0.5rem;
+}
+.seller-bio {
+  color: var(--text-2);
+  margin: 0;
+  line-height: 1.6;
+  font-size: 0.88rem;
+}
+.seller-chips {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.4rem;
+}
+.seller-chip {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.35rem;
+  padding: 0.28rem 0.65rem;
+  border-radius: 999px;
+  background: var(--surface-2);
+  border: 1px solid var(--border);
+  font-size: 0.75rem;
+  color: var(--text-2);
+}
+.seller-chip svg { width: 12px; height: 12px; color: var(--text-3); }
+
+.seller-socials {
+  padding-top: 0.85rem;
+  border-top: 1px solid var(--border);
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.4rem;
+}
+.seller-socials a {
+  display: inline-flex;
+  align-items: center;
+  padding: 0.35rem 0.75rem;
+  border-radius: 999px;
+  border: 1px solid var(--border);
+  background: var(--surface);
+  color: var(--text-2);
+  font-size: 0.78rem;
+  font-weight: 500;
+  text-decoration: none;
+  transition: background 0.15s ease, border-color 0.15s ease, color 0.15s ease;
+}
+.seller-socials a:hover {
+  background: var(--hover-bg);
+  border-color: var(--border-2);
+  color: var(--text);
+}
+
+.empty-page {
+  padding: 3rem 1.5rem;
+  text-align: center;
+  background: var(--surface);
+  border: 1px solid var(--border);
+  border-radius: 18px;
+  color: var(--text-3);
+}
+.empty-page a {
+  color: var(--primary);
+  text-decoration: none;
+  font-weight: 500;
+  margin-top: 0.85rem;
+  display: inline-block;
+}
+.empty-page a:hover { text-decoration: underline; }
 </style>
 {% if product %}
 <meta property="og:title" content="{{ product.title }}">
@@ -67,15 +377,19 @@
 {% block content %}
 <div class="detail-page">
     {% if not product %}
-    <div class="seller-card" style="text-align: center; padding: 2.5rem;">
-        <p style="color: var(--text-3); margin: 0;">Məhsul tapılmadı.</p>
-        <a href="/" style="color: var(--primary); text-decoration: none; margin-top: 1rem; display: inline-block;">Ana səhifəyə qayıt</a>
+    <div class="empty-page">
+        <p style="margin: 0;">Məhsul tapılmadı.</p>
+        <a href="/">Ana səhifəyə qayıt</a>
     </div>
     {% else %}
 
-    <nav class="breadcrumb">
-        <a href="{{ shop_url }}">← {{ seller.name if seller else 'Mağaza' }}</a>
-    </nav>
+    <a href="{{ shop_url }}" class="breadcrumb">
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+            <line x1="19" y1="12" x2="5" y2="12"/>
+            <polyline points="12 19 5 12 12 5"/>
+        </svg>
+        {{ seller.name if seller else 'Mağaza' }}
+    </a>
 
     <div class="detail-grid">
         <div class="detail-image {% if not product.in_stock %}out-of-stock{% endif %}">
@@ -90,8 +404,9 @@
                 <span class="detail-cat">{{ product.category or 'Digər' }}</span>
                 <h1 class="detail-title">{{ product.title }}</h1>
             </div>
+
             {% if product.price is not none %}
-            <p class="detail-price">{{ product.price }} ₼</p>
+            <p class="detail-price">{{ product.price }}<span class="currency">₼</span></p>
             {% endif %}
 
             {% if not product.in_stock %}
@@ -115,16 +430,28 @@
                         data-id="{{ product.id }}"
                         data-title="{{ product.title }}"
                         data-price="{{ product.price if product.price is not none else '' }}"
-                        data-image="{{ product.image_url or '' }}">Səbətə əlavə et</button>
+                        data-image="{{ product.image_url or '' }}">
+                    <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+                        <path d="M6 2L3 6v14a2 2 0 0 0 2 2h14a2 2 0 0 0 2-2V6l-3-4z"/>
+                        <line x1="3" y1="6" x2="21" y2="6"/>
+                        <path d="M16 10a4 4 0 0 1-8 0"/>
+                    </svg>
+                    Səbətə əlavə et
+                </button>
                 {% endif %}
                 {% if whatsapp_url %}
-                <a href="{{ whatsapp_url }}" target="_blank" rel="noopener" class="btn-wa">WhatsApp ilə soruş</a>
+                <a href="{{ whatsapp_url }}" target="_blank" rel="noopener" class="btn-wa">
+                    <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+                        <path d="M21 11.5a8.38 8.38 0 0 1-.9 3.8 8.5 8.5 0 0 1-7.6 4.7 8.38 8.38 0 0 1-3.8-.9L3 21l1.9-5.7a8.38 8.38 0 0 1-.9-3.8 8.5 8.5 0 0 1 4.7-7.6 8.38 8.38 0 0 1 3.8-.9h.5a8.48 8.48 0 0 1 8 8v.5z"/>
+                    </svg>
+                    WhatsApp ilə soruş
+                </a>
                 {% endif %}
                 <div class="detail-meta-row">
                     {% set share_url = og_url %}
                     {% set share_title = product.title %}
                     {% include "_share.html" %}
-                    <a href="{{ shop_url }}" class="cart-shop-link">Səbətə bax ({{ shop_url }})</a>
+                    <a href="{{ shop_url }}" class="cart-shop-link">Mağazaya bax →</a>
                 </div>
             </div>
         </div>
@@ -144,10 +471,30 @@
         {% if seller.bio or seller.delivery_info or seller.work_hours %}
         <div class="seller-meta">
             {% if seller.bio %}<p class="seller-bio">{{ seller.bio }}</p>{% endif %}
-            <div class="seller-extra">
-                {% if seller.delivery_info %}<span>Çatdırılma: {{ seller.delivery_info }}</span>{% endif %}
-                {% if seller.work_hours %}<span>İş saatları: {{ seller.work_hours }}</span>{% endif %}
+            {% if seller.delivery_info or seller.work_hours %}
+            <div class="seller-chips">
+                {% if seller.delivery_info %}
+                <span class="seller-chip">
+                    <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+                        <rect x="1" y="3" width="15" height="13" rx="1"/>
+                        <polygon points="16 8 20 8 23 11 23 16 16 16 16 8"/>
+                        <circle cx="5.5" cy="18.5" r="2.5"/>
+                        <circle cx="18.5" cy="18.5" r="2.5"/>
+                    </svg>
+                    {{ seller.delivery_info }}
+                </span>
+                {% endif %}
+                {% if seller.work_hours %}
+                <span class="seller-chip">
+                    <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+                        <circle cx="12" cy="12" r="10"/>
+                        <polyline points="12 6 12 12 16 14"/>
+                    </svg>
+                    {{ seller.work_hours }}
+                </span>
+                {% endif %}
             </div>
+            {% endif %}
         </div>
         {% endif %}
 
@@ -200,9 +547,9 @@
     }
 
     localStorage.setItem(CART_KEY, JSON.stringify(cart));
-    const original = btn.textContent;
-    btn.textContent = "Səbətə əlavə edildi";
-    setTimeout(function () { btn.textContent = original; }, 900);
+    const original = btn.innerHTML;
+    btn.innerHTML = '✓ Səbətə əlavə edildi';
+    setTimeout(function () { btn.innerHTML = original; }, 1200);
   });
 })();
 </script>

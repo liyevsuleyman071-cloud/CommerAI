@@ -1,4 +1,3 @@
-"""Bütün ayarlar bir yerdə. Gizli məlumatlar koda yazılmır, mühit dəyişənlərindən oxunur."""
 import os
 from pathlib import Path
 

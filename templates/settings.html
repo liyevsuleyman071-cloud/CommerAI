@@ -1,80 +1,297 @@
 {% extends "base.html" %}
 {% block title %}CommerAI: Ayarlar{% endblock %}
+
 {% block head %}
 <style>
 .hidden { display: none !important; }
-.settings-page { max-width: 42rem; margin: 0 auto; display: flex; flex-direction: column; gap: 1rem; }
-.settings-title { font-size: 1.5rem; font-weight: 700; margin: 0; color: var(--text); }
-.alert { padding: 0.75rem 1rem; font-size: 0.875rem; border-radius: 0.65rem; background: var(--surface-2); color: var(--text-2); }
+
+.settings-page {
+  max-width: 46rem;
+  margin: 0 auto;
+  display: flex;
+  flex-direction: column;
+  gap: 1rem;
+  padding-top: 0.25rem;
+}
+
+.alert {
+  display: flex;
+  align-items: flex-start;
+  gap: 0.55rem;
+  padding: 0.75rem 0.95rem;
+  border-radius: 0.75rem;
+  background: var(--surface-2);
+  border: 1px solid var(--border);
+  color: var(--text-2);
+  font-size: 0.85rem;
+  line-height: 1.45;
+}
+.alert svg { width: 16px; height: 16px; color: var(--primary); flex-shrink: 0; margin-top: 1px; }
+
 .settings-card {
-  background: var(--surface); border: 1px solid var(--border); border-radius: 0.9rem;
-  padding: 1.4rem; display: flex; flex-direction: column; gap: 1rem;
+  background: var(--surface);
+  border: 1px solid var(--border);
+  border-radius: 18px;
+  padding: 1.35rem;
+  display: flex;
+  flex-direction: column;
+  gap: 1rem;
 }
-.card-title { font-weight: 600; margin: 0; font-size: 1.05rem; color: var(--text); }
-.card-desc { font-size: 0.875rem; color: var(--text-3); margin: 0.25rem 0 0; }
-.presets { display: flex; flex-wrap: wrap; gap: 0.5rem; }
+@media (min-width: 640px) {
+  .settings-card { padding: 1.5rem; }
+}
+.card-head {
+  display: flex;
+  align-items: flex-start;
+  gap: 0.75rem;
+}
+.card-head-icon {
+  width: 2.25rem;
+  height: 2.25rem;
+  border-radius: 0.65rem;
+  background: var(--primary-soft);
+  color: var(--primary);
+  display: grid;
+  place-items: center;
+  flex-shrink: 0;
+}
+.card-head-icon svg { width: 1.1rem; height: 1.1rem; }
+.card-head-text { flex: 1; min-width: 0; }
+.card-title {
+  font-family: var(--font-display);
+  font-weight: 700;
+  font-size: 1.05rem;
+  letter-spacing: -0.01em;
+  margin: 0 0 0.3rem;
+  color: var(--text);
+}
+.card-desc {
+  font-size: 0.85rem;
+  color: var(--text-3);
+  margin: 0;
+  line-height: 1.5;
+}
+
+/* ---------- THEME PRESETS ---------- */
+.presets {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.55rem;
+}
 .preset {
-  width: 2.25rem; height: 2.25rem; border-radius: 999px;
-  border: 2px solid #fff; box-shadow: 0 1px 2px rgba(0,0,0,0.15);
-  cursor: pointer; padding: 0;
+  width: 2.5rem;
+  height: 2.5rem;
+  border-radius: 999px;
+  border: 3px solid var(--surface);
+  box-shadow: 0 0 0 1px var(--border), 0 4px 10px -4px rgba(2, 8, 23, .2);
+  cursor: pointer;
+  padding: 0;
+  transition: transform 0.15s ease, box-shadow 0.2s ease;
 }
-.preset.active { box-shadow: 0 0 0 2px var(--text-3), 0 0 0 4px var(--bg); }
-.custom-color-row { display: flex; align-items: center; gap: 0.75rem; }
-.custom-color-label { font-size: 0.875rem; font-weight: 500; color: var(--text); }
+.preset:hover { transform: scale(1.08); }
+.preset.active {
+  box-shadow: 0 0 0 2px var(--primary), 0 0 0 6px var(--primary-soft);
+}
+
+.custom-color-row {
+  display: flex;
+  align-items: center;
+  gap: 0.85rem;
+  padding: 0.85rem 0.95rem;
+  background: var(--bg);
+  border: 1px solid var(--border);
+  border-radius: 0.75rem;
+}
+.custom-color-label {
+  font-size: 0.85rem;
+  font-weight: 500;
+  color: var(--text);
+}
 .custom-color-input {
-  height: 2.5rem; width: 4rem; cursor: pointer;
-  border-radius: 0.35rem; border: 1px solid var(--border); background: transparent;
+  height: 2.5rem;
+  width: 3.75rem;
+  cursor: pointer;
+  border-radius: 0.5rem;
+  border: 1px solid var(--border);
+  background: transparent;
+  padding: 2px;
 }
-.color-hex { font-size: 0.875rem; font-family: ui-monospace, monospace; color: var(--text-3); }
+.color-hex {
+  font-size: 0.85rem;
+  font-family: ui-monospace, SFMono-Regular, Menlo, monospace;
+  color: var(--text-3);
+  margin-left: auto;
+}
+
 .btn-row { display: flex; flex-wrap: wrap; gap: 0.5rem; }
 .btn-primary {
-  padding: 0.55rem 1.05rem; border-radius: 0.65rem;
-  background: var(--primary); color: #fff; border: none;
-  font-size: 0.875rem; font-weight: 500; font-family: var(--font-sans); cursor: pointer;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 0.4rem;
+  padding: 0.6rem 1.15rem;
+  border-radius: 0.7rem;
+  background: var(--primary);
+  color: #fff;
+  border: none;
+  font-size: 0.88rem;
+  font-weight: 600;
+  font-family: var(--font-sans);
+  cursor: pointer;
+  box-shadow: 0 10px 20px -10px rgba(var(--p-rgb, 37 99 235) / .8);
+  transition: background 0.15s ease, transform 0.15s ease;
 }
-.btn-primary:hover { background: var(--primary-dark); }
+.btn-primary:hover { background: var(--primary-dark); transform: translateY(-1px); }
+.btn-primary svg { width: 14px; height: 14px; }
+
 .btn-outline {
-  padding: 0.55rem 1.05rem; border-radius: 0.65rem;
-  border: 1px solid var(--border); background: var(--surface); color: var(--text);
-  font-size: 0.875rem; font-family: var(--font-sans); cursor: pointer;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 0.4rem;
+  padding: 0.6rem 1.05rem;
+  border-radius: 0.7rem;
+  border: 1px solid var(--border);
+  background: var(--surface);
+  color: var(--text);
+  font-size: 0.88rem;
+  font-weight: 500;
+  font-family: var(--font-sans);
+  cursor: pointer;
+  transition: background 0.15s ease, border-color 0.15s ease;
 }
-.btn-outline:hover { background: var(--surface-2); }
-.theme-status { font-size: 0.875rem; color: var(--text-3); margin: 0; min-height: 1.25rem; }
-.form-group { display: flex; flex-direction: column; gap: 0.25rem; }
-.form-label { font-size: 0.875rem; font-weight: 500; color: var(--text); }
-.form-hint-label { font-size: 0.75rem; color: var(--text-3); }
+.btn-outline:hover { background: var(--hover-bg); border-color: var(--border-2); }
+.btn-outline svg { width: 14px; height: 14px; }
+
+.theme-status {
+  font-size: 0.82rem;
+  color: var(--text-3);
+  margin: 0;
+  min-height: 1.25rem;
+}
+
+/* ---------- STORE FORM ---------- */
+.settings-form { display: flex; flex-direction: column; gap: 0.9rem; }
+.form-group { display: flex; flex-direction: column; gap: 0.35rem; }
+.form-label {
+  font-size: 0.82rem;
+  font-weight: 500;
+  color: var(--text);
+}
+.form-hint-label {
+  font-size: 0.75rem;
+  font-weight: 500;
+  color: var(--text-2);
+}
 .form-input, .form-textarea {
-  width: 100%; padding: 0.625rem 0.75rem;
-  background: var(--bg); border: 1px solid var(--border); border-radius: 0.65rem;
-  color: var(--text); font-size: 0.875rem; font-family: var(--font-sans); box-sizing: border-box;
+  width: 100%;
+  padding: 0.72rem 0.85rem;
+  background: var(--bg);
+  border: 1px solid var(--border);
+  border-radius: 0.7rem;
+  color: var(--text);
+  font-size: 1rem;
+  font-family: var(--font-sans);
+  box-sizing: border-box;
+  transition: border-color 0.15s ease, box-shadow 0.15s ease, background 0.15s ease;
 }
-.form-input:focus, .form-textarea:focus { outline: 2px solid var(--primary); border-color: var(--primary); }
-.form-textarea { resize: vertical; min-height: 4rem; }
-.social-title { font-size: 0.875rem; font-weight: 500; margin: 0 0 0.5rem; color: var(--text); }
-.social-grid { display: grid; grid-template-columns: 1fr; gap: 0.75rem; }
-@media (min-width: 640px) { .social-grid { grid-template-columns: 1fr 1fr; } }
-.settings-form { display: flex; flex-direction: column; gap: 0.75rem; }
-.form-actions { display: flex; justify-content: flex-end; }
+@media (min-width: 640px) {
+  .form-input, .form-textarea { font-size: 0.9rem; }
+}
+.form-input::placeholder, .form-textarea::placeholder { color: var(--text-3); }
+.form-input:focus, .form-textarea:focus {
+  outline: none;
+  border-color: var(--primary);
+  box-shadow: 0 0 0 3px var(--primary-soft);
+  background: var(--surface);
+}
+.form-textarea {
+  resize: vertical;
+  min-height: 4.5rem;
+  line-height: 1.5;
+}
+
+.social-divider {
+  display: flex;
+  align-items: center;
+  gap: 0.65rem;
+  font-size: 0.78rem;
+  font-weight: 600;
+  color: var(--text-3);
+  text-transform: uppercase;
+  letter-spacing: 0.05em;
+  margin-top: 0.4rem;
+}
+.social-divider::before, .social-divider::after {
+  content: "";
+  flex: 1;
+  height: 1px;
+  background: var(--border);
+}
+
+.social-grid {
+  display: grid;
+  grid-template-columns: 1fr;
+  gap: 0.75rem;
+}
+@media (min-width: 640px) {
+  .social-grid { grid-template-columns: 1fr 1fr; }
+}
+
+.form-actions {
+  display: flex;
+  justify-content: flex-end;
+  padding-top: 0.65rem;
+  border-top: 1px solid var(--border);
+  margin-top: 0.4rem;
+}
+
 .login-prompt {
-  padding: 1rem; font-size: 0.875rem; border-radius: 0.65rem;
-  background: var(--bg); border: 1px solid var(--border); color: var(--text-2); margin: 0;
+  display: flex;
+  align-items: center;
+  gap: 0.55rem;
+  padding: 1rem 1.1rem;
+  font-size: 0.88rem;
+  border-radius: 0.75rem;
+  background: var(--bg);
+  border: 1px solid var(--border);
+  color: var(--text-2);
+  margin: 0;
 }
-.login-prompt a { color: var(--primary); text-decoration: none; font-weight: 500; }
+.login-prompt svg { width: 16px; height: 16px; color: var(--text-3); flex-shrink: 0; }
+.login-prompt a { color: var(--primary); text-decoration: none; font-weight: 600; }
 .login-prompt a:hover { text-decoration: underline; }
 </style>
 {% endblock %}
+
 {% block content %}
 <div class="settings-page">
-    <h1 class="settings-title">Ayarlar</h1>
 
     {% if ok %}
-    <div class="alert">Mağaza məlumatları yeniləndi.</div>
+    <div class="alert">
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+            <polyline points="20 6 9 17 4 12"/>
+        </svg>
+        <span>Mağaza məlumatları yeniləndi.</span>
+    </div>
     {% endif %}
 
+    <!-- TEMA RƏNGİ -->
     <div class="settings-card">
-        <div>
-            <h2 class="card-title">Saytın əsas rəngi</h2>
-            <p class="card-desc">Düymələr, keçidlər və vurğulanmış hissələr bu rəngdə göstərilir. Dəyişiklik bu brauzerdə yadda saxlanılır.</p>
+        <div class="card-head">
+            <span class="card-head-icon">
+                <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+                    <circle cx="13.5" cy="6.5" r="0.5" fill="currentColor"/>
+                    <circle cx="17.5" cy="10.5" r="0.5" fill="currentColor"/>
+                    <circle cx="8.5" cy="7.5" r="0.5" fill="currentColor"/>
+                    <circle cx="6.5" cy="12.5" r="0.5" fill="currentColor"/>
+                    <path d="M12 2a10 10 0 100 20 5 5 0 005-5c0-1.5-1-2.5-2-3 1.5-1 2-2.5 2-4a8 8 0 00-5-8z"/>
+                </svg>
+            </span>
+            <div class="card-head-text">
+                <h2 class="card-title">Saytın əsas rəngi</h2>
+                <p class="card-desc">Düymələr, keçidlər və vurğulanmış hissələr bu rəngdə göstərilir. Dəyişiklik bu brauzerdə yadda saxlanılır.</p>
+            </div>
         </div>
 
         <div class="presets">
@@ -93,21 +310,49 @@
         </div>
 
         <div class="btn-row">
-            <button type="button" id="save-theme" class="btn-primary">Yadda saxla</button>
-            <button type="button" id="reset-theme" class="btn-outline">İlkin rəngə qaytar</button>
+            <button type="button" id="save-theme" class="btn-primary">
+                <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round">
+                    <polyline points="20 6 9 17 4 12"/>
+                </svg>
+                Yadda saxla
+            </button>
+            <button type="button" id="reset-theme" class="btn-outline">
+                <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+                    <path d="M3 12a9 9 0 1 0 9-9 9.75 9.75 0 0 0-6.74 2.74L3 8"/>
+                    <path d="M3 3v5h5"/>
+                </svg>
+                İlkin rəngə qaytar
+            </button>
         </div>
 
         <p id="theme-status" class="theme-status"></p>
     </div>
 
+    <!-- MAĞAZA MƏLUMATLARI -->
     <div class="settings-card">
-        <div>
-            <h2 class="card-title">Mağaza məlumatları</h2>
-            <p class="card-desc">Bu məlumatlar public mağazanızda və məhsul səhifələrində göstərilir. Alıcının “çatdırılma var?” kimi suallarını azaldır.</p>
+        <div class="card-head">
+            <span class="card-head-icon">
+                <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+                    <path d="M6 2L3 6v14a2 2 0 0 0 2 2h14a2 2 0 0 0 2-2V6l-3-4z"/>
+                    <line x1="3" y1="6" x2="21" y2="6"/>
+                    <path d="M16 10a4 4 0 0 1-8 0"/>
+                </svg>
+            </span>
+            <div class="card-head-text">
+                <h2 class="card-title">Mağaza məlumatları</h2>
+                <p class="card-desc">Bu məlumatlar public mağazanızda və məhsul səhifələrində göstərilir. Alıcının “çatdırılma var?” kimi suallarını azaldır.</p>
+            </div>
         </div>
 
         {% if not store %}
-        <p class="login-prompt">Mağaza məlumatlarını dəyişmək üçün <a href="/login">daxil olun</a>.</p>
+        <p class="login-prompt">
+            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+                <path d="M15 3h4a2 2 0 012 2v14a2 2 0 01-2 2h-4"/>
+                <polyline points="10 17 15 12 10 7"/>
+                <line x1="15" y1="12" x2="3" y2="12"/>
+            </svg>
+            <span>Mağaza məlumatlarını dəyişmək üçün <a href="/login">daxil olun</a>.</span>
+        </p>
         {% else %}
         <form method="POST" action="/settings/store" class="settings-form">
             <div class="form-group">
@@ -131,44 +376,50 @@
                           class="form-textarea">{{ store.bio or '' }}</textarea>
             </div>
 
-            <div>
-                <p class="social-title">Sosial şəbəkələr</p>
-                <div class="social-grid">
-                    <div class="form-group">
-                        <label for="s-instagram" class="form-hint-label">Instagram linki</label>
-                        <input id="s-instagram" name="instagram_url" type="text" maxlength="500"
-                               value="{{ store.instagram_url or '' }}" placeholder="https://instagram.com/..."
-                               class="form-input">
-                    </div>
-                    <div class="form-group">
-                        <label for="s-tiktok" class="form-hint-label">TikTok linki</label>
-                        <input id="s-tiktok" name="tiktok_url" type="text" maxlength="500"
-                               value="{{ store.tiktok_url or '' }}" placeholder="https://tiktok.com/@..."
-                               class="form-input">
-                    </div>
-                    <div class="form-group">
-                        <label for="s-youtube" class="form-hint-label">YouTube linki</label>
-                        <input id="s-youtube" name="youtube_url" type="text" maxlength="500"
-                               value="{{ store.youtube_url or '' }}" placeholder="https://youtube.com/@..."
-                               class="form-input">
-                    </div>
-                    <div class="form-group">
-                        <label for="s-telegram" class="form-hint-label">Telegram linki</label>
-                        <input id="s-telegram" name="telegram_url" type="text" maxlength="500"
-                               value="{{ store.telegram_url or '' }}" placeholder="https://t.me/..."
-                               class="form-input">
-                    </div>
+            <div class="social-divider">Sosial şəbəkələr</div>
+
+            <div class="social-grid">
+                <div class="form-group">
+                    <label for="s-instagram" class="form-hint-label">Instagram linki</label>
+                    <input id="s-instagram" name="instagram_url" type="text" maxlength="500"
+                           value="{{ store.instagram_url or '' }}" placeholder="https://instagram.com/..."
+                           class="form-input">
+                </div>
+                <div class="form-group">
+                    <label for="s-tiktok" class="form-hint-label">TikTok linki</label>
+                    <input id="s-tiktok" name="tiktok_url" type="text" maxlength="500"
+                           value="{{ store.tiktok_url or '' }}" placeholder="https://tiktok.com/@..."
+                           class="form-input">
+                </div>
+                <div class="form-group">
+                    <label for="s-youtube" class="form-hint-label">YouTube linki</label>
+                    <input id="s-youtube" name="youtube_url" type="text" maxlength="500"
+                           value="{{ store.youtube_url or '' }}" placeholder="https://youtube.com/@..."
+                           class="form-input">
+                </div>
+                <div class="form-group">
+                    <label for="s-telegram" class="form-hint-label">Telegram linki</label>
+                    <input id="s-telegram" name="telegram_url" type="text" maxlength="500"
+                           value="{{ store.telegram_url or '' }}" placeholder="https://t.me/..."
+                           class="form-input">
                 </div>
             </div>
 
             <div class="form-actions">
-                <button type="submit" class="btn-primary">Yadda saxla</button>
+                <button type="submit" class="btn-primary">
+                    <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round">
+                        <polyline points="20 6 9 17 4 12"/>
+                    </svg>
+                    Yadda saxla
+                </button>
             </div>
         </form>
         {% endif %}
     </div>
+
 </div>
 {% endblock %}
+
 {% block scripts %}
 <script>
 (function () {

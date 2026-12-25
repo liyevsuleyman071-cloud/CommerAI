@@ -324,6 +324,15 @@ def _is_bad_image_url(url: str) -> bool:
         return True
     return any(marker in low for marker in BAD_IMAGE_MARKERS)
 
+def _canonical_image_key(url: str) -> str:
+    """Eyni şəklin fərqli query-lərlə gələn versiyalarını eyni açar kimi görür."""
+    try:
+        p = urlsplit(url)
+        host = (p.hostname or "").lower()
+        path = p.path.rstrip("/").lower()
+        return f"{host}{path}"
+    except Exception:
+        return (url or "").lower()
 
 def _collect_image_candidates(soup, base_url: str, title: str = "", raw_html: str = "") -> list[str]:
     candidates: list[str] = []
@@ -441,7 +450,16 @@ def _collect_image_candidates(soup, base_url: str, title: str = "", raw_html: st
     good = [c for c in candidates if _score(c) > 0]
     if good:
         candidates = good[:12]
-    return candidates
+
+    deduped = []
+    seen_keys = set()
+    for url in candidates:
+        key = _canonical_image_key(url)
+        if key in seen_keys:
+            continue
+        seen_keys.add(key)
+        deduped.append(url)
+    return deduped
 
 
 # ---------- Fallback extract ----------
@@ -449,7 +467,7 @@ def _collect_image_candidates(soup, base_url: str, title: str = "", raw_html: st
 def _direct_extract(html: str, base_url: str) -> dict:
     soup = BeautifulSoup(html, "html.parser")
     out = {"title": "", "description": "", "price": None,
-           "currency": "", "image_url": "", "category": ""}
+           "currency": "", "image_url": "", "category": "","images":[]}
 
     for prod in _walk_products_from_soup(soup):
         if prod.get("name") and not out["title"]:
@@ -525,6 +543,7 @@ def _direct_extract(html: str, base_url: str) -> dict:
     images = _collect_image_candidates(soup, base_url, title=out["title"], raw_html=html)
     if images:
         out["image_url"] = images[0]
+        out["images"] = images[:5]
 
     out["title"] = out["title"][:200]
     out["description"] = out["description"][:2000]
@@ -715,9 +734,30 @@ def _merge(primary: dict | None, fallback: dict | None) -> dict:
     for key in ("title", "description", "category"):
         result[key] = str((primary or {}).get(key) or "").strip()
 
-    result["image_url"] = str(
-        (primary or {}).get("image_url") or (fallback or {}).get("image_url") or ""
-    ).strip()
+    primary_img = str((primary or {}).get("image_url") or "").strip()
+    fallback_imgs = (fallback or {}).get("images") or []
+
+    merged_images: list[str] = []
+    seen_keys: set[str] = set()
+
+    def _add(u: str):
+        if not u:
+            return
+        key = _canonical_image_key(u)
+        if key in seen_keys:
+            return
+        seen_keys.add(key)
+        merged_images.append(u)
+
+    if primary_img:
+        _add(primary_img)
+    for u in fallback_imgs:
+        if len(merged_images) >= 5:
+            break
+        _add(u)
+
+    result["images"] = merged_images
+    result["image_url"] = merged_images[0] if merged_images else ""
 
     price = (primary or {}).get("price")
     if price is None:

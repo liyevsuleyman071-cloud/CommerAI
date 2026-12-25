@@ -1,46 +1,267 @@
 {% extends "base.html" %}
-{% block title %}CommerAI: Sosial şəbəkə (YouTube){% endblock %}
+{% block title %}CommerAI: İnteqrasiyalar{% endblock %}
+
 {% block head %}
 <style>
-.social-page { max-width: 46rem; margin: 0 auto; display: flex; flex-direction: column; gap: 1rem; }
-.social-header h1 { font-size: 1.5rem; font-weight: 700; margin: 0; color: var(--text); }
-.social-header p { font-size: 0.875rem; color: var(--text-3); margin: 0.25rem 0 0; }
-.alert { padding: 0.75rem 1rem; border-radius: 0.65rem; font-size: 0.875rem; background: var(--surface-2); color: var(--text-2); }
-.social-card { background: var(--surface); border: 1px solid var(--border); border-radius: 0.9rem; padding: 1.35rem; display: flex; flex-direction: column; gap: 0.9rem; }
-.social-card h2 { font-size: 1.1rem; font-weight: 700; margin: 0; color: var(--text); }
-.social-card p { font-size: 0.875rem; color: var(--text-2); margin: 0; }
-.form-stack { display: flex; flex-direction: column; gap: 0.85rem; }
-.field-label { display: block; font-size: 0.85rem; font-weight: 500; margin-bottom: 0.3rem; color: var(--text); }
-.field-hint { display: block; font-size: 0.75rem; color: var(--text-3); margin-top: 0.25rem; }
-.field-input { width: 100%; padding: 0.625rem 0.75rem; border-radius: 0.6rem; border: 1px solid var(--border); background: var(--bg); color: var(--text); font-size: 0.875rem; font-family: var(--font-sans); box-sizing: border-box; }
-.field-input:focus { outline: 2px solid var(--primary); border-color: var(--primary); }
-.btn-row { display: flex; justify-content: flex-end; gap: 0.5rem; padding-top: 0.25rem; }
-.btn-primary { padding: 0.6rem 1.2rem; border-radius: 0.65rem; border: none; background: var(--primary); color: #fff; font-size: 0.875rem; font-weight: 600; font-family: var(--font-sans); cursor: pointer; }
-.btn-primary:hover { background: var(--primary-dark); }
-.status-box { padding: 0.85rem 1rem; border-radius: 0.65rem; background: var(--bg); border: 1px solid var(--border); font-size: 0.875rem; color: var(--text-2); display: flex; flex-direction: column; gap: 0.3rem; }
-.status-label { font-size: 0.75rem; color: var(--text-3); }
+.hidden { display: none !important; }
+
+.social-page {
+  max-width: 46rem;
+  margin: 0 auto;
+  display: flex;
+  flex-direction: column;
+  gap: 1rem;
+  padding-top: 0.25rem;
+}
+
+.alert {
+  display: flex;
+  align-items: flex-start;
+  gap: 0.55rem;
+  padding: 0.75rem 0.95rem;
+  border-radius: 0.75rem;
+  background: var(--surface-2);
+  border: 1px solid var(--border);
+  color: var(--text-2);
+  font-size: 0.85rem;
+  line-height: 1.45;
+}
+.alert svg { width: 16px; height: 16px; color: var(--text-3); flex-shrink: 0; margin-top: 1px; }
+.alert.ok svg { color: var(--primary); }
+
+.social-card {
+  background: var(--surface);
+  border: 1px solid var(--border);
+  border-radius: 18px;
+  padding: 1.35rem;
+  display: flex;
+  flex-direction: column;
+  gap: 1rem;
+}
+@media (min-width: 640px) {
+  .social-card { padding: 1.5rem; }
+}
+
+/* ---------- CARD HEAD ---------- */
+.card-head {
+  display: flex;
+  align-items: flex-start;
+  gap: 0.75rem;
+}
+.card-head-icon {
+  width: 2.35rem;
+  height: 2.35rem;
+  border-radius: 0.65rem;
+  background: #dc2626;
+  color: #fff;
+  display: grid;
+  place-items: center;
+  flex-shrink: 0;
+  box-shadow: 0 8px 18px -8px rgba(220, 38, 38, .7);
+}
+.card-head-icon svg { width: 1.15rem; height: 1.15rem; }
+.card-head-text { flex: 1; min-width: 0; }
+.card-title {
+  font-family: var(--font-display);
+  font-weight: 700;
+  font-size: 1.1rem;
+  letter-spacing: -0.01em;
+  margin: 0 0 0.3rem;
+  color: var(--text);
+}
+.card-desc {
+  font-size: 0.85rem;
+  color: var(--text-3);
+  margin: 0;
+  line-height: 1.5;
+}
+
+/* ---------- FORM ---------- */
+.form-stack { display: flex; flex-direction: column; gap: 0.9rem; }
+.form-group { display: flex; flex-direction: column; gap: 0.35rem; }
+.field-label {
+  font-size: 0.82rem;
+  font-weight: 500;
+  color: var(--text);
+}
+.field-hint {
+  font-size: 0.75rem;
+  color: var(--text-3);
+  line-height: 1.45;
+}
+.field-input {
+  width: 100%;
+  padding: 0.72rem 0.85rem;
+  border-radius: 0.7rem;
+  border: 1px solid var(--border);
+  background: var(--bg);
+  color: var(--text);
+  font-size: 1rem;
+  font-family: var(--font-sans);
+  box-sizing: border-box;
+  transition: border-color 0.15s ease, box-shadow 0.15s ease, background 0.15s ease;
+}
+@media (min-width: 640px) {
+  .field-input { font-size: 0.9rem; }
+}
+.field-input::placeholder { color: var(--text-3); }
+.field-input:focus {
+  outline: none;
+  border-color: var(--primary);
+  box-shadow: 0 0 0 3px var(--primary-soft);
+  background: var(--surface);
+}
+
+.btn-row {
+  display: flex;
+  justify-content: flex-end;
+  padding-top: 0.35rem;
+}
+.btn-primary {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 0.4rem;
+  padding: 0.65rem 1.25rem;
+  border-radius: 0.7rem;
+  border: none;
+  background: var(--primary);
+  color: #fff;
+  font-size: 0.9rem;
+  font-weight: 600;
+  font-family: var(--font-sans);
+  cursor: pointer;
+  box-shadow: 0 10px 22px -12px rgba(var(--p-rgb, 37 99 235) / .8);
+  transition: background 0.15s ease, transform 0.15s ease;
+}
+.btn-primary:hover {
+  background: var(--primary-dark);
+  transform: translateY(-1px);
+}
+.btn-primary svg { width: 14px; height: 14px; }
+
+/* ---------- STATUS BOX ---------- */
+.status-box {
+  padding: 1rem 1.05rem;
+  border-radius: 0.75rem;
+  background: var(--bg);
+  border: 1px solid var(--border);
+  display: flex;
+  flex-direction: column;
+  gap: 0.65rem;
+}
+.status-title {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.4rem;
+  font-size: 0.72rem;
+  font-weight: 600;
+  color: var(--text-3);
+  text-transform: uppercase;
+  letter-spacing: 0.05em;
+}
+.status-title svg { width: 11px; height: 11px; }
+
+.status-row {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 0.5rem;
+  padding: 0.6rem 0.75rem;
+  border-radius: 0.55rem;
+  background: var(--surface);
+  border: 1px solid var(--border);
+  font-size: 0.85rem;
+  color: var(--text);
+}
+.status-row-label {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.4rem;
+  font-weight: 500;
+  color: var(--text-2);
+}
+.status-row-label svg { width: 13px; height: 13px; color: var(--text-3); }
+.status-row-value {
+  font-weight: 600;
+  color: var(--text);
+  word-break: break-word;
+  text-align: right;
+}
+.status-row-value.empty {
+  color: var(--text-3);
+  font-weight: 400;
+  font-style: italic;
+}
+
+.status-badge {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.35rem;
+  padding: 0.2rem 0.6rem;
+  border-radius: 999px;
+  font-size: 0.75rem;
+  font-weight: 600;
+}
+.status-badge.on {
+  background: rgba(22, 163, 74, .14);
+  color: #16a34a;
+}
+@media (prefers-color-scheme: dark) {
+  .status-badge.on { color: #4ade80; }
+}
+.status-badge.off {
+  background: var(--surface-2);
+  color: var(--text-3);
+}
+.status-badge::before {
+  content: "";
+  width: 6px;
+  height: 6px;
+  border-radius: 999px;
+  background: currentColor;
+}
 </style>
 {% endblock %}
 
 {% block content %}
 <div class="social-page">
-    <div class="social-header">
-        <h1>Sosial şəbəkə — YouTube</h1>
-        <p>Ümumi YouTube hesab məlumatlarınızı buradan yadda saxlayın.</p>
-    </div>
 
     {% if ok %}
-    <div class="alert">YouTube hesabı yeniləndi.</div>
+    <div class="alert ok">
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+            <polyline points="20 6 9 17 4 12"/>
+        </svg>
+        <span>YouTube hesabı yeniləndi.</span>
+    </div>
     {% elif err %}
-    <div class="alert">Məlumat saxlanarkən xəta baş verdi.</div>
+    <div class="alert">
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+            <circle cx="12" cy="12" r="10"/>
+            <line x1="12" y1="8" x2="12" y2="12"/>
+            <line x1="12" y1="16" x2="12.01" y2="16"/>
+        </svg>
+        <span>Məlumat saxlanarkən xəta baş verdi.</span>
+    </div>
     {% endif %}
 
     <div class="social-card">
-        <h2>YouTube hesabı</h2>
-        <p>Kanal adını / ID-sini və istəsəniz API açarını daxil edib saxlayın.</p>
+        <div class="card-head">
+            <span class="card-head-icon">
+                <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+                    <path d="M22.54 6.42a2.78 2.78 0 0 0-1.94-2C18.88 4 12 4 12 4s-6.88 0-8.6.46a2.78 2.78 0 0 0-1.94 2A29 29 0 0 0 1 11.75a29 29 0 0 0 .46 5.33 2.78 2.78 0 0 0 1.94 2C5.12 19.5 12 19.5 12 19.5s6.88 0 8.6-.46a2.78 2.78 0 0 0 1.94-2A29 29 0 0 0 23 11.75a29 29 0 0 0-.46-5.33z"/>
+                    <polygon points="9.75 15.02 15.5 11.75 9.75 8.48 9.75 15.02"/>
+                </svg>
+            </span>
+            <div class="card-head-text">
+                <h2 class="card-title">YouTube inteqrasiyası</h2>
+                <p class="card-desc">Ümumi YouTube hesab məlumatlarınızı buradan yadda saxlayın. Gələcəkdə şərhləri oxumaq və cavab vermək üçün istifadə olunacaq.</p>
+            </div>
+        </div>
 
         <form method="POST" action="/social/youtube" class="form-stack">
-            <div>
+            <div class="form-group">
                 <label for="yt-channel" class="field-label">YouTube kanal adı və ya ID</label>
                 <input id="yt-channel" name="youtube_channel" type="text" maxlength="255"
                        value="{{ account.youtube_channel if account and account.youtube_channel else '' }}"
@@ -48,24 +269,64 @@
                 <span class="field-hint">Ümumi hesab məlumatı kimi bazada saxlanılır.</span>
             </div>
 
-            <div>
+            <div class="form-group">
                 <label for="yt-key" class="field-label">YouTube API açarı (istəyə bağlı)</label>
                 <input id="yt-key" name="youtube_api_key" type="password" maxlength="255"
                        value="{{ account.youtube_api_key if account and account.youtube_api_key else '' }}"
-                       placeholder="AIza..." class="field-input">
+                       placeholder="AIza..." class="field-input" autocomplete="off">
                 <span class="field-hint">Sonrakı addımda şərhləri oxumaq və cavab vermək üçün istifadə olunacaq.</span>
             </div>
 
             <div class="btn-row">
-                <button type="submit" class="btn-primary">Yadda saxla</button>
+                <button type="submit" class="btn-primary">
+                    <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round">
+                        <polyline points="20 6 9 17 4 12"/>
+                    </svg>
+                    Yadda saxla
+                </button>
             </div>
         </form>
 
         <div class="status-box">
-            <span class="status-label">Cari vəziyyət</span>
-            <div><strong>Kanal:</strong> {{ account.youtube_channel if account and account.youtube_channel else "Qeyd edilməyib" }}</div>
-            <div><strong>API açarı:</strong> {{ "Əlavə edilib" if account and account.youtube_api_key else "Yoxdur" }}</div>
+            <span class="status-title">
+                <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+                    <path d="M22 11.08V12a10 10 0 1 1-5.93-9.14"/>
+                    <polyline points="22 4 12 14.01 9 11.01"/>
+                </svg>
+                Cari vəziyyət
+            </span>
+
+            <div class="status-row">
+                <span class="status-row-label">
+                    <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+                        <path d="M22.54 6.42a2.78 2.78 0 0 0-1.94-2C18.88 4 12 4 12 4s-6.88 0-8.6.46a2.78 2.78 0 0 0-1.94 2A29 29 0 0 0 1 11.75a29 29 0 0 0 .46 5.33 2.78 2.78 0 0 0 1.94 2C5.12 19.5 12 19.5 12 19.5s6.88 0 8.6-.46a2.78 2.78 0 0 0 1.94-2A29 29 0 0 0 23 11.75a29 29 0 0 0-.46-5.33z"/>
+                        <polygon points="9.75 15.02 15.5 11.75 9.75 8.48 9.75 15.02"/>
+                    </svg>
+                    Kanal
+                </span>
+                {% if account and account.youtube_channel %}
+                <span class="status-row-value">{{ account.youtube_channel }}</span>
+                {% else %}
+                <span class="status-row-value empty">Qeyd edilməyib</span>
+                {% endif %}
+            </div>
+
+            <div class="status-row">
+                <span class="status-row-label">
+                    <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+                        <rect x="3" y="11" width="18" height="11" rx="2" ry="2"/>
+                        <path d="M7 11V7a5 5 0 0 1 10 0v4"/>
+                    </svg>
+                    API açarı
+                </span>
+                {% if account and account.youtube_api_key %}
+                <span class="status-badge on">Əlavə edilib</span>
+                {% else %}
+                <span class="status-badge off">Yoxdur</span>
+                {% endif %}
+            </div>
         </div>
     </div>
+
 </div>
 {% endblock %}

@@ -44,6 +44,61 @@
   .detail-grid { grid-template-columns: 1fr 1fr; }
 }
 
+/* ---------- GALLERY (multi-image) ---------- */
+.detail-gallery {
+  display: flex;
+  flex-direction: column;
+  min-width: 0;
+}
+.detail-gallery .detail-image {
+  flex: 1;
+}
+
+.detail-thumbs {
+  display: flex;
+  gap: 0.5rem;
+  padding: 0 1.25rem 1.25rem;
+  overflow-x: auto;
+  scrollbar-width: thin;
+  scrollbar-color: var(--border-2) transparent;
+}
+.detail-thumbs::-webkit-scrollbar { height: 6px; }
+.detail-thumbs::-webkit-scrollbar-thumb {
+  background: var(--border-2);
+  border-radius: 3px;
+}
+.detail-thumbs::-webkit-scrollbar-track { background: transparent; }
+
+.detail-thumb {
+  flex-shrink: 0;
+  width: 3.5rem;
+  height: 3.5rem;
+  padding: 0.3rem;
+  border-radius: 0.65rem;
+  border: 1.5px solid var(--border);
+  background: var(--bg);
+  cursor: pointer;
+  transition: border-color 0.15s ease, box-shadow 0.15s ease, transform 0.15s ease;
+  overflow: hidden;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+}
+.detail-thumb img {
+  width: 100%;
+  height: 100%;
+  object-fit: contain;
+  pointer-events: none;
+}
+.detail-thumb:hover {
+  border-color: var(--border-2);
+  transform: translateY(-1px);
+}
+.detail-thumb.active {
+  border-color: var(--primary);
+  box-shadow: 0 0 0 3px var(--primary-soft);
+}
+
 .detail-image {
   display: flex;
   align-items: center;
@@ -392,13 +447,35 @@
     </a>
 
     <div class="detail-grid">
-        <div class="detail-image {% if not product.in_stock %}out-of-stock{% endif %}">
-            {% if product.image_url %}
-            <img src="{{ product.image_url }}" alt="{{ product.title }}">
+        <div class="detail-gallery">
+            {% set raw_images = product.images if product.images else [] %}
+            {% set gallery_imgs = raw_images if raw_images|length > 0 else ([product.image_url] if product.image_url else []) %}
+
+            {% if gallery_imgs|length > 0 %}
+            <div class="detail-image {% if not product.in_stock %}out-of-stock{% endif %}">
+                <img id="gallery-main" src="{{ gallery_imgs[0] }}" alt="{{ product.title }}">
+            </div>
+            {% if gallery_imgs|length > 1 %}
+            <div class="detail-thumbs" role="tablist" aria-label="Məhsul şəkilləri">
+                {% for img_url in gallery_imgs %}
+                <button type="button"
+                        class="detail-thumb {% if loop.first %}active{% endif %}"
+                        data-src="{{ img_url }}"
+                        role="tab"
+                        aria-selected="{{ 'true' if loop.first else 'false' }}"
+                        aria-label="Şəkil {{ loop.index }}">
+                    <img src="{{ img_url }}" alt="" loading="lazy">
+                </button>
+                {% endfor %}
+            </div>
+            {% endif %}
             {% else %}
-            <span class="placeholder">Şəkil yoxdur</span>
+            <div class="detail-image">
+                <span class="placeholder">Şəkil yoxdur</span>
+            </div>
             {% endif %}
         </div>
+
         <div class="detail-info">
             <div>
                 <span class="detail-cat">{{ product.category or 'Digər' }}</span>
@@ -516,14 +593,34 @@
 {% block scripts %}
 <script>
 (function () {
-  const btn = document.getElementById("detail-add-cart");
+  /* ---------- Gallery (multi-image) ---------- */
+  const galleryMain = document.getElementById('gallery-main');
+  const thumbs = document.querySelectorAll('.detail-thumb');
+  if (galleryMain && thumbs.length > 0) {
+    thumbs.forEach(function (thumb) {
+      thumb.addEventListener('click', function () {
+        const newSrc = thumb.dataset.src;
+        if (!newSrc) return;
+        galleryMain.src = newSrc;
+        thumbs.forEach(function (t) {
+          t.classList.remove('active');
+          t.setAttribute('aria-selected', 'false');
+        });
+        thumb.classList.add('active');
+        thumb.setAttribute('aria-selected', 'true');
+      });
+    });
+  }
+
+  /* ---------- Add to cart ---------- */
+  const btn = document.getElementById('detail-add-cart');
   if (!btn) return;
   const SELLER_ID = "{{ product.user_id if product else '' }}";
   if (!SELLER_ID) return;
 
   const CART_KEY = "cart:" + SELLER_ID;
 
-  btn.addEventListener("click", function () {
+  btn.addEventListener('click', function () {
     let cart = [];
     try { cart = JSON.parse(localStorage.getItem(CART_KEY) || "[]"); } catch (e) { cart = []; }
     if (!Array.isArray(cart)) cart = [];

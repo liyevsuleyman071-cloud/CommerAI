@@ -53,6 +53,74 @@ def _save_image(file: UploadFile) -> str | None:
     return f"/static/uploads/products/{name}"
 
 
+MAX_IMAGES_TOTAL = 10
+
+
+def _save_images(files: list[UploadFile], max_count: int = 10) -> list[str]:
+    """Bir neçə şəkil faylını saxlayır. Səhv faylları atlayır, digərlərini davam etdirir."""
+    if not files:
+        return []
+    saved: list[str] = []
+    for f in files:
+        if len(saved) >= max_count:
+            break
+        if not f or not f.filename:
+            continue
+        try:
+            url = _save_image(f)
+            if url:
+                saved.append(url)
+        except ValueError:
+            continue
+    return saved
+
+
+def _collect_extra_urls(raw: str) -> list[str]:
+    """Textarea-dan sətir-sətir URL-ləri yığır, təmizləyir."""
+    if not raw:
+        return []
+    out: list[str] = []
+    for line in raw.splitlines():
+        u = line.strip()[:1000]
+        if u and u.startswith(("http://", "https://", "/static/")):
+            out.append(u)
+    return out
+
+from urllib.parse import urlsplit
+
+def _canonical_image_key(url: str) -> str:
+    try:
+        p = urlsplit(url)
+        host = (p.hostname or "").lower()
+        path = p.path.rstrip("/").lower()
+        return f"{host}{path}"
+    except Exception:
+        return (url or "").lower()
+
+def _combine_images(main_image: str, extra_urls: list[str],
+                    extra_files: list[str]) -> list[str]:
+    """Əsas + əlavələri tək siyahıda birləşdirir. Eyni şəkil (fərqli query olsa da) bir dəfə."""
+    all_images: list[str] = []
+    seen_keys: set[str] = set()
+
+    def _add(u: str):
+        if not u:
+            return
+        key = _canonical_image_key(u)
+        if key in seen_keys:
+            return
+        seen_keys.add(key)
+        all_images.append(u)
+
+    if main_image:
+        _add(main_image)
+    for u in list(extra_urls) + list(extra_files):
+        if len(all_images) >= MAX_IMAGES_TOTAL:
+            break
+        _add(u)
+    return all_images
+
+
 def _whatsapp_digits(phone: str) -> str:
     digits = re.sub(r"\D", "", phone or "")
     if digits.startswith("994"):
@@ -97,8 +165,10 @@ def add_product(
     price: str = Form(""),
     category: str = Form(""),
     image_url: str = Form(""),
+    image_urls: str = Form(""),
     in_stock: str | None = Form(None),
     image_file: UploadFile | None = File(None),
+    image_files: list[UploadFile] = File(default=[]),
 ):
     user_id = get_user_id(request)
     if not user_id:
@@ -119,12 +189,22 @@ def add_product(
     except ValueError as error:
         return PlainTextResponse(str(error), status_code=400)
 
-    final_image = saved_url or image_url
+    try:
+        saved_extras = _save_images(image_files or [], max_count=MAX_IMAGES_TOTAL)
+    except ValueError as error:
+        return PlainTextResponse(str(error), status_code=400)
+
+    extra_urls = _collect_extra_urls(image_urls)
+
+    main_image = saved_url or image_url
+    all_images = _combine_images(main_image, extra_urls, saved_extras)
+    final_image = all_images[0] if all_images else ""
+
     in_stock_bool = in_stock == "1" if in_stock is not None else True
 
     try:
         create_product(user_id, title, description, _parse_price(price),
-                       final_image, category, in_stock_bool)
+                       final_image, category, in_stock_bool, images=all_images)
     except Exception as error:
         print("Məhsul saxlanmadı:", type(error).__name__)
         return PlainTextResponse("Məhsul saxlanmadı, yenidən yoxlayın", status_code=500)
@@ -141,8 +221,10 @@ def update_product_view(
     price: str = Form(""),
     category: str = Form(""),
     image_url: str = Form(""),
+    image_urls: str = Form(""),
     in_stock: str | None = Form(None),
     image_file: UploadFile | None = File(None),
+    image_files: list[UploadFile] = File(default=[]),
 ):
     user_id = get_user_id(request)
     if not user_id:
@@ -172,12 +254,23 @@ def update_product_view(
     except ValueError as error:
         return PlainTextResponse(str(error), status_code=400)
 
-    final_image = saved_url or image_url or (existing.get("image_url") or "")
+    try:
+        saved_extras = _save_images(image_files or [], max_count=MAX_IMAGES_TOTAL)
+    except ValueError as error:
+        return PlainTextResponse(str(error), status_code=400)
+
+    extra_urls = _collect_extra_urls(image_urls)
+
+    existing_main = (existing.get("image_url") or "").strip()
+    main_image = saved_url or image_url or existing_main
+    all_images = _combine_images(main_image, extra_urls, saved_extras)
+    final_image = all_images[0] if all_images else ""
+
     in_stock_bool = in_stock == "1" if in_stock is not None else False
 
     try:
         update_product(user_id, pid, title, description, _parse_price(price),
-                       final_image, category, in_stock_bool)
+                       final_image, category, in_stock_bool, images=all_images)
     except Exception as error:
         print("Məhsul yenilənmədi:", type(error).__name__)
         return PlainTextResponse("Yenilənmədi, yenidən yoxlayın", status_code=500)
@@ -336,7 +429,7 @@ def _render_public_shop(request: Request, shop_key: str):
         return templates.TemplateResponse(
             request=request, name="user_products.html",
             context={"seller": None, "products": [], "categories": [],
-                     "whatsapp": "", "shop_url_full": ""},
+                     "whatsapp": "", "shop_url_full": "", "og_image": ""},
             status_code=404,
         )
 
@@ -346,6 +439,18 @@ def _render_public_shop(request: Request, shop_key: str):
     slug = seller.get("shop_slug") or seller["id"]
     shop_url_full = f"{base}/shop/{slug}"
 
+    # OG şəkil — ilk məhsulun şəklindən götür (tam URL-ə çevir)
+    og_image = ""
+    if products:
+        img = (products[0].get("image_url") or "").strip()
+        if img:
+            if img.startswith(("http://", "https://")):
+                og_image = img
+            elif img.startswith("/"):
+                og_image = base + img
+            else:
+                og_image = base + "/" + img
+
     response = templates.TemplateResponse(
         request=request, name="user_products.html",
         context={
@@ -354,6 +459,7 @@ def _render_public_shop(request: Request, shop_key: str):
             "categories": categories,
             "whatsapp": whatsapp,
             "shop_url_full": shop_url_full,
+            "og_image": og_image,
         },
     )
     response.headers["Cache-Control"] = "no-store"

@@ -124,7 +124,8 @@ def count_messages(user_id: str) -> int:
 # ---------- Məhsullar ----------
 
 def create_product(user_id: str, title: str, description: str,
-                   price, image_url: str, category: str, in_stock: bool = True):
+                   price, image_url: str, category: str, in_stock: bool = True,
+                   images: list[str] | None = None):
     row = {
         "user_id": user_id,
         "title": title,
@@ -135,6 +136,8 @@ def create_product(user_id: str, title: str, description: str,
     }
     if price is not None:
         row["price"] = price
+    if images is not None:
+        row["images"] = images
     result = client().table("products").insert(row).execute()
     return result.data[0] if result.data else None
 
@@ -150,7 +153,7 @@ def get_products(user_id: str, limit: int = 200):
 def get_public_product(product_id: int):
     """Public məhsul (satıcı məlumatı olmadan, yalnız məhsul)."""
     result = (client().table("products")
-              .select("id,user_id,title,description,price,image_url,category,in_stock,created_at")
+              .select("id,user_id,title,description,price,image_url,images,category,in_stock,created_at")
               .eq("id", product_id).limit(1).execute())
     return result.data[0] if result.data else None
 
@@ -163,7 +166,8 @@ def get_user_product(user_id: str, product_id: int):
 
 
 def update_product(user_id: str, product_id: int, title: str, description: str,
-                   price, image_url: str, category: str, in_stock: bool):
+                   price, image_url: str, category: str, in_stock: bool,
+                   images: list[str] | None = None):
     row = {
         "title": title,
         "description": description,
@@ -172,6 +176,8 @@ def update_product(user_id: str, product_id: int, title: str, description: str,
         "in_stock": in_stock,
         "price": price,
     }
+    if images is not None:
+        row["images"] = images
     (client().table("products").update(row)
      .eq("id", product_id).eq("user_id", user_id).execute())
 

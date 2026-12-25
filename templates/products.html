@@ -246,6 +246,7 @@
 .product-card.out-of-stock { opacity: 0.72; }
 
 .product-image {
+  position: relative;
   display: flex;
   align-items: center;
   justify-content: center;
@@ -267,6 +268,27 @@
   color: var(--text-3);
   font-size: 0.78rem;
 }
+
+.img-count-badge {
+  position: absolute;
+  top: 0.5rem;
+  right: 0.5rem;
+  display: inline-flex;
+  align-items: center;
+  gap: 0.25rem;
+  padding: 0.2rem 0.5rem;
+  border-radius: 999px;
+  background: rgba(2, 8, 23, 0.72);
+  backdrop-filter: blur(4px);
+  -webkit-backdrop-filter: blur(4px);
+  color: #fff;
+  font-size: 0.66rem;
+  font-weight: 600;
+  line-height: 1;
+  z-index: 2;
+  pointer-events: none;
+}
+.img-count-badge svg { width: 11px; height: 11px; }
 
 .product-body {
   display: flex;
@@ -839,6 +861,16 @@
             <a href="/p/{{ p.id }}" class="product-image {% if not p.in_stock %}grayscale{% endif %}">
                 {% if p.image_url %}
                 <img src="{{ p.image_url }}" alt="{{ p.title }}" loading="lazy">
+                {% if p.images and p.images|length > 1 %}
+                <span class="img-count-badge" aria-label="{{ p.images|length }} şəkil">
+                    <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                        <rect x="3" y="3" width="18" height="18" rx="2" ry="2"/>
+                        <circle cx="8.5" cy="8.5" r="1.5"/>
+                        <polyline points="21 15 16 10 5 21"/>
+                    </svg>
+                    {{ p.images|length }}
+                </span>
+                {% endif %}
                 {% else %}
                 <span class="placeholder">Şəkil yoxdur</span>
                 {% endif %}
@@ -969,16 +1001,28 @@
             </div>
             <div class="form-row">
                 <div>
-                    <label class="form-label" for="p-image-url">Şəkil linki</label>
+                    <label class="form-label" for="p-image-url">Əsas şəkil linki</label>
                     <input id="p-image-url" name="image_url" type="text" placeholder="https://.../sekil.jpg və ya /static/uploads/..." class="form-input">
                 </div>
                 <div>
-                    <label class="form-label" for="p-image-file">və ya şəkil yüklə</label>
+                    <label class="form-label" for="p-image-file">və ya əsas şəkil yüklə</label>
                     <input id="p-image-file" name="image_file" type="file" accept="image/*" class="form-file">
                 </div>
             </div>
             <div id="p-preview-wrap" class="preview-wrap hidden">
                 <img id="p-preview" class="preview-img" alt="Ön izləmə">
+            </div>
+            <div class="form-group">
+                <label class="form-label" for="p-image-urls">Əlavə şəkil linkləri (hər sətirdə bir)</label>
+                <textarea id="p-image-urls" name="image_urls" rows="3" maxlength="3000"
+                          placeholder="https://.../sekil2.jpg&#10;https://.../sekil3.jpg"
+                          class="form-textarea"></textarea>
+                <p class="pane-hint">AI linkdən oxuyanda 2-3 şəkil buraya avtomatik düşür. İstədiyinizi silə bilərsiniz.</p>
+            </div>
+            <div class="form-group">
+                <label class="form-label" for="p-image-files">Əlavə şəkillər yüklə (bir neçə seçim)</label>
+                <input id="p-image-files" name="image_files" type="file" accept="image/*" multiple class="form-file">
+                <p class="pane-hint">Ctrl / Shift ilə bir neçə fayl seçə bilərsiniz. Maks 10 şəkil.</p>
             </div>
             <label class="form-check">
                 <input id="p-in-stock" type="checkbox" name="in_stock" value="1" checked>
@@ -1136,6 +1180,8 @@
     useCropFile = false;
     submitting = false;
     cropSource.removeAttribute('src');
+    if (imageUrlsTextarea) imageUrlsTextarea.value = '';
+    if (imageFilesInput) imageFilesInput.value = '';
   }
 
   function openAddModal() {
@@ -1161,8 +1207,17 @@
     descInput.value = p.description || '';
     inStockInput.checked = p.in_stock !== false;
     resetModalState();
-    imageUrlInput.value = p.image_url || '';
-    showPreview(p.image_url || '');
+
+    const mainUrl = p.image_url || (Array.isArray(p.images) && p.images[0]) || '';
+    imageUrlInput.value = mainUrl;
+    showPreview(mainUrl);
+
+    if (imageUrlsTextarea) {
+      const raw = Array.isArray(p.images) ? p.images : [];
+      const extras = raw.filter(function (u) { return u && u !== mainUrl; });
+      imageUrlsTextarea.value = extras.join('\n');
+    }
+
     showTab('link');
     openModal();
   }
@@ -1204,6 +1259,8 @@
   const previewImg = document.getElementById('p-preview');
   const imageUrlInput = document.getElementById('p-image-url');
   const imageFileInput = document.getElementById('p-image-file');
+  const imageUrlsTextarea = document.getElementById('p-image-urls');
+  const imageFilesInput = document.getElementById('p-image-files');
 
   function showPreview(src) {
     if (!src) {
@@ -1369,7 +1426,21 @@
     if (data.description) { descInput.value = data.description; filled++; }
     if (data.price !== null && data.price !== undefined && data.price !== '') { priceInput.value = data.price; filled++; }
     if (data.category) { categoryInput.value = data.category; filled++; }
-    if (data.image_url) { imageUrlInput.value = data.image_url; showPreview(data.image_url); filled++; }
+
+    /* Images (main + extras) */
+    const aiImages = Array.isArray(data.images) ? data.images.filter(Boolean) : [];
+    const mainFromAi = data.image_url || aiImages[0] || '';
+    if (mainFromAi) {
+      imageUrlInput.value = mainFromAi;
+      showPreview(mainFromAi);
+      filled++;
+    }
+    if (aiImages.length > 1 && imageUrlsTextarea) {
+      const extras = aiImages.filter(function (u) { return u !== mainFromAi; });
+      if (extras.length > 0) {
+        imageUrlsTextarea.value = extras.join('\n');
+      }
+    }
     return filled;
   }
 
@@ -1390,7 +1461,7 @@
       try { data = await response.json(); } catch (parseError) { throw new Error('Server düzgün cavab qaytarmadı'); }
       if (!response.ok || data.error) { aiStatus.textContent = (data && data.error) || 'Link oxunmadı.'; return; }
       const filled = fillForm(data);
-      if (filled === 0) { aiStatus.textContent = 'Linkdən məlumat çıxarılmadı. “Şəkillə əlavə et” tabını sınayın.'; }
+      if (filled === 0) { aiStatus.textContent = 'Linkdən məlumat çıxarılmadı. "Şəkillə əlavə et" tabını sınayın.'; }
       else { aiStatus.textContent = 'Məlumatlar dolduruldu (' + filled + ' sahə). Yoxlayıb dəyişə bilərsiniz.'; titleInput.scrollIntoView({ behavior: 'smooth', block: 'center' }); }
     } catch (error) {
       aiStatus.textContent = error.message || 'Xəta baş verdi. Yenidən yoxlayın.';

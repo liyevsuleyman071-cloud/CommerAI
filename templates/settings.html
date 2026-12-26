@@ -3,122 +3,99 @@
 
 {% block head %}
 <style>
-.st-page { max-width: 48rem; margin: 0 auto; display: flex; flex-direction: column; gap: 1rem; padding-top: .25rem; }
+.st-page { max-width: 48rem; margin: 0 auto; display: flex; flex-direction: column; gap: 1rem; padding: .25rem 0 1.5rem; }
+.st-header { padding-bottom: .75rem; border-bottom: 1px solid var(--border); }
+.st-header h1 { margin: 0 0 .2rem; font-size: clamp(1.35rem, 2.4vw, 1.65rem); letter-spacing: -0.02em; }
+.st-header p { margin: 0; color: var(--text-2); font-size: .88rem; }
 
-.st-hero {
-  position: relative; overflow: hidden; border-radius: 22px; border: 1px solid var(--border);
-  padding: 1.4rem 1.35rem;
-  background:
-    radial-gradient(120% 130% at 88% 0%, rgba(var(--p-rgb, 37 99 235) / .18), transparent 55%),
-    radial-gradient(90% 90% at 0% 100%, rgba(var(--p-rgb, 37 99 235) / .08), transparent 60%),
-    var(--surface);
-}
-.st-hero h1 { margin: 0 0 .25rem; font-size: clamp(1.4rem, 2.6vw, 1.75rem); }
-.st-hero p { margin: 0; color: var(--text-2); font-size: .9rem; }
+.st-alert { padding: .75rem .95rem; border-radius: 12px; background: var(--surface); border: 1px solid var(--border); color: var(--text-2); font-size: .86rem; }
+.st-alert.ok { border-color: rgba(22, 163, 74, .4); }
 
-.st-alert {
-  padding: .75rem .95rem; border-radius: .75rem; background: var(--surface-2);
-  border: 1px solid var(--border); color: var(--text-2); font-size: .85rem;
-}
-.st-alert.ok { border-color: rgba(var(--p-rgb, 37 99 235) / .45); }
-
-.st-card { background: var(--surface); border: 1px solid var(--border); border-radius: 16px; padding: 1.25rem 1.3rem; }
+.st-card { background: var(--surface); border: 1px solid var(--border); border-radius: 16px; padding: 1.25rem; }
 @media (min-width: 640px) { .st-card { padding: 1.4rem 1.5rem; } }
-.st-card h2 { margin: 0 0 .35rem; font-size: 1rem; }
-.st-sub { margin: 0 0 1rem; color: var(--text-3); font-size: .85rem; line-height: 1.5; }
+.st-card h2 { margin: 0 0 .3rem; font-size: 1rem; }
+.st-sub { margin: 0 0 1rem; color: var(--text-3); font-size: .84rem; line-height: 1.5; }
 .st-sub a { color: var(--primary); font-weight: 600; text-decoration: none; }
 
-.st-swatches { display: flex; flex-wrap: wrap; align-items: center; gap: .7rem; margin-bottom: 1rem; }
-.st-swatch {
-  width: 2.25rem; height: 2.25rem; border-radius: 999px; border: none; cursor: pointer;
-  transition: transform .15s ease, box-shadow .15s ease;
-}
-.st-swatch:hover { transform: scale(1.08); }
-.st-swatch.active { box-shadow: 0 0 0 3px var(--surface), 0 0 0 5px var(--text); }
+.st-swatches { display: flex; flex-wrap: wrap; align-items: center; gap: .65rem; margin-bottom: .95rem; }
+.st-swatch { width: 2.15rem; height: 2.15rem; border-radius: 999px; border: none; cursor: pointer; transition: transform .15s; }
+.st-swatch:hover { transform: scale(1.06); }
+.st-swatch.active { box-shadow: 0 0 0 2px var(--surface), 0 0 0 4px var(--text); }
 .st-custom { display: flex; align-items: center; gap: .6rem; font-size: .85rem; color: var(--text-2); margin-bottom: 1rem; }
-.st-custom input { width: 3rem; height: 2.4rem; padding: .15rem; border-radius: .6rem; border: 1px solid var(--border); background: var(--bg); cursor: pointer; }
+.st-custom input { width: 2.8rem; height: 2.2rem; padding: .1rem; border-radius: 8px; border: 1px solid var(--border); background: var(--bg); cursor: pointer; }
 
 .st-actions { display: flex; flex-wrap: wrap; align-items: center; gap: .5rem; }
 .st-btn {
-  padding: .65rem 1.2rem; border-radius: .75rem; border: 1px solid var(--border);
-  background: var(--surface); color: var(--text); font: 600 .9rem var(--font-sans); cursor: pointer;
-  transition: background .15s ease, transform .15s ease;
+  min-height: 40px; padding: 0 1.1rem; border-radius: 10px;
+  border: 1px solid var(--border); background: var(--bg); color: var(--text);
+  font: 600 .88rem var(--font-sans); cursor: pointer; transition: background .15s;
 }
 .st-btn:hover { background: var(--hover-bg); }
-.st-btn.primary {
-  background: var(--primary); border-color: var(--primary); color: #fff;
-  box-shadow: 0 10px 22px -12px rgba(var(--p-rgb, 37 99 235) / .8);
-}
-.st-btn.primary:hover { background: var(--primary-dark); transform: translateY(-1px); }
+.st-btn.primary { background: var(--primary); border-color: var(--primary); color: #fff; }
+.st-btn.primary:hover { background: var(--primary-dark); }
 .st-status { font-size: .8rem; color: var(--text-3); }
 
-.st-form { display: flex; flex-direction: column; gap: .9rem; }
-.st-field { display: flex; flex-direction: column; gap: .35rem; font-size: .82rem; font-weight: 500; }
+.st-form { display: flex; flex-direction: column; gap: .85rem; }
+.st-field { display: flex; flex-direction: column; gap: .3rem; font-size: .82rem; font-weight: 500; }
 .st-input {
-  width: 100%; padding: .72rem .85rem; background: var(--bg); border: 1px solid var(--border);
-  border-radius: .75rem; color: var(--text); font: 400 1rem var(--font-sans);
+  width: 100%; padding: .68rem .8rem; background: var(--bg); border: 1px solid var(--border);
+  border-radius: 10px; color: var(--text); font: 400 .95rem var(--font-sans); box-sizing: border-box;
 }
-@media (min-width: 640px) { .st-input { font-size: .95rem; } }
-textarea.st-input { resize: vertical; min-height: 5.5rem; }
-.st-input:focus { outline: none; border-color: var(--primary); box-shadow: 0 0 0 3px var(--primary-soft); }
+textarea.st-input { resize: vertical; min-height: 5.2rem; }
+.st-input:focus { outline: none; border-color: var(--primary); }
 </style>
 {% endblock %}
 
 {% block content %}
 <div class="st-page">
-    <div class="st-hero">
-        <h1>Ayarlar</h1>
-        <p>Saytın rəngini və mağaza məlumatlarınızı idarə edin.</p>
+  <header class="st-header">
+    <h1>Ayarlar</h1>
+    <p>Rəng və mağaza məlumatları.</p>
+  </header>
+
+  {% if error %}<div class="st-alert" role="alert">{{ error }}</div>{% endif %}
+  {% if ok %}<div class="st-alert ok" role="status">✓ Yadda saxlanıldı.</div>{% endif %}
+
+  <section class="st-card">
+    <h2>Əsas rəng</h2>
+    <p class="st-sub">Seçim bu brauzerdə saxlanılır.</p>
+    <div class="st-swatches">
+      {% for color, name in [("#2563eb", "Mavi"), ("#7c3aed", "Bənövşəyi"), ("#db2777", "Çəhrayı"),
+                             ("#059669", "Yaşıl"), ("#ea580c", "Narıncı"), ("#0891b2", "Turkuaz")] %}
+      <button type="button" class="st-swatch" data-color="{{ color }}" style="background:{{ color }}" title="{{ name }}" aria-label="{{ name }}"></button>
+      {% endfor %}
     </div>
+    <label class="st-custom">Öz rənginiz: <input type="color" id="custom-color" value="#2563eb"></label>
+    <div class="st-actions">
+      <button type="button" id="save-color" class="st-btn primary">Yadda saxla</button>
+      <button type="button" id="reset-color" class="st-btn">Sıfırla</button>
+      <span id="theme-status" class="st-status" role="status"></span>
+    </div>
+  </section>
 
-    {% if error %}<div class="st-alert" role="alert">{{ error }}</div>{% endif %}
-    {% if ok %}<div class="st-alert ok" role="status">✓ Mağaza məlumatları yeniləndi.</div>{% endif %}
-
-    <section class="st-card">
-        <h2>Saytın əsas rəngi</h2>
-        <p class="st-sub">Düymələr və keçidlər bu rəngdə göstərilir. Seçim yalnız bu brauzerdə saxlanılır.</p>
-        <div class="st-swatches">
-            {% for color, name in [("#2563eb", "Mavi"), ("#7c3aed", "Bənövşəyi"), ("#db2777", "Çəhrayı"),
-                                   ("#059669", "Yaşıl"), ("#ea580c", "Narıncı"), ("#0891b2", "Turkuaz")] %}
-            <button type="button" class="st-swatch" data-color="{{ color }}" style="background:{{ color }}" title="{{ name }}" aria-label="{{ name }}"></button>
-            {% endfor %}
-        </div>
-        <label class="st-custom">Öz rənginiz: <input type="color" id="custom-color" value="#2563eb"></label>
-        <div class="st-actions">
-            <button type="button" id="save-color" class="st-btn primary">Yadda saxla</button>
-            <button type="button" id="reset-color" class="st-btn">İlkin rəngə qaytar</button>
-            <span id="theme-status" class="st-status" role="status"></span>
-        </div>
-    </section>
-
-    {% if store %}
-    <section class="st-card">
-        <h2>Mağaza məlumatları</h2>
-        <p class="st-sub">Bu məlumatlar public mağazanızda və məhsul səhifələrində göstərilir.
-            Instagram, TikTok, Facebook və YouTube <a href="/social">İnteqrasiyalar</a> səhifəsindən bağlanır.</p>
-        <form action="/settings/store" method="POST" class="st-form">
-            <label class="st-field">Çatdırılma məlumatı
-                <input type="text" name="delivery_info" value="{{ store.delivery_info or '' }}" maxlength="500"
-                       class="st-input" placeholder="Məs: Bakı daxilində pulsuz çatdırılma">
-            </label>
-            <label class="st-field">İş saatları
-                <input type="text" name="work_hours" value="{{ store.work_hours or '' }}" maxlength="200"
-                       class="st-input" placeholder="Məs: Hər gün 09:00 – 21:00">
-            </label>
-            <label class="st-field">Qısa bio / mağaza haqqında
-                <textarea name="bio" rows="3" maxlength="1000" class="st-input"
-                          placeholder="Mağazanız haqqında qısa mətn">{{ store.bio or '' }}</textarea>
-            </label>
-            <label class="st-field">Telegram linki
-                <input type="text" name="telegram_url" value="{{ store.telegram_url or '' }}" maxlength="500"
-                       class="st-input" placeholder="@username və ya t.me/username">
-            </label>
-            <div class="st-actions">
-                <button type="submit" class="st-btn primary">Yadda saxla</button>
-            </div>
-        </form>
-    </section>
-    {% endif %}
+  {% if store %}
+  <section class="st-card">
+    <h2>Mağaza məlumatları</h2>
+    <p class="st-sub">Sosial hesabları <a href="/social">İnteqrasiyalar</a> bölməsindən bağlayın.</p>
+    <form action="/settings/store" method="POST" class="st-form">
+      <label class="st-field">Çatdırılma
+        <input type="text" name="delivery_info" value="{{ store.delivery_info or '' }}" maxlength="500" class="st-input" placeholder="Məs: Bakı daxili çatdırılma">
+      </label>
+      <label class="st-field">İş saatları
+        <input type="text" name="work_hours" value="{{ store.work_hours or '' }}" maxlength="200" class="st-input" placeholder="Məs: 09:00 – 21:00">
+      </label>
+      <label class="st-field">Haqqında
+        <textarea name="bio" rows="3" maxlength="1000" class="st-input" placeholder="Qısa məlumat">{{ store.bio or '' }}</textarea>
+      </label>
+      <label class="st-field">Telegram
+        <input type="text" name="telegram_url" value="{{ store.telegram_url or '' }}" maxlength="500" class="st-input" placeholder="@username">
+      </label>
+      <div class="st-actions">
+        <button type="submit" class="st-btn primary">Yadda saxla</button>
+      </div>
+    </form>
+  </section>
+  {% endif %}
 </div>
 {% endblock %}
 
@@ -130,35 +107,19 @@ textarea.st-input { resize: vertical; min-height: 5.5rem; }
   const custom = document.getElementById("custom-color");
   const status = document.getElementById("theme-status");
   let timer = null;
-
   function select(color) {
     custom.value = color;
-    swatches.forEach(function (s) {
-      s.classList.toggle("active", s.dataset.color.toLowerCase() === color.toLowerCase());
-    });
+    swatches.forEach(s => s.classList.toggle("active", s.dataset.color.toLowerCase() === color.toLowerCase()));
   }
-  function showStatus(message) {
-    status.textContent = message;
-    clearTimeout(timer);
-    timer = setTimeout(function () { status.textContent = ""; }, 2000);
+  function showStatus(msg) {
+    status.textContent = msg; clearTimeout(timer);
+    timer = setTimeout(() => status.textContent = "", 2000);
   }
-
   select(window.currentThemeColor || DEFAULT_COLOR);
-  swatches.forEach(function (s) {
-    s.addEventListener("click", function () { select(s.dataset.color); });
-  });
-  custom.addEventListener("input", function () { select(custom.value); });
-
-  document.getElementById("save-color").addEventListener("click", function () {
-    window.applyThemeColor(custom.value, true);
-    showStatus("Rəng yadda saxlanıldı");
-  });
-  document.getElementById("reset-color").addEventListener("click", function () {
-    localStorage.removeItem("theme_color");
-    window.applyThemeColor(DEFAULT_COLOR, false);
-    select(DEFAULT_COLOR);
-    showStatus("İlkin rəngə qaytarıldı");
-  });
+  swatches.forEach(s => s.addEventListener("click", () => select(s.dataset.color)));
+  custom.addEventListener("input", () => select(custom.value));
+  document.getElementById("save-color").addEventListener("click", () => { window.applyThemeColor(custom.value, true); showStatus("Yadda saxlanıldı"); });
+  document.getElementById("reset-color").addEventListener("click", () => { localStorage.removeItem("theme_color"); window.applyThemeColor(DEFAULT_COLOR, false); select(DEFAULT_COLOR); showStatus("Sıfırlandı"); });
 })();
 </script>
 {% endblock %}

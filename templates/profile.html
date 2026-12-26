@@ -3,500 +3,123 @@
 
 {% block head %}
 <style>
-.hidden { display: none !important; }
+.profile-page { max-width: 48rem; margin: 0 auto; display: flex; flex-direction: column; gap: 1rem; padding: .25rem 0 1.5rem; }
 
-.profile-page {
-  max-width: 48rem;
-  margin: 0 auto;
-  display: flex;
-  flex-direction: column;
-  gap: 1rem;
-  padding-top: 0.25rem;
-}
+.alert { padding: .75rem .95rem; border-radius: 12px; background: var(--surface); border: 1px solid var(--border); color: var(--text-2); font-size: .86rem; }
+.alert.ok { border-color: rgba(22, 163, 74, .4); }
 
-/* ---------- ALERTS ---------- */
-.alert {
-  display: flex;
-  align-items: flex-start;
-  gap: 0.55rem;
-  padding: 0.75rem 0.95rem;
-  border-radius: 0.75rem;
-  background: var(--surface-2);
-  border: 1px solid var(--border);
-  color: var(--text-2);
-  font-size: 0.85rem;
-  line-height: 1.45;
-}
-.alert svg { width: 16px; height: 16px; color: var(--text-3); flex-shrink: 0; margin-top: 1px; }
-.alert.ok svg { color: var(--primary); }
-
-/* ---------- HERO CARD ---------- */
-.profile-hero {
-  position: relative;
-  overflow: hidden;
-  border-radius: 22px;
-  border: 1px solid var(--border);
-  padding: 1.4rem 1.35rem 1.4rem;
-  background:
-    radial-gradient(120% 130% at 88% 0%, rgba(var(--p-rgb, 37 99 235) / .18), transparent 55%),
-    radial-gradient(90% 90% at 0% 100%, rgba(var(--p-rgb, 37 99 235) / .08), transparent 60%),
-    var(--surface);
-}
-.profile-hero::before {
-  content: "";
-  position: absolute;
-  inset: 0;
-  background-image: radial-gradient(rgba(148, 163, 184, .20) 1px, transparent 1px);
-  background-size: 20px 20px;
-  -webkit-mask-image: radial-gradient(70% 70% at 60% 20%, #000, transparent);
-  mask-image: radial-gradient(70% 70% at 60% 20%, #000, transparent);
-  pointer-events: none;
-}
-@media (min-width: 640px) {
-  .profile-hero { padding: 1.85rem 1.85rem 1.85rem; }
-}
-.profile-hero > * { position: relative; }
-
-.profile-hero-inner {
-  display: flex;
-  flex-direction: column;
-  gap: 1rem;
-  align-items: flex-start;
-}
-@media (min-width: 640px) {
-  .profile-hero-inner { flex-direction: row; align-items: center; gap: 1.25rem; }
-}
+.profile-hero { background: var(--surface); border: 1px solid var(--border); border-radius: 16px; padding: 1.35rem; }
+.profile-hero-inner { display: flex; flex-direction: column; gap: .9rem; align-items: flex-start; }
+@media (min-width: 640px) { .profile-hero-inner { flex-direction: row; align-items: center; gap: 1.15rem; } }
 
 .profile-avatar {
-  width: 4.25rem;
-  height: 4.25rem;
-  border-radius: 999px;
-  background: var(--primary);
-  color: #fff;
-  display: grid;
-  place-items: center;
-  font-family: var(--font-display);
-  font-size: 1.55rem;
-  font-weight: 700;
-  flex-shrink: 0;
-  box-shadow: 0 0 0 3px var(--surface), 0 0 0 5px rgba(var(--p-rgb, 37 99 235) / .25);
+  width: 3.8rem; height: 3.8rem; border-radius: 999px;
+  background: var(--primary); color: #fff; display: grid; place-items: center;
+  font-family: var(--font-display); font-size: 1.4rem; font-weight: 700; flex-shrink: 0;
 }
+.profile-name { font-family: var(--font-display); font-size: 1.3rem; font-weight: 700; margin: 0 0 .25rem; color: var(--text); }
+.profile-meta-list { display: flex; flex-wrap: wrap; gap: .35rem .9rem; margin: 0; padding: 0; list-style: none; font-size: .85rem; color: var(--text-2); }
 
-.profile-info { flex: 1; min-width: 0; }
-.profile-name {
-  font-family: var(--font-display);
-  font-size: 1.35rem;
-  font-weight: 700;
-  margin: 0 0 0.35rem;
-  color: var(--text);
-  letter-spacing: -0.02em;
-  word-break: break-word;
-}
-.profile-meta-list {
-  display: flex;
-  flex-wrap: wrap;
-  gap: 0.4rem 0.9rem;
-  margin: 0;
-  padding: 0;
-  list-style: none;
-  font-size: 0.85rem;
-  color: var(--text-2);
-}
-.profile-meta-list li {
-  display: inline-flex;
-  align-items: center;
-  gap: 0.35rem;
-}
-.profile-meta-list li svg {
-  width: 13px;
-  height: 13px;
-  color: var(--text-3);
-  flex-shrink: 0;
-}
-
-/* ---------- STATS ---------- */
-.stats-grid {
-  display: grid;
-  gap: 0.85rem;
-  grid-template-columns: 1fr;
-}
-@media (min-width: 640px) {
-  .stats-grid { grid-template-columns: 1fr 1fr; }
-}
+.stats-grid { display: grid; gap: .8rem; grid-template-columns: 1fr 1fr; }
 .stat-card {
-  position: relative;
-  overflow: hidden;
-  background: var(--surface);
-  border: 1px solid var(--border);
-  border-radius: 16px;
-  padding: 1.15rem 1.2rem;
-  text-decoration: none;
-  color: inherit;
-  display: flex;
-  flex-direction: column;
-  gap: 0.35rem;
-  transition: transform 0.2s ease, border-color 0.2s ease, box-shadow 0.25s ease;
+  background: var(--surface); border: 1px solid var(--border); border-radius: 14px;
+  padding: 1.1rem; text-decoration: none; color: inherit; display: flex; flex-direction: column; gap: .25rem;
+  transition: border-color .15s;
 }
-.stat-card:hover {
-  transform: translateY(-2px);
-  border-color: rgba(var(--p-rgb, 37 99 235) / .35);
-  box-shadow: 0 18px 34px -22px rgba(2, 8, 23, .45);
-}
-.stat-card::before {
-  content: "";
-  position: absolute;
-  inset: 0;
-  background: radial-gradient(120% 90% at 100% 0%, rgba(var(--p-rgb, 37 99 235) / .08), transparent 55%);
-  opacity: 0;
-  transition: opacity 0.25s ease;
-  pointer-events: none;
-}
-.stat-card:hover::before { opacity: 1; }
-.stat-card > * { position: relative; }
+.stat-card:hover { border-color: rgba(var(--p-rgb, 37 99 235) / .4); }
+.stat-header { font-size: .8rem; color: var(--text-3); font-weight: 500; }
+.stat-value { font-family: var(--font-display); font-size: 1.75rem; font-weight: 700; color: var(--text); margin: 0; }
+.stat-cta { font-size: .78rem; color: var(--primary); font-weight: 600; }
 
-.stat-header {
-  display: flex;
-  align-items: center;
-  gap: 0.55rem;
-  color: var(--text-3);
-  font-size: 0.8rem;
-  font-weight: 500;
-}
-.stat-icon {
-  width: 1.9rem;
-  height: 1.9rem;
-  border-radius: 0.5rem;
-  background: var(--primary-soft);
-  color: var(--primary);
-  display: grid;
-  place-items: center;
-  flex-shrink: 0;
-}
-.stat-icon svg { width: 0.95rem; height: 0.95rem; }
+.profile-card { background: var(--surface); border: 1px solid var(--border); border-radius: 16px; padding: 1.25rem; }
+.section-title { font-size: 1rem; font-weight: 700; margin: 0 0 .3rem; color: var(--text); }
+.section-sub { font-size: .84rem; color: var(--text-3); margin: 0 0 .85rem; }
 
-.stat-value {
-  font-family: var(--font-display);
-  font-size: 2rem;
-  font-weight: 700;
-  letter-spacing: -0.025em;
-  color: var(--text);
-  margin: 0;
-  line-height: 1.05;
-}
-.stat-cta {
-  display: inline-flex;
-  align-items: center;
-  gap: 0.25rem;
-  font-size: 0.78rem;
-  color: var(--primary);
-  font-weight: 600;
-  margin-top: 0.15rem;
-}
-.stat-cta svg { width: 12px; height: 12px; }
-
-/* ---------- CARD ---------- */
-.profile-card {
-  background: var(--surface);
-  border: 1px solid var(--border);
-  border-radius: 16px;
-  padding: 1.25rem 1.3rem;
-}
-@media (min-width: 640px) {
-  .profile-card { padding: 1.4rem 1.5rem; }
-}
-.section-title {
-  display: flex;
-  align-items: center;
-  gap: 0.5rem;
-  font-family: var(--font-display);
-  font-size: 1rem;
-  font-weight: 700;
-  letter-spacing: -0.01em;
-  margin: 0 0 0.35rem;
-  color: var(--text);
-}
-.section-title svg { width: 16px; height: 16px; color: var(--text-3); flex-shrink: 0; }
-.section-sub {
-  font-size: 0.85rem;
-  color: var(--text-3);
-  margin: 0 0 1rem;
-  line-height: 1.5;
-}
-
-/* ---------- FORM ---------- */
-.name-form {
-  display: flex;
-  flex-direction: column;
-  gap: 0.65rem;
-  margin-top: 0.85rem;
-}
-@media (min-width: 640px) {
-  .name-form { flex-direction: row; }
-}
+.name-form { display: flex; flex-direction: column; gap: .6rem; }
+@media (min-width: 640px) { .name-form { flex-direction: row; } }
 .text-input {
-  flex: 1;
-  width: 100%;
-  padding: 0.72rem 0.85rem;
-  background: var(--bg);
-  border: 1px solid var(--border);
-  border-radius: 0.75rem;
-  color: var(--text);
-  font-size: 1rem;
-  font-family: var(--font-sans);
-  box-sizing: border-box;
-  transition: border-color 0.15s ease, box-shadow 0.15s ease, background 0.15s ease;
+  flex: 1; width: 100%; padding: .68rem .8rem; background: var(--bg);
+  border: 1px solid var(--border); border-radius: 10px; color: var(--text);
+  font: 400 .95rem var(--font-sans); box-sizing: border-box;
 }
-@media (min-width: 640px) {
-  .text-input { font-size: 0.95rem; }
-}
-.text-input:focus {
-  outline: none;
-  border-color: var(--primary);
-  box-shadow: 0 0 0 3px var(--primary-soft);
-  background: var(--surface);
-}
+.text-input:focus { outline: none; border-color: var(--primary); }
 .btn-primary {
-  display: inline-flex;
-  align-items: center;
-  justify-content: center;
-  gap: 0.4rem;
-  padding: 0.72rem 1.25rem;
-  border-radius: 0.75rem;
-  background: var(--primary);
-  color: #fff;
-  border: none;
-  font-size: 0.9rem;
-  font-weight: 600;
-  font-family: var(--font-sans);
-  cursor: pointer;
-  white-space: nowrap;
-  box-shadow: 0 10px 22px -12px rgba(var(--p-rgb, 37 99 235) / .8);
-  transition: background 0.15s ease, transform 0.15s ease;
+  min-height: 42px; padding: 0 1.2rem; border-radius: 10px;
+  background: var(--primary); color: #fff; border: none;
+  font: 600 .88rem var(--font-sans); cursor: pointer; white-space: nowrap;
 }
-.btn-primary:hover {
-  background: var(--primary-dark);
-  transform: translateY(-1px);
-}
-.btn-primary:active { transform: translateY(0); }
-.btn-primary svg { width: 14px; height: 14px; }
+.btn-primary:hover { background: var(--primary-dark); }
 
-/* ---------- SHOP LINK ---------- */
-.shop-link-row {
-  display: flex;
-  align-items: stretch;
-  gap: 0.5rem;
-  margin-top: 0.75rem;
-  flex-wrap: wrap;
-}
+.shop-link-row { display: flex; gap: .5rem; flex-wrap: wrap; }
 .shop-link-box {
-  flex: 1;
-  min-width: 0;
-  font-size: 0.85rem;
-  word-break: break-all;
+  flex: 1; min-width: 0; font-size: .84rem; word-break: break-all;
   font-family: ui-monospace, SFMono-Regular, Menlo, monospace;
-  background: var(--bg);
-  padding: 0.72rem 0.85rem;
-  border-radius: 0.65rem;
-  border: 1px solid var(--border);
-  margin: 0;
-  color: var(--text);
-  line-height: 1.45;
-  display: flex;
-  align-items: center;
+  background: var(--bg); padding: .68rem .8rem; border-radius: 10px;
+  border: 1px solid var(--border); margin: 0; color: var(--text);
 }
 .btn-copy {
-  display: inline-flex;
-  align-items: center;
-  justify-content: center;
-  gap: 0.4rem;
-  padding: 0.65rem 1rem;
-  border-radius: 0.65rem;
-  border: 1px solid var(--border);
-  background: var(--surface);
-  color: var(--text);
-  font-size: 0.82rem;
-  font-weight: 500;
-  font-family: var(--font-sans);
-  cursor: pointer;
-  white-space: nowrap;
-  transition: background 0.15s ease, border-color 0.15s ease;
+  min-height: 42px; padding: 0 1rem; border-radius: 10px; border: 1px solid var(--border);
+  background: var(--bg); color: var(--text); font: 500 .84rem var(--font-sans); cursor: pointer;
 }
-.btn-copy:hover {
-  background: var(--hover-bg);
-  border-color: var(--border-2);
-}
-.btn-copy svg { width: 13px; height: 13px; }
-
-.shop-link-actions {
-  display: flex;
-  flex-wrap: wrap;
-  gap: 0.5rem;
-  margin-top: 0.75rem;
-}
-.shop-link {
-  display: inline-flex;
-  align-items: center;
-  gap: 0.35rem;
-  font-size: 0.82rem;
-  color: var(--primary);
-  text-decoration: none;
-  font-weight: 600;
-  padding: 0.35rem 0.65rem;
-  border-radius: 0.5rem;
-  transition: background 0.15s ease;
-}
-.shop-link:hover { background: var(--primary-soft); }
-.shop-link svg { width: 13px; height: 13px; }
+.btn-copy:hover { background: var(--hover-bg); }
+.shop-link { display: inline-block; margin-top: .7rem; font-size: .84rem; color: var(--primary); text-decoration: none; font-weight: 600; }
+.shop-link:hover { text-decoration: underline; }
 </style>
 {% endblock %}
 
 {% block content %}
 <div class="profile-page">
+  {% if error %}<div class="alert">{{ error }}</div>{% endif %}
+  {% if ok %}<div class="alert ok">✓ Ad yeniləndi.</div>{% endif %}
 
-    {% if error %}
-    <div class="alert">
-        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
-            <circle cx="12" cy="12" r="10"/>
-            <line x1="12" y1="8" x2="12" y2="12"/>
-            <line x1="12" y1="16" x2="12.01" y2="16"/>
-        </svg>
-        <span>{{ error }}</span>
+  <div class="profile-hero">
+    <div class="profile-hero-inner">
+      <div class="profile-avatar">{{ user.name[:1]|upper }}</div>
+      <div>
+        <h1 class="profile-name">{{ user.name }}</h1>
+        <ul class="profile-meta-list">
+          <li>{{ user.phone }}</li>
+          {% if user.created_at %}
+          {% set parts = user.created_at[:10].split('-') %}
+          <li>{{ parts[2] }}.{{ parts[1] }}.{{ parts[0] }}</li>
+          {% endif %}
+        </ul>
+      </div>
     </div>
-    {% endif %}
-    {% if ok %}
-    <div class="alert ok">
-        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
-            <polyline points="20 6 9 17 4 12"/>
-        </svg>
-        <span>Ad yeniləndi.</span>
-    </div>
-    {% endif %}
+  </div>
 
-    <!-- HERO -->
-    <div class="profile-hero">
-        <div class="profile-hero-inner">
-            <div class="profile-avatar">{{ user.name[:1]|upper }}</div>
-            <div class="profile-info">
-                <h1 class="profile-name">{{ user.name }}</h1>
-                <ul class="profile-meta-list">
-                    <li>
-                        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
-                            <path d="M22 16.92v3a2 2 0 0 1-2.18 2 19.79 19.79 0 0 1-8.63-3.07 19.5 19.5 0 0 1-6-6 19.79 19.79 0 0 1-3.07-8.67A2 2 0 0 1 4.11 2h3a2 2 0 0 1 2 1.72c.13.94.36 1.87.7 2.76a2 2 0 0 1-.45 2.11L8.09 9.91a16 16 0 0 0 6 6l1.27-1.27a2 2 0 0 1 2.11-.45c.89.34 1.82.57 2.76.7A2 2 0 0 1 22 16.92z"/>
-                        </svg>
-                        {{ user.phone }}
-                    </li>
-                    {% if user.created_at %}
-                    {% set parts = user.created_at[:10].split('-') %}
-                    <li>
-                        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
-                            <rect x="3" y="4" width="18" height="18" rx="2" ry="2"/>
-                            <line x1="16" y1="2" x2="16" y2="6"/>
-                            <line x1="8" y1="2" x2="8" y2="6"/>
-                            <line x1="3" y1="10" x2="21" y2="10"/>
-                        </svg>
-                        Qeydiyyat: {{ parts[2] }}.{{ parts[1] }}.{{ parts[0] }}
-                    </li>
-                    {% endif %}
-                </ul>
-            </div>
-        </div>
-    </div>
+  <div class="stats-grid">
+    <a href="/products" class="stat-card">
+      <span class="stat-header">Məhsullar</span>
+      <p class="stat-value">{{ product_count }}</p>
+      <span class="stat-cta">Aç →</span>
+    </a>
+    <a href="/chat" class="stat-card">
+      <span class="stat-header">Mesajlar</span>
+      <p class="stat-value">{{ message_count }}</p>
+      <span class="stat-cta">Aç →</span>
+    </a>
+  </div>
 
-    <!-- STATS -->
-    <div class="stats-grid">
-        <a href="/products" class="stat-card">
-            <div class="stat-header">
-                <span class="stat-icon">
-                    <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
-                        <path d="M20 7l-8-4-8 4m16 0l-8 4m8-4v10l-8 4m0-10L4 7m8 4v10M4 7v10l8 4"/>
-                    </svg>
-                </span>
-                Məhsullarım
-            </div>
-            <p class="stat-value">{{ product_count }}</p>
-            <span class="stat-cta">
-                Məhsullara keç
-                <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round">
-                    <line x1="5" y1="12" x2="19" y2="12"/>
-                    <polyline points="12 5 19 12 12 19"/>
-                </svg>
-            </span>
-        </a>
-        <a href="/chat" class="stat-card">
-            <div class="stat-header">
-                <span class="stat-icon">
-                    <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
-                        <path d="M21 11.5a8.38 8.38 0 0 1-.9 3.8 8.5 8.5 0 0 1-7.6 4.7 8.38 8.38 0 0 1-3.8-.9L3 21l1.9-5.7a8.38 8.38 0 0 1-.9-3.8 8.5 8.5 0 0 1 4.7-7.6 8.38 8.38 0 0 1 3.8-.9h.5a8.48 8.48 0 0 1 8 8v.5z"/>
-                    </svg>
-                </span>
-                Söhbət mesajları
-            </div>
-            <p class="stat-value">{{ message_count }}</p>
-            <span class="stat-cta">
-                Çata keç
-                <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round">
-                    <line x1="5" y1="12" x2="19" y2="12"/>
-                    <polyline points="12 5 19 12 12 19"/>
-                </svg>
-            </span>
-        </a>
-    </div>
+  <div class="profile-card">
+    <h2 class="section-title">Adı dəyiş</h2>
+    <p class="section-sub">Mağazanızda görünən ad.</p>
+    <form method="POST" action="/profile/name" class="name-form">
+      <input type="text" name="name" value="{{ user.name }}" minlength="3" maxlength="100" required class="text-input">
+      <button type="submit" class="btn-primary">Yadda saxla</button>
+    </form>
+  </div>
 
-    <!-- ADI DƏYİŞ -->
-    <div class="profile-card">
-        <h2 class="section-title">
-            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
-                <path d="M12 20h9"/>
-                <path d="M16.5 3.5a2.121 2.121 0 0 1 3 3L7 19l-4 1 1-4L16.5 3.5z"/>
-            </svg>
-            Adı dəyiş
-        </h2>
-        <p class="section-sub">Bu ad mağazanızda və məhsul səhifələrində göstərilir.</p>
-        <form method="POST" action="/profile/name" class="name-form">
-            <input type="text" name="name" value="{{ user.name }}" minlength="3" maxlength="100" required class="text-input">
-            <button type="submit" class="btn-primary">
-                <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round">
-                    <polyline points="20 6 9 17 4 12"/>
-                </svg>
-                Yadda saxla
-            </button>
-        </form>
+  <div class="profile-card">
+    <h2 class="section-title">Mağaza linki</h2>
+    {% set shop_path = "/shop/" ~ (user.shop_slug or user.id) %}
+    {% set shop_full = request.base_url|string ~ "shop/" ~ (user.shop_slug or user.id) %}
+    <div class="shop-link-row">
+      <p class="shop-link-box" id="shop-url">{{ shop_full }}</p>
+      <button type="button" id="copy-shop" class="btn-copy">Kopyala</button>
     </div>
-
-    <!-- MAĞAZA LİNKİ -->
-    <div class="profile-card">
-        <h2 class="section-title">
-            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
-                <path d="M10 13a5 5 0 0 0 7.54.54l3-3a5 5 0 0 0-7.07-7.07l-1.72 1.71"/>
-                <path d="M14 11a5 5 0 0 0-7.54-.54l-3 3a5 5 0 0 0 7.07 7.07l1.71-1.71"/>
-            </svg>
-            Mağaza linki
-        </h2>
-        <p class="section-sub">Bu linki Instagram, WhatsApp və ya digər yerdə paylaşın — alıcı mağazanıza birbaşa baxa bilər.</p>
-        {% set shop_path = "/shop/" ~ (user.shop_slug or user.id) %}
-        {% set shop_full = request.base_url|string ~ "shop/" ~ (user.shop_slug or user.id) %}
-        <div class="shop-link-row">
-            <p class="shop-link-box" id="shop-url">{{ shop_full }}</p>
-            <button type="button" id="copy-shop" class="btn-copy">
-                <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
-                    <rect x="9" y="9" width="13" height="13" rx="2" ry="2"/>
-                    <path d="M5 15H4a2 2 0 01-2-2V4a2 2 0 012-2h9a2 2 0 012 2v1"/>
-                </svg>
-                Kopyala
-            </button>
-        </div>
-        <div class="shop-link-actions">
-            <a href="{{ shop_path }}" target="_blank" rel="noopener" class="shop-link">
-                <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
-                    <path d="M18 13v6a2 2 0 01-2 2H5a2 2 0 01-2-2V8a2 2 0 012-2h6"/>
-                    <polyline points="15 3 21 3 21 9"/>
-                    <line x1="10" y1="14" x2="21" y2="3"/>
-                </svg>
-                Mağazaya bax
-            </a>
-        </div>
-    </div>
-
+    <a href="{{ shop_path }}" target="_blank" rel="noopener" class="shop-link">Mağazaya bax →</a>
+  </div>
 </div>
 {% endblock %}
 
@@ -506,17 +129,13 @@
   const copyBtn = document.getElementById('copy-shop');
   const urlEl = document.getElementById('shop-url');
   if (!copyBtn || !urlEl) return;
-
   copyBtn.addEventListener('click', async function () {
     const url = urlEl.textContent.trim();
     try {
       await navigator.clipboard.writeText(url);
-      const originalHTML = copyBtn.innerHTML;
-      copyBtn.innerHTML = '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" style="width:13px;height:13px"><polyline points="20 6 9 17 4 12"/></svg> Kopyalandı';
-      setTimeout(function () { copyBtn.innerHTML = originalHTML; }, 1400);
-    } catch (error) {
-      prompt('Linki kopyalayın:', url);
-    }
+      copyBtn.textContent = 'Kopyalandı';
+      setTimeout(() => copyBtn.textContent = 'Kopyala', 1400);
+    } catch (e) { prompt('Link:', url); }
   });
 })();
 </script>

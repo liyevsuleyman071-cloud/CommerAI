@@ -8,322 +8,154 @@
   position: absolute; width: 1px; height: 1px; padding: 0; margin: -1px;
   overflow: hidden; clip: rect(0, 0, 0, 0); white-space: nowrap; border: 0;
 }
-
-/* Chat səhifəsində footer-i gizlət — full-height chat üçün */
 .app-footer { display: none !important; }
 
-/* ---------- CHAT PAGE ---------- */
 .chat-page {
-  display: flex;
-  flex-direction: column;
-  height: calc(100dvh - 10.25rem); /* mobile: header + mobile-nav + padding */
-  background: var(--surface);
-  border: 1px solid var(--border);
-  border-radius: 18px;
-  overflow: hidden;
-  box-shadow: 0 20px 45px -30px rgba(2, 8, 23, .5);
+  display: flex; flex-direction: column;
+  height: calc(100dvh - 10.25rem);
+  background: var(--surface); border: 1px solid var(--border);
+  border-radius: 16px; overflow: hidden;
 }
-@media (min-width: 640px) {
-  .chat-page { height: calc(100dvh - 6.25rem); } /* desktop: header + padding */
-}
+@media (min-width: 640px) { .chat-page { height: calc(100dvh - 6.25rem); } }
 
-/* ---------- HEADER ---------- */
 .chat-header {
-  display: flex;
-  align-items: center;
-  justify-content: space-between;
-  gap: 0.75rem;
-  padding: 0.9rem 1.15rem;
-  border-bottom: 1px solid var(--border);
-  background: var(--surface);
-  flex-shrink: 0;
+  display: flex; align-items: center; justify-content: space-between; gap: .75rem;
+  padding: .85rem 1.1rem; border-bottom: 1px solid var(--border); background: var(--surface); flex-shrink: 0;
 }
 .chat-title {
-  display: inline-flex;
-  align-items: center;
-  gap: 0.6rem;
-  font-family: var(--font-display);
-  font-size: 1.05rem;
-  font-weight: 700;
-  margin: 0;
-  color: var(--text);
-  letter-spacing: -0.02em;
+  display: inline-flex; align-items: center; gap: .55rem;
+  font-family: var(--font-display); font-size: 1.02rem; font-weight: 700; margin: 0; color: var(--text);
 }
 .chat-title-icon {
-  width: 2rem;
-  height: 2rem;
-  border-radius: 0.55rem;
-  background: var(--primary);
-  color: #fff;
-  display: grid;
-  place-items: center;
-  box-shadow: 0 6px 14px -6px rgba(var(--p-rgb, 37 99 235) / 0.6);
-  flex-shrink: 0;
+  width: 1.9rem; height: 1.9rem; border-radius: 9px;
+  background: var(--primary); color: #fff; display: grid; place-items: center; flex-shrink: 0;
 }
-.chat-title-icon svg { width: 1.05rem; height: 1.05rem; }
+.chat-title-icon svg { width: 1rem; height: 1rem; }
 
 .chat-clear-btn {
-  display: inline-flex;
-  align-items: center;
-  gap: 0.35rem;
-  font-size: 0.78rem;
-  font-weight: 500;
-  font-family: var(--font-sans);
-  color: var(--text-3);
-  background: none;
-  border: 1px solid var(--border);
-  padding: 0.4rem 0.75rem;
-  border-radius: 999px;
-  cursor: pointer;
-  white-space: nowrap;
-  transition: color 0.15s ease, background 0.15s ease, border-color 0.15s ease;
+  display: inline-flex; align-items: center; gap: .35rem;
+  font: 500 .78rem var(--font-sans); color: var(--text-3);
+  background: none; border: 1px solid var(--border);
+  padding: .38rem .75rem; border-radius: 999px; cursor: pointer; white-space: nowrap;
 }
 .chat-clear-btn svg { width: 13px; height: 13px; }
-.chat-clear-btn:hover:not(:disabled) {
-  color: var(--text);
-  background: var(--hover-bg);
-  border-color: var(--border-2);
-}
-.chat-clear-btn:disabled { opacity: 0.4; cursor: not-allowed; }
+.chat-clear-btn:hover:not(:disabled) { color: var(--text); background: var(--hover-bg); }
+.chat-clear-btn:disabled { opacity: .4; cursor: not-allowed; }
 
-/* ---------- MESSAGES ---------- */
 .chat-messages {
-  flex: 1;
-  overflow-y: auto;
-  padding: 1.15rem 1rem;
-  display: flex;
-  flex-direction: column;
-  gap: 0.9rem;
-  background:
-    radial-gradient(60% 60% at 50% 0%, rgba(var(--p-rgb, 37 99 235) / 0.05), transparent 70%),
-    var(--bg);
-  scroll-behavior: smooth;
+  flex: 1; overflow-y: auto; padding: 1.1rem 1rem;
+  display: flex; flex-direction: column; gap: .85rem;
+  background: var(--bg); scroll-behavior: smooth;
 }
-@media (min-width: 640px) {
-  .chat-messages { padding: 1.5rem 2rem; gap: 1.05rem; }
-}
+@media (min-width: 640px) { .chat-messages { padding: 1.4rem 1.8rem; gap: 1rem; } }
 
-.chat-row {
-  display: flex;
-  align-items: flex-end;
-  gap: 0.55rem;
-}
+.chat-row { display: flex; align-items: flex-end; gap: .5rem; }
 .chat-row.user { justify-content: flex-end; }
 
 .chat-avatar {
-  width: 2.25rem;
-  height: 2.25rem;
-  border-radius: 999px;
-  display: grid;
-  place-items: center;
-  font-family: var(--font-display);
-  font-weight: 700;
-  flex-shrink: 0;
-  letter-spacing: -0.02em;
-  line-height: 1;
-  font-size: 0; /* orginal mətn ("AI" / "Siz") gizlət */
+  width: 2rem; height: 2rem; border-radius: 999px;
+  display: grid; place-items: center; font-family: var(--font-display);
+  font-weight: 700; flex-shrink: 0; line-height: 1; font-size: 0;
 }
-.chat-avatar.ai {
-  background: var(--primary);
-  color: #fff;
-  box-shadow: 0 4px 10px -4px rgba(var(--p-rgb, 37 99 235) / 0.6);
-}
-.chat-avatar.ai::before {
-  content: "✦";
-  font-size: 1.05rem;
-  font-weight: 700;
-  line-height: 1;
-}
-.chat-avatar.user {
-  background: var(--surface-2);
-  color: var(--text-2);
-  border: 1px solid var(--border);
-}
-.chat-avatar.user::before {
-  content: "S";
-  font-size: 0.92rem;
-  font-weight: 700;
-  line-height: 1;
-}
+.chat-avatar.ai { background: var(--primary); color: #fff; }
+.chat-avatar.ai::before { content: "✦"; font-size: .95rem; }
+.chat-avatar.user { background: var(--surface-2); color: var(--text-2); border: 1px solid var(--border); }
+.chat-avatar.user::before { content: "S"; font-size: .86rem; }
 
 .chat-bubble {
-  display: flex;
-  flex-direction: column;
-  max-width: min(80%, 34rem);
-  padding: 0.72rem 1rem;
-  font-size: 0.92rem;
-  line-height: 1.55;
-  word-break: break-word;
-  position: relative;
+  display: flex; flex-direction: column;
+  max-width: min(82%, 34rem); padding: .7rem .95rem;
+  font-size: .92rem; line-height: 1.55; word-break: break-word;
 }
-.chat-bubble.user {
-  background: var(--primary);
-  color: #fff;
-  border-radius: 1.15rem 1.15rem 0.35rem 1.15rem;
-  box-shadow: 0 8px 18px -10px rgba(var(--p-rgb, 37 99 235) / 0.55);
-}
-.chat-bubble.ai {
-  background: var(--surface);
-  color: var(--text);
-  border: 1px solid var(--border);
-  border-radius: 1.15rem 1.15rem 1.15rem 0.35rem;
-}
-.chat-text {
-  margin: 0;
-  font-size: inherit;
-  font-weight: 400;
-  white-space: pre-wrap;
-  text-wrap: pretty;
-}
+.chat-bubble.user { background: var(--primary); color: #fff; border-radius: 16px 16px 4px 16px; }
+.chat-bubble.ai { background: var(--surface); color: var(--text); border: 1px solid var(--border); border-radius: 16px 16px 16px 4px; }
+.chat-text { margin: 0; white-space: pre-wrap; }
 .chat-bubble.user .chat-text { color: #fff; }
 .chat-bubble.ai .chat-text { color: var(--text); }
 
 .chat-spinner {
-  width: 1.1rem;
-  height: 1.1rem;
-  border: 2px solid var(--border-2);
-  border-top-color: var(--primary);
-  border-radius: 50%;
-  animation: chat-spin 0.8s linear infinite;
-  margin-bottom: 0.5rem;
-  flex-shrink: 0;
+  width: 1rem; height: 1rem; border: 2px solid var(--border-2); border-top-color: var(--primary);
+  border-radius: 50%; animation: chat-spin .8s linear infinite; margin-bottom: .45rem;
 }
 @keyframes chat-spin { to { transform: rotate(360deg); } }
 
-/* ---------- INPUT ---------- */
-.chat-input-area {
-  padding: 0.85rem 1rem;
-  border-top: 1px solid var(--border);
-  background: var(--surface);
-  flex-shrink: 0;
-}
-@media (min-width: 640px) {
-  .chat-input-area { padding: 1rem 1.25rem; }
-}
+.chat-input-area { padding: .8rem 1rem; border-top: 1px solid var(--border); background: var(--surface); flex-shrink: 0; }
+@media (min-width: 640px) { .chat-input-area { padding: .9rem 1.2rem; } }
 
 .chat-form {
-  display: flex;
-  align-items: flex-end;
-  gap: 0.5rem;
-  padding: 0.4rem;
-  background: var(--bg);
-  border: 1px solid var(--border);
-  border-radius: 1rem;
-  transition: border-color 0.15s ease, box-shadow 0.15s ease;
+  display: flex; align-items: flex-end; gap: .45rem; padding: .35rem;
+  background: var(--bg); border: 1px solid var(--border); border-radius: 12px;
 }
-.chat-form:focus-within {
-  border-color: var(--primary);
-  box-shadow: 0 0 0 3px var(--primary-soft);
-}
+.chat-form:focus-within { border-color: var(--primary); }
 
 .chat-textarea {
-  flex: 1;
-  width: 100%;
-  padding: 0.5rem 0.65rem;
-  background: transparent;
-  border: none;
-  color: var(--text);
-  font-family: var(--font-sans);
-  font-size: 1rem; /* iOS zoom-un qarşısı üçün 16px */
-  line-height: 1.5;
-  resize: none;
-  max-height: 10rem;
-  overflow-y: auto;
-  outline: none;
+  flex: 1; width: 100%; padding: .5rem .65rem; background: transparent; border: none;
+  color: var(--text); font: 400 1rem var(--font-sans); line-height: 1.5;
+  resize: none; max-height: 10rem; overflow-y: auto; outline: none;
 }
-@media (min-width: 640px) {
-  .chat-textarea { font-size: 0.92rem; }
-}
+@media (min-width: 640px) { .chat-textarea { font-size: .92rem; } }
 .chat-textarea::placeholder { color: var(--text-3); }
 
 .chat-send-btn {
-  display: inline-flex;
-  align-items: center;
-  justify-content: center;
-  min-width: 2.35rem;
-  min-height: 2.35rem;
-  padding: 0.4rem;
-  background: var(--primary);
-  color: #fff;
-  border: none;
-  border-radius: 0.75rem;
-  cursor: pointer;
-  flex-shrink: 0;
-  align-self: flex-end;
-  transition: background 0.15s ease, transform 0.15s ease, opacity 0.15s ease;
+  display: inline-flex; align-items: center; justify-content: center;
+  min-width: 2.35rem; min-height: 2.35rem; background: var(--primary); color: #fff;
+  border: none; border-radius: 9px; cursor: pointer; flex-shrink: 0;
 }
-.chat-send-btn:hover:not(:disabled) {
-  background: var(--primary-dark);
-  transform: scale(1.05);
-}
-.chat-send-btn:disabled { opacity: 0.4; cursor: not-allowed; }
-.chat-send-btn svg { width: 1.15rem; height: 1.15rem; }
+.chat-send-btn:hover:not(:disabled) { background: var(--primary-dark); }
+.chat-send-btn:disabled { opacity: .4; cursor: not-allowed; }
+.chat-send-btn svg { width: 1.1rem; height: 1.1rem; }
 
-.chat-hint {
-  font-size: 0.72rem;
-  color: var(--text-3);
-  margin: 0.5rem 0 0;
-  text-align: center;
-}
+.chat-hint { font-size: .72rem; color: var(--text-3); margin: .45rem 0 0; text-align: center; }
 </style>
 {% endblock %}
 
 {% block content %}
 <div class="chat-page">
-    <div class="chat-header">
-        <h2 class="chat-title">
-            <span class="chat-title-icon" aria-hidden="true">
-                <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round">
-                    <path d="M12 3l1.8 5.2L19 10l-5.2 1.8L12 17l-1.8-5.2L5 10l5.2-1.8L12 3z"/>
-                </svg>
-            </span>
-            AI köməkçi
-        </h2>
-        <button id="clear-btn" type="button" class="chat-clear-btn">
-            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
-                <polyline points="3 6 5 6 21 6"/>
-                <path d="M19 6l-2 14a2 2 0 01-2 2H9a2 2 0 01-2-2L5 6"/>
-                <path d="M10 11v6M14 11v6"/>
-                <path d="M9 6V4a2 2 0 012-2h2a2 2 0 012 2v2"/>
-            </svg>
-            Təmizlə
-        </button>
+  <div class="chat-header">
+    <h2 class="chat-title">
+      <span class="chat-title-icon" aria-hidden="true">
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round">
+          <path d="M12 3l1.8 5.2L19 10l-5.2 1.8L12 17l-1.8-5.2L5 10l5.2-1.8L12 3z"/>
+        </svg>
+      </span>
+      AI köməkçi
+    </h2>
+    <button id="clear-btn" type="button" class="chat-clear-btn">
+      <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+        <polyline points="3 6 5 6 21 6"/>
+        <path d="M19 6l-2 14a2 2 0 01-2 2H9a2 2 0 01-2-2L5 6"/>
+      </svg>
+      Təmizlə
+    </button>
+  </div>
+
+  <div id="chat-messages" class="chat-messages">
+    <div id="greeting" class="chat-row">
+      <div class="chat-avatar ai">AI</div>
+      <div class="chat-bubble ai">
+        <p class="chat-text">Salam! Məhsullarınız haqqında sual verin və ya link yapışdırın.</p>
+      </div>
     </div>
 
-    <div id="chat-messages" class="chat-messages">
-        <div id="greeting" class="chat-row">
-            <div class="chat-avatar ai">AI</div>
-            <div class="chat-bubble ai">
-                <p class="chat-text">Salam! Mən CommerAI köməkçisiyəm. Məhsullarınızla bağlı sual verin, link yapışdırın — oxuyum, və ya sadəcə söhbət edək.</p>
-            </div>
-        </div>
+    {% for item in history %}
+      {% with message=item.message, answer=item.answer %}
+        {% include "_messages.html" %}
+      {% endwith %}
+    {% endfor %}
+  </div>
 
-        {% for item in history %}
-            {% with message=item.message, answer=item.answer %}
-                {% include "_messages.html" %}
-            {% endwith %}
-        {% endfor %}
-    </div>
-
-    <div class="chat-input-area">
-        <form id="chat-form" class="chat-form">
-            <textarea id="chat-input"
-                      name="message"
-                      rows="1"
-                      class="chat-textarea"
-                      placeholder="Mesajınızı yazın..."
-                      required
-                      maxlength="2000"></textarea>
-            <button id="send-btn" type="submit" class="chat-send-btn" aria-label="Göndər">
-                <svg fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" viewBox="0 0 24 24">
-                    <line x1="12" y1="19" x2="12" y2="5"/>
-                    <polyline points="5 12 12 5 19 12"/>
-                </svg>
-                <span class="sr-only">Göndər</span>
-            </button>
-        </form>
-        <p id="input-hint" class="chat-hint"></p>
-    </div>
+  <div class="chat-input-area">
+    <form id="chat-form" class="chat-form">
+      <textarea id="chat-input" name="message" rows="1" class="chat-textarea" placeholder="Mesajınızı yazın..." required maxlength="2000"></textarea>
+      <button id="send-btn" type="submit" class="chat-send-btn" aria-label="Göndər">
+        <svg fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" viewBox="0 0 24 24">
+          <line x1="12" y1="19" x2="12" y2="5"/><polyline points="5 12 12 5 19 12"/>
+        </svg>
+        <span class="sr-only">Göndər</span>
+      </button>
+    </form>
+    <p id="input-hint" class="chat-hint"></p>
+  </div>
 </div>
 {% endblock %}
 
@@ -337,10 +169,7 @@
   let busy = false;
 
   const isTouch = window.matchMedia("(pointer: coarse)").matches;
-
-  hint.textContent = isTouch
-    ? "Yeni sətir: klaviaturanın Enter düyməsi · Göndər: sağdakı düymə"
-    : "Yeni sətir: Shift+Enter · Göndər: Enter";
+  hint.textContent = isTouch ? "Göndər: sağdakı düymə" : "Shift+Enter: yeni sətir · Enter: göndər";
 
   const scrollDown = () => { box.scrollTop = box.scrollHeight; };
   scrollDown();
@@ -353,13 +182,9 @@
   autoGrow();
 
   input.addEventListener("keydown", function (e) {
-    if (e.isComposing) return;
-    if (e.key !== "Enter") return;
-    if (isTouch) return;
-    if (e.shiftKey) return;
+    if (e.isComposing || e.key !== "Enter" || isTouch || e.shiftKey) return;
     e.preventDefault();
-    if (busy) return;
-    form.requestSubmit();
+    if (!busy) form.requestSubmit();
   });
 
   function el(tag, className, text) {
@@ -368,32 +193,27 @@
     if (text) node.textContent = text;
     return node;
   }
-
   function addUserMessage(text) {
     const row = el("div", "chat-row user");
     const bubble = el("div", "chat-bubble user");
     bubble.append(el("p", "chat-text", text));
     row.append(bubble, el("div", "chat-avatar user", "Siz"));
-    box.append(row);
-    scrollDown();
+    box.append(row); scrollDown();
   }
-
   function addAiMessage() {
     const row = el("div", "chat-row");
     const bubble = el("div", "chat-bubble ai");
     const spinner = el("div", "chat-spinner");
     spinner.setAttribute("role", "status");
-    spinner.setAttribute("aria-label", "Cavab hazırlanır");
     const text = el("p", "chat-text", "");
     bubble.append(spinner, text);
     row.append(el("div", "chat-avatar ai", "AI"), bubble);
-    box.append(row);
-    scrollDown();
+    box.append(row); scrollDown();
     return { text, spinner };
   }
 
   document.getElementById("clear-btn").addEventListener("click", async (event) => {
-    if (busy || !confirm("Bütün söhbət silinsin? Bunu geri qaytarmaq olmaz.")) return;
+    if (busy || !confirm("Bütün söhbət silinsin?")) return;
     const clearBtn = event.currentTarget;
     clearBtn.disabled = true;
     try {
@@ -401,11 +221,8 @@
       if (response.status === 401) { location.href = "/login"; return; }
       if (!response.ok) throw new Error();
       [...box.children].forEach((node) => { if (node.id !== "greeting") node.remove(); });
-    } catch (error) {
-      alert("Söhbət silinmədi, yenidən yoxlayın.");
-    } finally {
-      clearBtn.disabled = false;
-    }
+    } catch (e) { alert("Söhbət silinmədi."); }
+    finally { clearBtn.disabled = false; }
   });
 
   form.addEventListener("submit", async (event) => {
@@ -413,10 +230,7 @@
     const message = input.value.trim();
     if (!message || busy) return;
 
-    busy = true;
-    button.disabled = true;
-    input.value = "";
-    autoGrow();
+    busy = true; button.disabled = true; input.value = ""; autoGrow();
     addUserMessage(message);
     const ai = addAiMessage();
 
@@ -426,11 +240,8 @@
         headers: { "Content-Type": "application/x-www-form-urlencoded" },
         body: new URLSearchParams({ message }),
       });
-
       if (response.status === 401) { location.href = "/login"; return; }
-      if (!response.ok || !response.body) {
-        throw new Error(await response.text());
-      }
+      if (!response.ok || !response.body) throw new Error(await response.text());
 
       const reader = response.body.getReader();
       const decoder = new TextDecoder();
@@ -442,13 +253,9 @@
         scrollDown();
       }
     } catch (error) {
-      ai.text.textContent = (error.message && error.message.length < 200)
-        ? error.message : "Xəta baş verdi, yenidən yoxlayın.";
+      ai.text.textContent = (error.message && error.message.length < 200) ? error.message : "Xəta baş verdi.";
     } finally {
-      ai.spinner.remove();
-      busy = false;
-      button.disabled = false;
-      input.focus();
+      ai.spinner.remove(); busy = false; button.disabled = false; input.focus();
     }
   });
 </script>

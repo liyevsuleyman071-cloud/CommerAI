@@ -3,284 +3,62 @@
 
 {% block head %}
 <style>
-.hidden { display: none !important; }
-
-/* Auth səhifəsində footer-i gizlət */
 .app-footer { display: none !important; }
-
-/* ---------- SHELL ---------- */
-.auth-shell {
-  display: grid;
-  grid-template-columns: 1fr;
-  gap: 1.5rem;
-  max-width: 68rem;
-  margin: 0 auto;
-  padding: 1.5rem 0;
-}
-@media (min-width: 900px) {
-  .auth-shell {
-    grid-template-columns: 1.05fr 1fr;
-    gap: 2.75rem;
-    padding: 2rem 0 3rem;
-    align-items: center;
-    min-height: calc(100dvh - 6.25rem);
-  }
-}
-
-/* ---------- LEFT: BRAND PANEL ---------- */
-.auth-panel {
-  display: none;
-  position: relative;
-  overflow: hidden;
-  border-radius: 24px;
-  padding: 2.5rem 2.25rem;
-  background:
-    radial-gradient(120% 130% at 88% 0%, rgba(255, 255, 255, .16), transparent 55%),
-    linear-gradient(135deg, rgb(var(--p-rgb, 37 99 235)) 0%, rgb(var(--p-dark-rgb, 29 78 216)) 100%);
-  color: #fff;
-  box-shadow: 0 24px 55px -30px rgba(var(--p-rgb, 37 99 235) / .7);
-}
-@media (min-width: 900px) { .auth-panel { display: block; } }
-.auth-panel::before {
-  content: "";
-  position: absolute;
-  inset: 0;
-  background-image: radial-gradient(rgba(255, 255, 255, .14) 1px, transparent 1px);
-  background-size: 18px 18px;
-  opacity: .45;
-  pointer-events: none;
-}
-.auth-panel > * { position: relative; }
-
-.auth-panel-badge {
-  display: inline-flex;
-  align-items: center;
-  gap: 0.4rem;
-  padding: 0.35rem 0.8rem;
-  border-radius: 999px;
-  background: rgba(255, 255, 255, .14);
-  border: 1px solid rgba(255, 255, 255, .25);
-  font-size: 0.78rem;
-  font-weight: 600;
-  margin-bottom: 1.75rem;
-  backdrop-filter: blur(6px);
-  -webkit-backdrop-filter: blur(6px);
-}
-.auth-panel-badge svg { width: 12px; height: 12px; }
-
-.auth-panel-title {
-  font-family: var(--font-display);
-  font-size: clamp(1.75rem, 3.4vw, 2.55rem);
-  line-height: 1.1;
-  letter-spacing: -0.025em;
-  margin: 0 0 1rem;
-  text-wrap: balance;
-}
-.auth-panel-lead {
-  font-size: 1rem;
-  line-height: 1.6;
-  color: rgba(255, 255, 255, .85);
-  max-width: 28rem;
-  margin: 0 0 2rem;
-}
-
-.auth-panel-list {
-  list-style: none;
-  margin: 0;
-  padding: 0;
-  display: flex;
-  flex-direction: column;
-  gap: 0.75rem;
-}
-.auth-panel-list li {
-  display: flex;
-  align-items: flex-start;
-  gap: 0.6rem;
-  font-size: 0.92rem;
-  line-height: 1.5;
-  color: rgba(255, 255, 255, .92);
-}
-.auth-panel-list li::before {
-  content: "";
-  flex-shrink: 0;
-  width: 1.15rem;
-  height: 1.15rem;
-  border-radius: 999px;
-  background: rgba(255, 255, 255, .22)
-    url("data:image/svg+xml;utf8,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='%23fff' stroke-width='3' stroke-linecap='round' stroke-linejoin='round'><polyline points='20 6 9 17 4 12'/></svg>")
-    center/0.7rem no-repeat;
-  margin-top: 2px;
-}
-
-/* ---------- RIGHT: FORM CARD ---------- */
-.auth-card {
-  width: 100%;
+.auth-wrap {
   max-width: 26rem;
   margin: 0 auto;
-  background: var(--surface);
-  border: 1px solid var(--border);
-  border-radius: 20px;
-  padding: 1.75rem;
-  box-shadow: 0 20px 45px -30px rgba(2, 8, 23, .55);
-}
-@media (min-width: 640px) {
-  .auth-card { padding: 2.25rem; }
-}
-
-.auth-title {
-  font-family: var(--font-display);
-  font-size: 1.5rem;
-  font-weight: 700;
-  letter-spacing: -0.02em;
-  margin: 0 0 0.35rem;
-  color: var(--text);
-}
-@media (min-width: 640px) {
-  .auth-title { font-size: 1.7rem; }
-}
-.auth-sub {
-  font-size: 0.9rem;
-  color: var(--text-3);
-  margin: 0 0 1.5rem;
-  line-height: 1.5;
-}
-
-/* ---------- ALERT ---------- */
-.auth-alert {
+  padding: 2rem 0;
+  min-height: calc(100dvh - 6.5rem);
   display: flex;
-  align-items: flex-start;
-  gap: 0.55rem;
-  padding: 0.75rem 0.9rem;
-  border-radius: 0.75rem;
-  background: var(--surface-2);
-  border: 1px solid var(--border);
-  color: var(--text-2);
-  font-size: 0.85rem;
-  line-height: 1.45;
-  margin-bottom: 1rem;
+  align-items: center;
 }
-.auth-alert svg {
-  width: 16px;
-  height: 16px;
-  color: var(--text-3);
-  flex-shrink: 0;
-  margin-top: 1px;
-}
-
-/* ---------- FORM ---------- */
-.auth-form {
-  display: flex;
-  flex-direction: column;
-  gap: 1rem;
-}
-.auth-field { display: flex; flex-direction: column; gap: 0.4rem; }
-.auth-label {
-  font-size: 0.82rem;
-  font-weight: 500;
-  color: var(--text);
-}
-.auth-hint {
-  font-size: 0.72rem;
-  color: var(--text-3);
-  margin-top: 0.15rem;
-}
-.auth-input {
+.auth-card {
   width: 100%;
-  padding: 0.72rem 0.85rem;
-  background: var(--bg);
-  border: 1px solid var(--border);
-  border-radius: 0.75rem;
-  color: var(--text);
-  font-size: 1rem; /* iOS zoom-un qarşısı */
-  font-family: var(--font-sans);
-  box-sizing: border-box;
-  transition: border-color 0.15s ease, box-shadow 0.15s ease, background 0.15s ease;
-}
-@media (min-width: 640px) {
-  .auth-input { font-size: 0.95rem; }
-}
-.auth-input::placeholder { color: var(--text-3); }
-.auth-input:focus {
-  outline: none;
-  border-color: var(--primary);
-  box-shadow: 0 0 0 3px var(--primary-soft);
   background: var(--surface);
+  border: 1px solid var(--border);
+  border-radius: 16px;
+  padding: 1.75rem;
 }
+@media (min-width: 640px) { .auth-card { padding: 2.1rem; } }
+.auth-brand { font-size: .82rem; font-weight: 700; color: var(--primary); margin: 0 0 .9rem; }
+.auth-title { font-family: var(--font-display); font-size: 1.45rem; font-weight: 700; margin: 0 0 .3rem; color: var(--text); letter-spacing: -0.02em; }
+.auth-sub { font-size: .88rem; color: var(--text-3); margin: 0 0 1.4rem; }
+
+.auth-alert { padding: .7rem .85rem; border-radius: 10px; background: var(--surface-2); border: 1px solid var(--border); color: var(--text-2); font-size: .84rem; margin-bottom: 1rem; }
+
+.auth-form { display: flex; flex-direction: column; gap: .9rem; }
+.auth-field { display: flex; flex-direction: column; gap: .32rem; }
+.auth-label { font-size: .82rem; font-weight: 500; color: var(--text); }
+.auth-hint { font-size: .72rem; color: var(--text-3); }
+.auth-input {
+  width: 100%; padding: .7rem .85rem; background: var(--bg);
+  border: 1px solid var(--border); border-radius: 10px; color: var(--text);
+  font: 400 1rem var(--font-sans); box-sizing: border-box;
+}
+@media (min-width: 640px) { .auth-input { font-size: .94rem; } }
+.auth-input:focus { outline: none; border-color: var(--primary); background: var(--surface); }
 
 .auth-submit {
-  width: 100%;
-  padding: 0.8rem 1.25rem;
-  border-radius: 0.75rem;
-  background: var(--primary);
-  color: #fff;
-  border: none;
-  font-size: 0.95rem;
-  font-weight: 600;
-  font-family: var(--font-sans);
-  cursor: pointer;
-  transition: background 0.15s ease, transform 0.15s ease, box-shadow 0.2s ease;
-  box-shadow: 0 12px 26px -12px rgba(var(--p-rgb, 37 99 235) / .8);
-  margin-top: 0.35rem;
+  width: 100%; min-height: 44px; border-radius: 10px;
+  background: var(--primary); color: #fff; border: none;
+  font: 600 .94rem var(--font-sans); cursor: pointer; margin-top: .25rem;
 }
-.auth-submit:hover {
-  background: var(--primary-dark);
-  transform: translateY(-1px);
-}
-.auth-submit:active { transform: translateY(0); }
-.auth-submit:disabled { opacity: 0.55; cursor: not-allowed; transform: none; }
+.auth-submit:hover { background: var(--primary-dark); }
 
-.auth-footer {
-  font-size: 0.88rem;
-  color: var(--text-3);
-  margin: 1.25rem 0 0;
-  text-align: center;
-  padding-top: 1.25rem;
-  border-top: 1px solid var(--border);
-}
-.auth-footer a {
-  color: var(--primary);
-  font-weight: 600;
-  text-decoration: none;
-}
+.auth-footer { font-size: .86rem; color: var(--text-3); margin: 1.25rem 0 0; padding-top: 1.1rem; border-top: 1px solid var(--border); text-align: center; }
+.auth-footer a { color: var(--primary); font-weight: 600; text-decoration: none; }
 .auth-footer a:hover { text-decoration: underline; }
 </style>
 {% endblock %}
 
 {% block content %}
-<div class="auth-shell">
-
-  <!-- Brand panel -->
-  <aside class="auth-panel">
-    <span class="auth-panel-badge">
-      <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
-        <path d="M12 3l1.8 5.2L19 10l-5.2 1.8L12 17l-1.8-5.2L5 10l5.2-1.8L12 3z"/>
-      </svg>
-      CommerAI
-    </span>
-    <h2 class="auth-panel-title">Mağazanı bu gün qur.</h2>
-    <p class="auth-panel-lead">Pulsuz qeydiyyat. Linki yapışdır, AI kart hazırlasın — ilk məhsul 1 dəqiqədən az vaxtda.</p>
-    <ul class="auth-panel-list">
-      <li>Pulsuz başlanğıc, kart ödənişi tələb olunmur</li>
-      <li>Linkdən AI məhsul kartı — Azərbaycanca</li>
-      <li>Unikal mağaza linki + WhatsApp sifarişlər</li>
-    </ul>
-  </aside>
-
-  <!-- Form card -->
+<div class="auth-wrap">
   <div class="auth-card">
-    <h1 class="auth-title">Hesab yaradın</h1>
-    <p class="auth-sub">30 saniyədə qeydiyyatdan keçin və ilk məhsulunuzu əlavə edin.</p>
+    <p class="auth-brand">CommerAI</p>
+    <h1 class="auth-title">Qeydiyyat</h1>
+    <p class="auth-sub">Yeni hesab yaradın.</p>
 
-    {% if error %}
-    <div class="auth-alert" role="alert">
-      <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
-        <circle cx="12" cy="12" r="10"/>
-        <line x1="12" y1="8" x2="12" y2="12"/>
-        <line x1="12" y1="16" x2="12.01" y2="16"/>
-      </svg>
-      <span>{{ error }}</span>
-    </div>
-    {% endif %}
+    {% if error %}<div class="auth-alert" role="alert">{{ error }}</div>{% endif %}
 
     <form class="auth-form" method="POST" action="/signup">
       <div class="auth-field">
@@ -288,9 +66,8 @@
         <input type="tel" name="phone" id="phone" placeholder="050 123 45 67" required class="auth-input" autocomplete="tel" autofocus>
       </div>
       <div class="auth-field">
-        <label for="username" class="auth-label">İstifadəçi adı</label>
+        <label for="username" class="auth-label">Ad</label>
         <input type="text" name="username" id="username" placeholder="Adınız" required class="auth-input" autocomplete="name" minlength="3" maxlength="100">
-        <span class="auth-hint">Mağazanızda və profil səhifənizdə göstərilir</span>
       </div>
       <div class="auth-field">
         <label for="password" class="auth-label">Şifrə</label>
@@ -301,14 +78,10 @@
         <label for="password_again" class="auth-label">Şifrəni təkrar yazın</label>
         <input type="password" name="password_again" id="password_again" placeholder="••••••••" required class="auth-input" autocomplete="new-password">
       </div>
-
       <button type="submit" class="auth-submit">Qeydiyyatdan keç</button>
     </form>
 
-    <p class="auth-footer">
-      Hesabınız var? <a href="/login">Daxil olun</a>
-    </p>
+    <p class="auth-footer">Hesabınız var? <a href="/login">Daxil olun</a></p>
   </div>
-
 </div>
 {% endblock %}

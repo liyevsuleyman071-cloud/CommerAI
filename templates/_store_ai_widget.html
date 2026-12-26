@@ -1,0 +1,217 @@
+{% if seller %}
+<style>
+.sai-fab {
+  position: fixed;
+  right: 1rem;
+  bottom: 1rem;
+  z-index: 65;
+  width: 54px;
+  height: 54px;
+  border-radius: 999px;
+  border: none;
+  background: var(--primary);
+  color: #fff;
+  display: grid;
+  place-items: center;
+  cursor: pointer;
+  box-shadow: 0 8px 20px rgba(0, 0, 0, .2);
+}
+.sai-fab:hover { background: var(--primary-dark); }
+.sai-fab svg { width: 24px; height: 24px; }
+.sai-fab.hidden { display: none !important; }
+
+.sai-panel {
+  position: fixed;
+  right: 1rem;
+  bottom: 1rem;
+  z-index: 66;
+  width: min(360px, calc(100vw - 2rem));
+  height: min(500px, calc(100dvh - 5rem));
+  display: flex;
+  flex-direction: column;
+  background: var(--surface);
+  border: 1px solid var(--border);
+  border-radius: 16px;
+  overflow: hidden;
+  box-shadow: 0 12px 32px rgba(0, 0, 0, .22);
+}
+.sai-panel.hidden { display: none !important; }
+
+.sai-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: .5rem;
+  padding: .75rem .95rem;
+  border-bottom: 1px solid var(--border);
+  background: var(--surface);
+}
+.sai-title { font-size: .92rem; font-weight: 700; color: var(--text); margin: 0; }
+.sai-sub { font-size: .72rem; color: var(--text-3); margin: 0; }
+.sai-close {
+  width: 32px;
+  height: 32px;
+  border-radius: 8px;
+  border: 1px solid var(--border);
+  background: var(--bg);
+  color: var(--text);
+  font-size: 1.15rem;
+  line-height: 1;
+  cursor: pointer;
+}
+.sai-close:hover { background: var(--hover-bg); }
+
+.sai-msgs {
+  flex: 1;
+  overflow-y: auto;
+  padding: .85rem;
+  display: flex;
+  flex-direction: column;
+  gap: .55rem;
+  background: var(--bg);
+}
+.sai-msg {
+  max-width: 85%;
+  padding: .55rem .8rem;
+  border-radius: 12px;
+  font-size: .86rem;
+  line-height: 1.45;
+  white-space: pre-wrap;
+  word-break: break-word;
+}
+.sai-msg.ai {
+  align-self: flex-start;
+  background: var(--surface);
+  border: 1px solid var(--border);
+  color: var(--text);
+  border-bottom-left-radius: 4px;
+}
+.sai-msg.user {
+  align-self: flex-end;
+  background: var(--primary);
+  color: #fff;
+  border-bottom-right-radius: 4px;
+}
+
+.sai-form {
+  display: flex;
+  gap: .4rem;
+  padding: .65rem;
+  border-top: 1px solid var(--border);
+  background: var(--surface);
+}
+.sai-input {
+  flex: 1;
+  min-width: 0;
+  min-height: 40px;
+  padding: 0 .75rem;
+  border-radius: 10px;
+  border: 1px solid var(--border);
+  background: var(--bg);
+  color: var(--text);
+  font: 400 .9rem var(--font-sans);
+}
+.sai-input:focus { outline: none; border-color: var(--primary); }
+.sai-send {
+  min-height: 40px;
+  padding: 0 .9rem;
+  border-radius: 10px;
+  border: none;
+  background: var(--primary);
+  color: #fff;
+  font: 600 .84rem var(--font-sans);
+  cursor: pointer;
+}
+.sai-send:disabled { opacity: .5; cursor: not-allowed; }
+</style>
+
+<button type="button" id="sai-fab" class="sai-fab" aria-label="AI köməkçini aç">
+  <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+    <path d="M21 11.5a8.38 8.38 0 0 1-.9 3.8 8.5 8.5 0 0 1-7.6 4.7 8.38 8.38 0 0 1-3.8-.9L3 21l1.9-5.7a8.38 8.38 0 0 1-.9-3.8 8.5 8.5 0 0 1 4.7-7.6 8.38 8.38 0 0 1 3.8-.9h.5a8.48 8.48 0 0 1 8 8v.5z"/>
+  </svg>
+</button>
+
+<section id="sai-panel" class="sai-panel hidden" aria-label="Mağaza AI köməkçisi">
+  <div class="sai-head">
+    <div>
+      <p class="sai-title">{{ seller.name }} — AI</p>
+      <p class="sai-sub">Məhsullar haqqında soruşun</p>
+    </div>
+    <button type="button" id="sai-close" class="sai-close" aria-label="Bağla">×</button>
+  </div>
+
+  <div id="sai-msgs" class="sai-msgs">
+    <div class="sai-msg ai">Salam! {{ seller.name }} mağazasının məhsulları haqqında nə bilmək istəyirsiniz?</div>
+  </div>
+
+  <form id="sai-form" class="sai-form">
+    <input id="sai-input" type="text" class="sai-input" maxlength="500" placeholder="Sualınızı yazın..." required>
+    <button id="sai-send" type="submit" class="sai-send">Göndər</button>
+  </form>
+</section>
+
+<script>
+(() => {
+  const fab = document.getElementById("sai-fab");
+  const panel = document.getElementById("sai-panel");
+  const closeBtn = document.getElementById("sai-close");
+  const form = document.getElementById("sai-form");
+  const input = document.getElementById("sai-input");
+  const sendBtn = document.getElementById("sai-send");
+  const msgs = document.getElementById("sai-msgs");
+  const slug = "{{ seller.shop_slug or seller.id }}";
+  let busy = false;
+
+  const openPanel = () => {
+    fab.classList.add("hidden");
+    panel.classList.remove("hidden");
+    input.focus();
+  };
+  const closePanel = () => {
+    panel.classList.add("hidden");
+    fab.classList.remove("hidden");
+  };
+
+  fab.addEventListener("click", openPanel);
+  closeBtn.addEventListener("click", closePanel);
+  document.addEventListener("keydown", (e) => { if (e.key === "Escape" && !panel.classList.contains("hidden")) closePanel(); });
+
+  function addMsg(role, text) {
+    const el = document.createElement("div");
+    el.className = "sai-msg " + role;
+    el.textContent = text;
+    msgs.appendChild(el);
+    msgs.scrollTop = msgs.scrollHeight;
+    return el;
+  }
+
+  form.addEventListener("submit", async (e) => {
+    e.preventDefault();
+    const message = input.value.trim();
+    if (!message || busy) return;
+    busy = true;
+    sendBtn.disabled = true;
+    input.value = "";
+    addMsg("user", message);
+    const aiEl = addMsg("ai", "...");
+
+    try {
+      const res = await fetch("/api/shop/" + encodeURIComponent(slug) + "/chat", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ message }),
+      });
+      const data = await res.json();
+      aiEl.textContent = data.answer || data.error || "Cavab alına bilmədi.";
+    } catch {
+      aiEl.textContent = "Xəta baş verdi. Yenidən yoxlayın.";
+    } finally {
+      busy = false;
+      sendBtn.disabled = false;
+      msgs.scrollTop = msgs.scrollHeight;
+      input.focus();
+    }
+  });
+})();
+</script>
+{% endif %}

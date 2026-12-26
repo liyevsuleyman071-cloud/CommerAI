@@ -7,11 +7,24 @@ from fastapi.responses import PlainTextResponse
 from fastapi.staticfiles import StaticFiles
 
 from config import COOKIE_SECURE
-from routers import chat, login, pages, products, profile, settings, signup, social, webhook
+from routers import chat, login, pages, products, profile, settings, signup, social, webhook,shop_ai
 
 BASE_DIR = Path(__file__).resolve().parent
 
-app = FastAPI(title="CommerAI")
+import asyncio
+from contextlib import asynccontextmanager
+from social_poller import start_social_poller
+
+
+@asynccontextmanager
+async def lifespan(app: FastAPI):
+    task = asyncio.create_task(start_social_poller())
+    yield
+    task.cancel()
+
+
+app = FastAPI(lifespan=lifespan,
+              title="CommerAI")
 app.mount("/static", StaticFiles(directory=str(BASE_DIR / "static")), name="static")
 
 
@@ -54,3 +67,4 @@ app.include_router(profile.router)
 app.include_router(settings.router)
 app.include_router(social.router)
 app.include_router(webhook.router)
+app.include_router(shop_ai.router)

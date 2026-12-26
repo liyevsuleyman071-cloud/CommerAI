@@ -3,883 +3,136 @@
 
 {% block head %}
 <style>
-  /* ============ HOME (hm-) ============ */
-  .hm {
-    display: flex;
-    flex-direction: column;
-    gap: 4.5rem;
-    padding-top: .25rem;
-    padding-bottom: .5rem;
-  }
-  @media (min-width: 640px) { .hm { gap: 6rem; } }
+  .hm { display: flex; flex-direction: column; gap: 3.5rem; padding: .25rem 0 1rem; }
+  @media (min-width: 640px) { .hm { gap: 4.5rem; } }
 
-  /* ---------- HERO ---------- */
   .hm-hero {
-    position: relative;
-    overflow: hidden;
-    border-radius: 28px;
-    border: 1px solid var(--border);
-    padding: 2.25rem 1.4rem 2.5rem;
-    background:
-      radial-gradient(120% 130% at 88% 0%, rgba(var(--p-rgb, 37 99 235) / .20), transparent 55%),
-      radial-gradient(90% 90% at 0% 100%, rgba(var(--p-rgb, 37 99 235) / .10), transparent 60%),
-      var(--surface);
+    background: var(--surface); border: 1px solid var(--border);
+    border-radius: 20px; padding: 2rem 1.35rem; text-align: center;
   }
-  .hm-hero::before {
-    content: "";
-    position: absolute;
-    inset: 0;
-    background-image: radial-gradient(rgba(148, 163, 184, .22) 1px, transparent 1px);
-    background-size: 22px 22px;
-    -webkit-mask-image: radial-gradient(70% 70% at 60% 20%, #000, transparent);
-    mask-image: radial-gradient(70% 70% at 60% 20%, #000, transparent);
-    pointer-events: none;
-  }
-  @media (min-width: 768px) { .hm-hero { padding: 3.75rem 3.25rem 4rem; } }
-
-  .hm-hero-inner {
-    position: relative;
-    display: grid;
-    gap: 2.5rem;
-    align-items: center;
-  }
-  @media (min-width: 920px) {
-    .hm-hero-inner { grid-template-columns: 1.05fr .95fr; gap: 3.25rem; }
-  }
-
-  .hm-eyebrow {
-    display: inline-flex;
-    align-items: center;
-    gap: .45rem;
-    padding: .35rem .8rem;
-    border-radius: 999px;
-    background: var(--primary-soft);
-    border: 1px solid rgba(var(--p-rgb, 37 99 235) / .18);
-    color: var(--primary);
-    font-size: .78rem;
-    font-weight: 600;
-    margin-bottom: 1.15rem;
-  }
-  .hm-eyebrow svg { width: 13px; height: 13px; }
+  @media (min-width: 768px) { .hm-hero { padding: 3.25rem 2.5rem; } }
 
   .hm-h1 {
-    font-family: var(--font-display);
-    font-size: clamp(2.1rem, 4.6vw, 3.45rem);
-    line-height: 1.05;
-    letter-spacing: -.03em;
-    color: var(--text);
-    margin: 0 0 1.05rem;
-    text-wrap: balance;
+    font-family: var(--font-display); font-size: clamp(2rem, 4.5vw, 3.2rem);
+    line-height: 1.08; letter-spacing: -.03em; color: var(--text); margin: 0 0 .9rem;
   }
   .hm-hl { color: var(--primary); }
-
   .hm-lead {
-    color: var(--text-2);
-    font-size: clamp(1rem, 1.7vw, 1.13rem);
-    line-height: 1.65;
-    max-width: 33rem;
-    margin: 0 0 1.75rem;
+    color: var(--text-2); font-size: clamp(.98rem, 1.6vw, 1.1rem);
+    line-height: 1.6; max-width: 38rem; margin: 0 auto 1.6rem; text-wrap: balance;
   }
 
-  .hm-cta { display: flex; flex-wrap: wrap; gap: .7rem; margin-bottom: 1.5rem; }
-
+  .hm-cta { display: flex; flex-wrap: wrap; gap: .65rem; justify-content: center; }
   .hm-btn {
-    display: inline-flex;
-    align-items: center;
-    justify-content: center;
-    gap: .5rem;
-    padding: .82rem 1.45rem;
-    border-radius: 999px;
-    font-weight: 600;
-    font-size: .95rem;
-    text-decoration: none;
-    transition: transform .15s ease, box-shadow .2s ease, background .15s ease;
-    cursor: pointer;
+    display: inline-flex; align-items: center; justify-content: center;
+    min-height: 44px; padding: 0 1.4rem; border-radius: 999px;
+    font-weight: 600; font-size: .94rem; text-decoration: none; transition: background .15s;
   }
-  .hm-btn-primary {
-    background: var(--primary);
-    color: #fff;
-    box-shadow: 0 12px 26px -12px rgba(var(--p-rgb, 37 99 235) / .8), inset 0 1px 0 rgba(255, 255, 255, .18);
-  }
-  .hm-btn-primary:hover { transform: translateY(-1px); box-shadow: 0 16px 32px -12px rgba(var(--p-rgb, 37 99 235) / .9), inset 0 1px 0 rgba(255, 255, 255, .18); }
-  .hm-btn-ghost {
-    background: var(--surface);
-    color: var(--text);
-    border: 1px solid var(--border-2);
-  }
-  .hm-btn-ghost:hover { background: var(--hover-bg); transform: translateY(-1px); }
+  .hm-btn-primary { background: var(--primary); color: #fff; }
+  .hm-btn-primary:hover { background: var(--primary-dark); }
+  .hm-btn-ghost { background: var(--bg); color: var(--text); border: 1px solid var(--border); }
+  .hm-btn-ghost:hover { background: var(--hover-bg); }
 
-  .hm-trust {
-    display: flex;
-    flex-wrap: wrap;
-    gap: .4rem 1.3rem;
-    list-style: none;
-    margin: 0;
-    padding: 0;
-    color: var(--text-3);
-    font-size: .83rem;
-  }
-  .hm-trust li { display: inline-flex; align-items: center; gap: .45rem; }
-  .hm-trust li::before {
-    content: "";
-    width: 6px;
-    height: 6px;
-    border-radius: 999px;
-    background: var(--primary);
-    opacity: .85;
-  }
+  .hm-sec-head { text-align: center; max-width: 38rem; margin: 0 auto 1.75rem; }
+  .hm-h2 { font-family: var(--font-display); font-size: clamp(1.45rem, 2.8vw, 2rem); margin: 0 0 .4rem; color: var(--text); }
+  .hm-sec-sub { color: var(--text-2); font-size: .94rem; margin: 0; }
 
-  /* ---------- MOCKUP (CSS-də canlı nümunə) ---------- */
-  .hm-mock {
-    position: relative;
-    display: grid;
-    gap: .65rem;
-    width: 100%;
-    max-width: 365px;
-    margin: 0 auto;
-    transform: rotate(-1.2deg);
-  }
-  @media (max-width: 480px) { .hm-mock { transform: none; } }
+  .hm-grid { display: grid; gap: .85rem; grid-template-columns: 1fr; }
+  @media (min-width: 640px) { .hm-grid { grid-template-columns: repeat(2, 1fr); } }
+  @media (min-width: 960px) { .hm-grid { grid-template-columns: repeat(3, 1fr); } }
 
-  .hm-linkbar {
-    display: flex;
-    align-items: center;
-    gap: .5rem;
-    padding: .55rem .7rem;
-    border-radius: 14px;
-    background: var(--surface);
-    border: 1px solid var(--border);
-    box-shadow: 0 10px 26px -18px rgba(2, 8, 23, .6);
-    font-size: .78rem;
-    color: var(--text-2);
-  }
-  .hm-linkbar > svg { width: 15px; height: 15px; color: var(--text-3); flex: none; }
-  .hm-linkbar-text { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
-  .hm-linkbar-tag {
-    display: inline-flex;
-    align-items: center;
-    gap: .25rem;
-    padding: .2rem .5rem;
-    border-radius: 999px;
-    background: var(--primary-soft);
-    color: var(--primary);
-    font-weight: 600;
-    font-size: .68rem;
-    white-space: nowrap;
-  }
-  .hm-linkbar-tag svg { width: 11px; height: 11px; animation: hm-pulse 2.4s ease-in-out infinite; }
-  @keyframes hm-pulse { 0%, 100% { opacity: 1; } 50% { opacity: .35; } }
+  .hm-card { padding: 1.25rem; border-radius: 16px; background: var(--surface); border: 1px solid var(--border); }
+  .hm-icon { width: 38px; height: 38px; border-radius: 10px; display: grid; place-items: center; background: var(--primary-soft); color: var(--primary); margin-bottom: .8rem; }
+  .hm-icon svg { width: 18px; height: 18px; }
+  .hm-card h3 { margin: 0 0 .3rem; font-size: .98rem; font-weight: 600; color: var(--text); }
+  .hm-card p { margin: 0; font-size: .86rem; line-height: 1.55; color: var(--text-2); }
 
-  .hm-pcard {
-    border-radius: 18px;
-    background: var(--surface);
-    border: 1px solid var(--border);
-    overflow: hidden;
-    box-shadow: 0 28px 60px -32px rgba(2, 8, 23, .65);
-  }
-  .hm-pcard-img {
-    position: relative;
-    aspect-ratio: 16 / 10;
-    display: grid;
-    place-items: center;
-    background:
-      radial-gradient(85% 85% at 28% 18%, rgba(var(--p-rgb, 37 99 235) / .24), transparent 62%),
-      linear-gradient(160deg, var(--surface-2), var(--surface));
-    overflow: hidden;
-  }
-  .hm-pcard-img::after {
-    content: "";
-    position: absolute;
-    inset: 0;
-    background-image: radial-gradient(rgba(148, 163, 184, .18) 1px, transparent 1px);
-    background-size: 16px 16px;
-    pointer-events: none;
-  }
-  .hm-watch {
-    position: relative;
-    width: 34%;
-    aspect-ratio: .62;
-    border-radius: 32% / 26%;
-    background: linear-gradient(150deg, var(--surface), var(--surface-2));
-    border: 2px solid var(--border-2);
-    box-shadow: inset 0 1px 0 rgba(255, 255, 255, .08), 0 18px 34px -18px rgba(2, 8, 23, .7);
-    display: grid;
-    place-items: center;
-    z-index: 1;
-  }
-  .hm-watch::before, .hm-watch::after {
-    content: "";
-    position: absolute;
-    left: 50%;
-    transform: translateX(-50%);
-    width: 44%;
-    height: 22%;
-    background: var(--surface-2);
-    border: 1px solid var(--border);
-  }
-  .hm-watch::before { bottom: 100%; border-radius: 9px 9px 4px 4px; border-bottom: none; }
-  .hm-watch::after { top: 100%; border-radius: 4px 4px 9px 9px; border-top: none; }
-  .hm-watch-face {
-    width: 56%;
-    aspect-ratio: 1;
-    border-radius: 999px;
-    border: 2px solid var(--primary);
-    display: grid;
-    place-items: center;
-    box-shadow: 0 0 16px rgba(var(--p-rgb, 37 99 235) / .4), inset 0 0 10px rgba(var(--p-rgb, 37 99 235) / .15);
-  }
-  .hm-watch-face::before {
-    content: "";
-    width: 32%;
-    height: 2px;
-    border-radius: 2px;
-    background: var(--primary);
-    box-shadow: 0 6px 0 rgba(var(--p-rgb, 37 99 235) / .45);
-  }
+  .hm-steps { display: grid; gap: .9rem; grid-template-columns: 1fr; }
+  @media (min-width: 720px) { .hm-steps { grid-template-columns: repeat(4, 1fr); } }
+  .hm-step { background: var(--surface); border: 1px solid var(--border); border-radius: 14px; padding: 1.15rem; text-align: center; }
+  .hm-step-num { width: 30px; height: 30px; border-radius: 999px; display: grid; place-items: center; margin: 0 auto .65rem; background: var(--primary); color: #fff; font-weight: 700; font-size: .86rem; }
+  .hm-step h3 { font-size: .92rem; margin: 0 0 .25rem; color: var(--text); }
+  .hm-step p { margin: 0; font-size: .82rem; color: var(--text-2); }
 
-  .hm-pcard-body { padding: .85rem .95rem 1rem; display: grid; gap: .42rem; }
-  .hm-ptitle { font-weight: 600; font-size: .9rem; line-height: 1.35; color: var(--text); }
-  .hm-pmeta { display: flex; align-items: center; justify-content: space-between; gap: .5rem; }
-  .hm-pprice { font-family: var(--font-display); font-weight: 700; font-size: 1.05rem; color: var(--text); }
-  .hm-pbadge {
-    font-size: .66rem;
-    font-weight: 600;
-    padding: .18rem .5rem;
-    border-radius: 999px;
-    background: var(--surface-2);
-    color: var(--text-2);
-    border: 1px solid var(--border);
-    white-space: nowrap;
-  }
-  .hm-pdesc { font-size: .74rem; line-height: 1.5; color: var(--text-2); }
-  .hm-pbtn {
-    display: flex;
-    align-items: center;
-    justify-content: center;
-    gap: .4rem;
-    padding: .55rem .75rem;
-    border-radius: 10px;
-    background: var(--primary);
-    color: #fff;
-    font-weight: 600;
-    font-size: .78rem;
-    margin-top: .1rem;
-  }
-
-  .hm-wachip {
-    display: flex;
-    align-items: center;
-    gap: .55rem;
-    padding: .55rem .7rem;
-    border-radius: 14px;
-    background: var(--surface);
-    border: 1px solid var(--border);
-    box-shadow: 0 10px 26px -18px rgba(2, 8, 23, .6);
-    font-size: .78rem;
-    color: var(--text);
-  }
-  .hm-wachip-ic {
-    width: 26px;
-    height: 26px;
-    border-radius: 999px;
-    background: rgba(37, 211, 102, .15);
-    color: #22c55e;
-    display: grid;
-    place-items: center;
-    flex: none;
-  }
-  .hm-wachip-ic svg { width: 14px; height: 14px; }
-  .hm-wachip-arrow { margin-left: auto; color: var(--text-3); }
-
-  .hm-float {
-    position: absolute;
-    width: 38px;
-    height: 38px;
-    border-radius: 12px;
-    background: var(--surface);
-    border: 1px solid var(--border);
-    display: grid;
-    place-items: center;
-    color: var(--primary);
-    box-shadow: 0 12px 26px -14px rgba(2, 8, 23, .55);
-    z-index: 3;
-    animation: hm-bob 6s ease-in-out infinite;
-  }
-  .hm-float svg { width: 17px; height: 17px; }
-  .hm-float-a { top: -14px; right: -10px; }
-  .hm-float-b { bottom: -16px; left: -12px; color: var(--text-2); animation-delay: -3s; }
-  @keyframes hm-bob { 0%, 100% { transform: translateY(0); } 50% { transform: translateY(-6px); } }
-
-  @media (prefers-reduced-motion: reduce) {
-    .hm-float, .hm-linkbar-tag svg { animation: none; }
-  }
-
-  /* ---------- SECTION HEAD ---------- */
-  .hm-sec-head { text-align: center; max-width: 44rem; margin: 0 auto 2.2rem; }
-  .hm-h2 {
-    font-family: var(--font-display);
-    font-size: clamp(1.6rem, 3vw, 2.2rem);
-    letter-spacing: -.02em;
-    color: var(--text);
-    margin: 0 0 .55rem;
-    text-wrap: balance;
-  }
-  .hm-sec-sub { color: var(--text-2); font-size: .98rem; line-height: 1.6; margin: 0; }
-
-  /* ---------- BENTO FEATURES ---------- */
-  .hm-features-grid { display: grid; gap: .9rem; grid-template-columns: 1fr; }
-  @media (min-width: 640px) { .hm-features-grid { grid-template-columns: repeat(2, 1fr); } }
-  @media (min-width: 960px) { .hm-features-grid { grid-template-columns: repeat(3, 1fr); } }
-
-  .hm-feature {
-    position: relative;
-    padding: 1.35rem 1.35rem 1.45rem;
-    border-radius: 18px;
-    background: var(--surface);
-    border: 1px solid var(--border);
-    overflow: hidden;
-    transition: transform .2s ease, border-color .2s ease, box-shadow .25s ease;
-  }
-  .hm-feature::before {
-    content: "";
-    position: absolute;
-    inset: 0;
-    background: radial-gradient(120% 90% at 100% 0%, rgba(var(--p-rgb, 37 99 235) / .10), transparent 55%);
-    opacity: 0;
-    transition: opacity .25s ease;
-    pointer-events: none;
-  }
-  .hm-feature:hover {
-    transform: translateY(-3px);
-    border-color: rgba(var(--p-rgb, 37 99 235) / .45);
-    box-shadow: 0 22px 42px -26px rgba(2, 8, 23, .55);
-  }
-  .hm-feature:hover::before { opacity: 1; }
-
-  .hm-feature-icon {
-    width: 42px;
-    height: 42px;
-    border-radius: 13px;
-    display: grid;
-    place-items: center;
-    background: var(--primary-soft);
-    border: 1px solid rgba(var(--p-rgb, 37 99 235) / .18);
-    color: var(--primary);
-    margin-bottom: .95rem;
-  }
-  .hm-feature-icon svg { width: 20px; height: 20px; }
-  .hm-feature h3 { margin: 0 0 .4rem; font-size: 1rem; font-weight: 600; color: var(--text); }
-  .hm-feature p { margin: 0; font-size: .85rem; line-height: 1.6; color: var(--text-2); }
-
-  @media (min-width: 960px) {
-    .hm-feature.wide { grid-column: span 2; }
-  }
-
-  .hm-mini {
-    margin-top: 1rem;
-    display: flex;
-    align-items: center;
-    gap: .5rem;
-    padding: .5rem .6rem;
-    border-radius: 10px;
-    background: var(--surface-2);
-    border: 1px solid var(--border);
-    font-size: .72rem;
-    color: var(--text-2);
-  }
-  .hm-mini svg { width: 13px; height: 13px; color: var(--text-3); flex: none; }
-  .hm-mini-text { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
-  .hm-mini-tag {
-    padding: .15rem .45rem;
-    border-radius: 999px;
-    background: var(--primary-soft);
-    color: var(--primary);
-    font-weight: 600;
-    font-size: .65rem;
-    white-space: nowrap;
-  }
-
-  /* CTA kart (bento sonu) */
-  .hm-cta-card {
-    display: flex;
-    flex-direction: column;
-    justify-content: center;
-    align-items: flex-start;
-    gap: .55rem;
-    padding: 1.35rem;
-    border-radius: 18px;
-    background: linear-gradient(135deg, rgb(var(--p-rgb, 37 99 235)) 0%, rgb(var(--p-dark-rgb, 29 78 216)) 100%);
-    color: #fff;
-    position: relative;
-    overflow: hidden;
-  }
-  .hm-cta-card::before {
-    content: "";
-    position: absolute;
-    inset: 0;
-    background-image: radial-gradient(rgba(255, 255, 255, .14) 1px, transparent 1px);
-    background-size: 16px 16px;
-    opacity: .5;
-    pointer-events: none;
-  }
-  .hm-cta-card > * { position: relative; }
-  .hm-cta-card h3 { font-size: 1.05rem; font-weight: 600; margin: 0; }
-  .hm-cta-card p { font-size: .85rem; line-height: 1.5; margin: 0; color: rgba(255, 255, 255, .85); }
-  .hm-cta-card a {
-    margin-top: .35rem;
-    padding: .55rem 1.05rem;
-    border-radius: 999px;
-    background: #fff;
-    color: rgb(var(--p-dark-rgb, 29 78 216));
-    font-weight: 600;
-    font-size: .82rem;
-    text-decoration: none;
-    align-self: flex-start;
-    transition: transform .15s ease, background .15s ease;
-  }
-  .hm-cta-card a:hover { background: #f8fafc; transform: translateY(-1px); }
-
-  /* ---------- STEPS ---------- */
-  .hm-steps {
-    position: relative;
-    display: grid;
-    gap: 1.4rem;
-    grid-template-columns: 1fr;
-  }
-  @media (min-width: 720px) {
-    .hm-steps { grid-template-columns: repeat(4, 1fr); gap: 1.2rem; }
-    .hm-steps::before {
-      content: "";
-      position: absolute;
-      top: 17px;
-      left: 12.5%;
-      right: 12.5%;
-      border-top: 2px dashed var(--border-2);
-      z-index: 0;
-    }
-  }
-  .hm-step { position: relative; z-index: 1; text-align: center; }
-  .hm-step-num {
-    width: 34px;
-    height: 34px;
-    border-radius: 999px;
-    display: grid;
-    place-items: center;
-    margin: 0 auto .8rem;
-    background: var(--primary);
-    color: #fff;
-    font-family: var(--font-display);
-    font-weight: 700;
-    font-size: .9rem;
-    box-shadow: 0 0 0 6px var(--body-bg), 0 8px 18px -8px rgba(var(--p-rgb, 37 99 235) / .8);
-  }
-  .hm-step h3 { font-size: .95rem; font-weight: 600; color: var(--text); margin: 0 0 .3rem; }
-  .hm-step p { margin: 0; font-size: .82rem; line-height: 1.55; color: var(--text-2); }
-
-  /* ---------- COMPARE ---------- */
-  .hm-compare-grid {
-    display: grid;
-    gap: 1rem;
-    grid-template-columns: 1fr;
-    max-width: 56rem;
-    margin: 0 auto;
-  }
-  @media (min-width: 720px) { .hm-compare-grid { grid-template-columns: 1fr 1fr; } }
-  .hm-compare-card {
-    padding: 1.4rem 1.4rem 1.5rem;
-    border-radius: 18px;
-    border: 1px solid var(--border);
-    background: var(--surface);
-  }
-  .hm-compare-card.good {
-    border-color: rgba(var(--p-rgb, 37 99 235) / .4);
-    background:
-      linear-gradient(180deg, rgba(var(--p-rgb, 37 99 235) / .08), transparent 60%),
-      var(--surface);
-  }
-  .hm-compare-card h3 {
-    display: flex;
-    align-items: center;
-    gap: .5rem;
-    margin: 0 0 1rem;
-    font-size: 1rem;
-    font-weight: 600;
-    color: var(--text);
-  }
-  .hm-compare-card ul { list-style: none; margin: 0; padding: 0; display: grid; gap: .6rem; }
-  .hm-compare-card li {
-    display: flex;
-    align-items: flex-start;
-    gap: .55rem;
-    font-size: .88rem;
-    line-height: 1.5;
-    color: var(--text-2);
-  }
-  .hm-compare-card.bad li { color: var(--text-3); }
-  .hm-x, .hm-check {
-    width: 20px;
-    height: 20px;
-    border-radius: 999px;
-    display: grid;
-    place-items: center;
-    flex: none;
-    margin-top: 1px;
-  }
-  .hm-x { background: var(--surface-2); color: var(--text-3); }
-  .hm-check { background: var(--primary-soft); color: var(--primary); }
-  .hm-x svg, .hm-check svg { width: 11px; height: 11px; }
-
-  /* ---------- FINAL CTA ---------- */
-  .hm-cta-final {
-    position: relative;
-    overflow: hidden;
-    border-radius: 24px;
-    padding: 2.6rem 1.5rem;
-    text-align: center;
-    background: linear-gradient(135deg, rgb(var(--p-rgb, 37 99 235)) 0%, rgb(var(--p-dark-rgb, 29 78 216)) 100%);
-    color: #fff;
-    box-shadow: 0 30px 60px -30px rgba(var(--p-rgb, 37 99 235) / .7);
-  }
-  .hm-cta-final::before {
-    content: "";
-    position: absolute;
-    inset: 0;
-    background-image: radial-gradient(rgba(255, 255, 255, .14) 1px, transparent 1px);
-    background-size: 18px 18px;
-    opacity: .5;
-    pointer-events: none;
-  }
-  .hm-cta-final > * { position: relative; }
-  .hm-cta-final h2 {
-    font-family: var(--font-display);
-    font-size: clamp(1.55rem, 3vw, 2.05rem);
-    letter-spacing: -.02em;
-    margin: 0 0 .55rem;
-  }
-  .hm-cta-final p {
-    margin: 0 auto 1.5rem;
-    max-width: 30rem;
-    color: rgba(255, 255, 255, .85);
-    font-size: .95rem;
-    line-height: 1.6;
-  }
-  .hm-cta-final .hm-cta { justify-content: center; margin-bottom: 0; }
-  .hm-btn-light {
-    background: #fff;
-    color: rgb(var(--p-dark-rgb, 29 78 216));
-    box-shadow: 0 14px 28px -14px rgba(0, 0, 0, .5);
-  }
-  .hm-btn-light:hover { transform: translateY(-1px); background: #f8fafc; }
-  .hm-btn-outline-light {
-    background: rgba(255, 255, 255, .12);
-    color: #fff;
-    border: 1px solid rgba(255, 255, 255, .35);
-  }
-  .hm-btn-outline-light:hover { background: rgba(255, 255, 255, .2); }
+  .hm-cta-final { border-radius: 20px; padding: 2.2rem 1.4rem; text-align: center; background: var(--primary); color: #fff; }
+  .hm-cta-final h2 { font-family: var(--font-display); font-size: clamp(1.4rem, 2.8vw, 1.9rem); margin: 0 0 .45rem; }
+  .hm-cta-final p { margin: 0 auto 1.35rem; max-width: 28rem; color: rgba(255,255,255,.88); font-size: .94rem; }
+  .hm-btn-light { background: #fff; color: var(--primary-dark); }
+  .hm-btn-light:hover { background: #f8fafc; }
+  .hm-btn-outline-light { background: rgba(255,255,255,.12); color: #fff; border: 1px solid rgba(255,255,255,.35); }
+  .hm-btn-outline-light:hover { background: rgba(255,255,255,.2); }
 </style>
 {% endblock %}
 
 {% block content %}
 <div class="hm">
-
-  <!-- ============ HERO ============ -->
   <section class="hm-hero">
-    <div class="hm-hero-inner">
-
-      <div class="hm-hero-copy">
-        <span class="hm-eyebrow">
-          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
-            <path d="M12 3l1.8 5.2L19 10l-5.2 1.8L12 17l-1.8-5.2L5 10l5.2-1.8L12 3z"/>
-          </svg>
-          Azərbaycanda kiçik satıcılar üçün AI kataloq
-        </span>
-
-        <h1 class="hm-h1">Linki yapışdır.<br><span class="hm-hl">Kart hazırdır.</span></h1>
-
-        <p class="hm-lead">
-          Temu, Trendyol və ya istənilən məhsul linki — AI oxuyur,
-          Azərbaycanca ad, qiymət, açıqlama və şəkil hazırlayır.
-          Sən mağaza linkini paylaş, alıcı WhatsApp ilə sifariş versin.
-        </p>
-
-        <div class="hm-cta">
-          {% if logged_in %}
-          <a href="/products" class="hm-btn hm-btn-primary">Məhsullarıma keç</a>
-          <a href="/chat" class="hm-btn hm-btn-ghost">AI köməkçi</a>
-          {% else %}
-          <a href="/signup" class="hm-btn hm-btn-primary">Pulsuz başla</a>
-          <a href="/login" class="hm-btn hm-btn-ghost">Daxil ol</a>
-          {% endif %}
-        </div>
-
-        <ul class="hm-trust">
-          <li>Kart ödənişi yoxdur</li>
-          <li>WhatsApp ilə sifariş</li>
-          <li>5 saniyədə kart</li>
-        </ul>
-      </div>
-
-      <!-- Mockup: link → AI kart → WhatsApp -->
-      <div class="hm-mock" aria-hidden="true">
-        <div class="hm-float hm-float-a">
-          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
-            <path d="M12 3l1.8 5.2L19 10l-5.2 1.8L12 17l-1.8-5.2L5 10l5.2-1.8L12 3z"/>
-          </svg>
-        </div>
-        <div class="hm-float hm-float-b">
-          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
-            <circle cx="18" cy="5" r="3"/><circle cx="6" cy="12" r="3"/><circle cx="18" cy="19" r="3"/>
-            <line x1="8.59" y1="13.51" x2="15.42" y2="17.49"/>
-            <line x1="15.41" y1="6.51" x2="8.59" y2="10.49"/>
-          </svg>
-        </div>
-
-        <div class="hm-linkbar">
-          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
-            <path d="M10 13a5 5 0 0 0 7.54.54l3-3a5 5 0 0 0-7.07-7.07l-1.72 1.71"/>
-            <path d="M14 11a5 5 0 0 0-7.54-.54l-3 3a5 5 0 0 0 7.07 7.07l1.71-1.71"/>
-          </svg>
-          <span class="hm-linkbar-text">trendyol.com/akilli-saat-siyah</span>
-          <span class="hm-linkbar-tag">
-            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
-              <path d="M12 3l1.8 5.2L19 10l-5.2 1.8L12 17l-1.8-5.2L5 10l5.2-1.8L12 3z"/>
-            </svg>
-            AI oxudu
-          </span>
-        </div>
-
-        <div class="hm-pcard">
-          <div class="hm-pcard-img">
-            <div class="hm-watch"><div class="hm-watch-face"></div></div>
-          </div>
-          <div class="hm-pcard-body">
-            <div class="hm-ptitle">Ağıllı saat — LED ekran, USB şarj</div>
-            <div class="hm-pmeta">
-              <span class="hm-pprice">29.90 ₼</span>
-              <span class="hm-pbadge">Stokda var</span>
-            </div>
-            <div class="hm-pdesc">Simsiz zəng, ürək döyüntüsü sensoru və 7 gün batareya.</div>
-            <div class="hm-pbtn">Səbətə əlavə et</div>
-          </div>
-        </div>
-
-        <div class="hm-wachip">
-          <span class="hm-wachip-ic">
-            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
-              <path d="M21 11.5a8.38 8.38 0 0 1-.9 3.8 8.5 8.5 0 0 1-7.6 4.7 8.38 8.38 0 0 1-3.8-.9L3 21l1.9-5.7a8.38 8.38 0 0 1-.9-3.8 8.5 8.5 0 0 1 4.7-7.6 8.38 8.38 0 0 1 3.8-.9h.5a8.48 8.48 0 0 1 8 8v.5z"/>
-            </svg>
-          </span>
-          <span>WhatsApp ilə sifariş et</span>
-          <span class="hm-wachip-arrow">→</span>
-        </div>
-      </div>
-
+    <h1 class="hm-h1">Linki yapışdır.<br><span class="hm-hl">Kart hazırdır.</span></h1>
+    <p class="hm-lead">İstənilən məhsul linkini və ya şəkli əlavə et — AI ad, qiymət, açıqlama və kateqoriyanı hazırlasın. Mağaza linkini paylaş, sosial şəbəkələrini AI ilə idarə et.</p>
+    <div class="hm-cta">
+      {% if logged_in %}
+      <a href="/products" class="hm-btn hm-btn-primary">Məhsullarıma keç</a>
+      <a href="/chat" class="hm-btn hm-btn-ghost">AI köməkçi</a>
+      {% else %}
+      <a href="/signup" class="hm-btn hm-btn-primary">Pulsuz başla</a>
+      <a href="/login" class="hm-btn hm-btn-ghost">Daxil ol</a>
+      {% endif %}
     </div>
   </section>
 
-  <!-- ============ FEATURES (BENTO) ============ -->
   <section>
     <div class="hm-sec-head">
-      <h2 class="hm-h2">Nə edə bilərsən?</h2>
-      <p class="hm-sec-sub">Bir paneldən — linkdən karta, mağazadan sifarişə qədər hər şey.</p>
+      <h2 class="hm-h2">İmkanlar</h2>
+      <p class="hm-sec-sub">Bir paneldən məhsul yarat, sosial hesabları idarə et və satışı böyüt.</p>
     </div>
 
-    <div class="hm-features-grid">
-
-      <div class="hm-feature wide">
-        <div class="hm-feature-icon">
-          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
-            <path d="M10 13a5 5 0 0 0 7.54.54l3-3a5 5 0 0 0-7.07-7.07l-1.72 1.71"/>
-            <path d="M14 11a5 5 0 0 0-7.54-.54l-3 3a5 5 0 0 0 7.07 7.07l1.71-1.71"/>
-          </svg>
-        </div>
+    <div class="hm-grid">
+      <div class="hm-card">
+        <div class="hm-icon"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M10 13a5 5 0 0 0 7.54.54l3-3a5 5 0 0 0-7.07-7.07l-1.72 1.71"/><path d="M14 11a5 5 0 0 0-7.54-.54l-3 3a5 5 0 0 0 7.07 7.07l1.71-1.71"/></svg></div>
         <h3>Link ilə əlavə et</h3>
-        <p>Temu, Trendyol, Faberlic və s. linkini yapışdır — AI ad, qiymət, açıqlama, kateqoriya və şəkli dəqiqələr içində Azərbaycanca hazırlayır.</p>
-        <div class="hm-mini">
-          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
-            <path d="M10 13a5 5 0 0 0 7.54.54l3-3a5 5 0 0 0-7.07-7.07l-1.72 1.71"/>
-            <path d="M14 11a5 5 0 0 0-7.54-.54l-3 3a5 5 0 0 0 7.07 7.07l1.71-1.71"/>
-          </svg>
-          <span class="hm-mini-text">https://www.trendyol.com/...</span>
-          <span class="hm-mini-tag">AI oxuyur</span>
-        </div>
+        <p>Linki yapışdır — AI məhsul məlumatlarını avtomatik çıxarır.</p>
       </div>
-
-      <div class="hm-feature">
-        <div class="hm-feature-icon">
-          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
-            <rect x="3" y="3" width="18" height="18" rx="2" ry="2"/>
-            <circle cx="8.5" cy="8.5" r="1.5"/>
-            <polyline points="21 15 16 10 5 21"/>
-          </svg>
-        </div>
+      <div class="hm-card">
+        <div class="hm-icon"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="3" width="18" height="18" rx="2"/><circle cx="8.5" cy="8.5" r="1.5"/><polyline points="21 15 16 10 5 21"/></svg></div>
         <h3>Şəkildən oxu</h3>
-        <p>Məhsul səhifəsinin ekran şəklini yüklə və ya Ctrl+V ilə yapışdır — AI məlumatı oxuyur, şəkli saytda özün kəsirsən.</p>
+        <p>Ekran şəklini yüklə, lazımi hissəni kəs və kartı hazırla.</p>
       </div>
-
-      <div class="hm-feature">
-        <div class="hm-feature-icon">
-          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
-            <path d="M6 2L3 6v14a2 2 0 0 0 2 2h14a2 2 0 0 0 2-2V6l-3-4z"/>
-            <line x1="3" y1="6" x2="21" y2="6"/>
-            <path d="M16 10a4 4 0 0 1-8 0"/>
-          </svg>
-        </div>
+      <div class="hm-card">
+        <div class="hm-icon"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M6 2L3 6v14a2 2 0 0 0 2 2h14a2 2 0 0 0 2-2V6l-3-4z"/><line x1="3" y1="6" x2="21" y2="6"/><path d="M16 10a4 4 0 0 1-8 0"/></svg></div>
         <h3>Öz mağazan</h3>
-        <p>Unikal mağaza linki (/shop/...). Kateqoriyalar, axtarış və sıralama ilə alıcı istədiyini tez tapır.</p>
+        <p>Unikal mağaza linki, kateqoriya, axtarış, filtr və bir kliklə paylaşım.</p>
       </div>
-
-      <div class="hm-feature">
-        <div class="hm-feature-icon">
-          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
-            <path d="M21 11.5a8.38 8.38 0 0 1-.9 3.8 8.5 8.5 0 0 1-7.6 4.7 8.38 8.38 0 0 1-3.8-.9L3 21l1.9-5.7a8.38 8.38 0 0 1-.9-3.8 8.5 8.5 0 0 1 4.7-7.6 8.38 8.38 0 0 1 3.8-.9h.5a8.48 8.48 0 0 1 8 8v.5z"/>
-          </svg>
-        </div>
-        <h3>WhatsApp ilə sifariş</h3>
-        <p>Alıcı səbət yığır, “WhatsApp ilə sifariş et” düyməsi hazır mesajla açılır. Kart ödənişi tələb olunmur.</p>
+      <div class="hm-card">
+        <div class="hm-icon"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M21 11.5a8.38 8.38 0 0 1-.9 3.8 8.5 8.5 0 0 1-7.6 4.7 8.38 8.38 0 0 1-3.8-.9L3 21l1.9-5.7a8.38 8.38 0 0 1-.9-3.8 8.5 8.5 0 0 1 4.7-7.6 8.38 8.38 0 0 1 3.8-.9h.5a8.48 8.48 0 0 1 8 8v.5z"/></svg></div>
+        <h3>Hazır sifariş mesajı</h3>
+        <p>Alıcı səbəti yığır və bir toxunuşla sizə göndərir.</p>
       </div>
-
-      <div class="hm-feature">
-        <div class="hm-feature-icon">
-          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
-            <path d="M12 3l1.8 5.2L19 10l-5.2 1.8L12 17l-1.8-5.2L5 10l5.2-1.8L12 3z"/>
-            <path d="M19 15l.7 2 2 .7-2 .7-.7 2-.7-2-2-.7 2-.7.7-2z"/>
-          </svg>
-        </div>
+      <div class="hm-card">
+        <div class="hm-icon"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 3l1.8 5.2L19 10l-5.2 1.8L12 17l-1.8-5.2L5 10l5.2-1.8L12 3z"/></svg></div>
         <h3>AI köməkçi</h3>
-        <p>Məhsulların haqqında suallar ver: “ən bahalı hansıdır?”, “neçə saatım var?”. Lazım olsa internetdə də axtarır.</p>
+        <p>Məhsullarınız haqqında istənilən sualı birbaşa çatda verin.</p>
       </div>
-
-      <div class="hm-feature">
-        <div class="hm-feature-icon">
-          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
-            <circle cx="18" cy="5" r="3"/><circle cx="6" cy="12" r="3"/><circle cx="18" cy="19" r="3"/>
-            <line x1="8.59" y1="13.51" x2="15.42" y2="17.49"/>
-            <line x1="15.41" y1="6.51" x2="8.59" y2="10.49"/>
-          </svg>
-        </div>
-        <h3>Paylaşma</h3>
-        <p>Mağaza və məhsul linklərini WhatsApp, Telegram, Facebook, X, LinkedIn, Reddit və ya E-poçtla bir kliklə paylaş.</p>
+      <div class="hm-card">
+        <div class="hm-icon"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><line x1="18" y1="20" x2="18" y2="10"/><line x1="12" y1="20" x2="12" y2="4"/><line x1="6" y1="20" x2="6" y2="14"/></svg></div>
+        <h3>Sosial şəbəkələr və AI</h3>
+        <p>Hesablarını bağla — məhsul mətni və paylaşımlar hazırla, göstəriciləri bir paneldə izlə.</p>
       </div>
-
-      <div class="hm-cta-card">
-        <h3>Hazırsan?</h3>
-        <p>Pulsuz başla, ilk məhsulunu linkdən əlavə et.</p>
-        {% if logged_in %}
-        <a href="/products">Məhsullarıma keç</a>
-        {% else %}
-        <a href="/signup">Pulsuz başla</a>
-        {% endif %}
-      </div>
-
     </div>
   </section>
 
-  <!-- ============ STEPS ============ -->
   <section>
-    <div class="hm-sec-head">
-      <h2 class="hm-h2">Necə işləyir?</h2>
-      <p class="hm-sec-sub">Dörd addım — ilk məhsul 1 dəqiqədən az vaxtda.</p>
-    </div>
-
+    <div class="hm-sec-head"><h2 class="hm-h2">Necə işləyir?</h2></div>
     <div class="hm-steps">
-      <div class="hm-step">
-        <div class="hm-step-num">1</div>
-        <h3>Qeydiyyatdan keç</h3>
-        <p>Nömrə və şifrə ilə 30 saniyədə hesab yarat.</p>
-      </div>
-      <div class="hm-step">
-        <div class="hm-step-num">2</div>
-        <h3>Linki və ya şəkli yapışdır</h3>
-        <p>AI məhsulu oxuyur və formanı doldurur.</p>
-      </div>
-      <div class="hm-step">
-        <div class="hm-step-num">3</div>
-        <h3>Yoxla və dərc et</h3>
-        <p>Qiymət, açıqlama, şəkil — istəsən redaktə et.</p>
-      </div>
-      <div class="hm-step">
-        <div class="hm-step-num">4</div>
-        <h3>Mağaza linkini paylaş</h3>
-        <p>Alıcı baxır, səbət yığır, WhatsApp ilə sifariş edir.</p>
-      </div>
+      <div class="hm-step"><div class="hm-step-num">1</div><h3>Hesab yarat</h3><p>Telefon nömrəsi ilə qeydiyyatdan keç.</p></div>
+      <div class="hm-step"><div class="hm-step-num">2</div><h3>Link və ya şəkil</h3><p>AI məlumatları doldurur.</p></div>
+      <div class="hm-step"><div class="hm-step-num">3</div><h3>Sosial hesabını bağla</h3><p>Paylaşımları və göstəriciləri bir yerdə izlə.</p></div>
+      <div class="hm-step"><div class="hm-step-num">4</div><h3>Paylaş</h3><p>Mağaza linkini alıcılara göndər.</p></div>
     </div>
   </section>
 
-  <!-- ============ COMPARE ============ -->
-  <section>
-    <div class="hm-sec-head">
-      <h2 class="hm-h2">Fərq nədədir?</h2>
-      <p class="hm-sec-sub">Eyni işi əl ilə və CommerAI ilə müqayisə et.</p>
-    </div>
-
-    <div class="hm-compare-grid">
-      <div class="hm-compare-card bad">
-        <h3>Əl ilə</h3>
-        <ul>
-          <li>
-            <span class="hm-x">
-              <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="3" stroke-linecap="round"><line x1="18" y1="6" x2="6" y2="18"/><line x1="6" y1="6" x2="18" y2="18"/></svg>
-            </span>
-            Hər məhsul üçün 5–10 dəqiqə mətn yazmaq
-          </li>
-          <li>
-            <span class="hm-x">
-              <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="3" stroke-linecap="round"><line x1="18" y1="6" x2="6" y2="18"/><line x1="6" y1="6" x2="18" y2="18"/></svg>
-            </span>
-            Qiyməti və valyutanı əl ilə düzəltmək
-          </li>
-          <li>
-            <span class="hm-x">
-              <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="3" stroke-linecap="round"><line x1="18" y1="6" x2="6" y2="18"/><line x1="6" y1="6" x2="18" y2="18"/></svg>
-            </span>
-            Şəkil axtarıb yükləmək
-          </li>
-          <li>
-            <span class="hm-x">
-              <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="3" stroke-linecap="round"><line x1="18" y1="6" x2="6" y2="18"/><line x1="6" y1="6" x2="18" y2="18"/></svg>
-            </span>
-            Excel və ya qeydlərdə kataloq saxlamaq
-          </li>
-        </ul>
-      </div>
-
-      <div class="hm-compare-card good">
-        <h3>CommerAI ilə</h3>
-        <ul>
-          <li>
-            <span class="hm-check">
-              <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="3" stroke-linecap="round" stroke-linejoin="round"><polyline points="20 6 9 17 4 12"/></svg>
-            </span>
-            Linki yapışdır — kart 5 saniyədə hazırdır
-          </li>
-          <li>
-            <span class="hm-check">
-              <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="3" stroke-linecap="round" stroke-linejoin="round"><polyline points="20 6 9 17 4 12"/></svg>
-            </span>
-            AI qiyməti düzgün formatda çıxarır
-          </li>
-          <li>
-            <span class="hm-check">
-              <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="3" stroke-linecap="round" stroke-linejoin="round"><polyline points="20 6 9 17 4 12"/></svg>
-            </span>
-            Şəkil avtomatik tapılır, lazımsa kəsilir
-          </li>
-          <li>
-            <span class="hm-check">
-              <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="3" stroke-linecap="round" stroke-linejoin="round"><polyline points="20 6 9 17 4 12"/></svg>
-            </span>
-            Bir linkdə bütün kataloq + səbət
-          </li>
-        </ul>
-      </div>
-    </div>
-  </section>
-
-  <!-- ============ FINAL CTA ============ -->
   <section class="hm-cta-final">
-    <h2>Mağazanı bu gün qur.</h2>
-    <p>Qeydiyyat pulsuzdur. İlk məhsulunu linkdən əlavə et və mağaza linkini paylaş.</p>
+    <h2>Mağazanı bu gün qur</h2>
+    <p>Qeydiyyat pulsuzdur. İlk məhsulunu bir dəqiqəyə əlavə et.</p>
     <div class="hm-cta">
       {% if logged_in %}
       <a href="/products" class="hm-btn hm-btn-light">Məhsullarıma keç</a>
@@ -890,6 +143,5 @@
       {% endif %}
     </div>
   </section>
-
 </div>
 {% endblock %}

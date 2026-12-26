@@ -3,426 +3,127 @@
 {% block head %}
 <style>
 .hidden { display: none !important; }
-
-.detail-page {
-  max-width: 64rem;
-  margin: 0 auto;
-  padding: 0.25rem 0;
-  display: flex;
-  flex-direction: column;
-  gap: 1rem;
-}
+.detail-page { max-width: 62rem; margin: 0 auto; padding: .25rem 0 1.5rem; display: flex; flex-direction: column; gap: 1rem; }
 
 .breadcrumb {
-  display: inline-flex;
-  align-items: center;
-  gap: 0.3rem;
-  font-size: 0.85rem;
-  color: var(--text-3);
-  text-decoration: none;
-  align-self: flex-start;
-  padding: 0.3rem 0.65rem;
-  border-radius: 999px;
-  transition: background 0.15s ease, color 0.15s ease;
+  display: inline-flex; align-items: center; gap: .3rem;
+  font-size: .84rem; color: var(--text-3); text-decoration: none;
+  align-self: flex-start; padding: .3rem .65rem; border-radius: 999px;
 }
-.breadcrumb:hover {
-  background: var(--hover-bg);
-  color: var(--text);
-}
+.breadcrumb:hover { background: var(--hover-bg); color: var(--text); }
 .breadcrumb svg { width: 14px; height: 14px; }
 
 .detail-grid {
-  display: grid;
-  grid-template-columns: 1fr;
-  gap: 0;
-  background: var(--surface);
-  border: 1px solid var(--border);
-  border-radius: 20px;
-  overflow: hidden;
+  display: grid; grid-template-columns: 1fr;
+  background: var(--surface); border: 1px solid var(--border);
+  border-radius: 16px; overflow: hidden;
 }
-@media (min-width: 768px) {
-  .detail-grid { grid-template-columns: 1fr 1fr; }
-}
+@media (min-width: 768px) { .detail-grid { grid-template-columns: 1fr 1fr; } }
 
-/* ---------- GALLERY (multi-image) ---------- */
-.detail-gallery {
-  display: flex;
-  flex-direction: column;
-  min-width: 0;
-}
-.detail-gallery .detail-image {
-  flex: 1;
-}
-
-.detail-thumbs {
-  display: flex;
-  gap: 0.5rem;
-  padding: 0 1.25rem 1.25rem;
-  overflow-x: auto;
-  scrollbar-width: thin;
-  scrollbar-color: var(--border-2) transparent;
-}
-.detail-thumbs::-webkit-scrollbar { height: 6px; }
-.detail-thumbs::-webkit-scrollbar-thumb {
-  background: var(--border-2);
-  border-radius: 3px;
-}
-.detail-thumbs::-webkit-scrollbar-track { background: transparent; }
-
+.detail-gallery { display: flex; flex-direction: column; min-width: 0; }
+.detail-gallery .detail-image { flex: 1; }
+.detail-thumbs { display: flex; gap: .5rem; padding: 0 1.25rem 1.25rem; overflow-x: auto; scrollbar-width: thin; }
 .detail-thumb {
-  flex-shrink: 0;
-  width: 3.5rem;
-  height: 3.5rem;
-  padding: 0.3rem;
-  border-radius: 0.65rem;
-  border: 1.5px solid var(--border);
-  background: var(--bg);
-  cursor: pointer;
-  transition: border-color 0.15s ease, box-shadow 0.15s ease, transform 0.15s ease;
-  overflow: hidden;
-  display: flex;
-  align-items: center;
-  justify-content: center;
+  flex-shrink: 0; width: 3.4rem; height: 3.4rem; padding: .25rem;
+  border-radius: 10px; border: 1.5px solid var(--border); background: var(--bg);
+  cursor: pointer; overflow: hidden; display: flex; align-items: center; justify-content: center;
 }
-.detail-thumb img {
-  width: 100%;
-  height: 100%;
-  object-fit: contain;
-  pointer-events: none;
-}
-.detail-thumb:hover {
-  border-color: var(--border-2);
-  transform: translateY(-1px);
-}
-.detail-thumb.active {
-  border-color: var(--primary);
-  box-shadow: 0 0 0 3px var(--primary-soft);
-}
+.detail-thumb img { width: 100%; height: 100%; object-fit: contain; pointer-events: none; }
+.detail-thumb.active { border-color: var(--primary); }
 
 .detail-image {
-  display: flex;
-  align-items: center;
-  justify-content: center;
-  padding: 1.25rem;
-  min-height: 300px;
-  background:
-    radial-gradient(60% 60% at 50% 35%, rgba(var(--p-rgb, 37 99 235) / .08), transparent 70%),
-    var(--bg);
-  overflow: hidden;
+  display: flex; align-items: center; justify-content: center;
+  padding: 1.25rem; min-height: 290px; background: var(--bg); overflow: hidden;
 }
-.detail-image.out-of-stock { filter: grayscale(1); opacity: 0.7; }
-.detail-image img {
-  width: 100%;
-  height: 100%;
-  max-height: 500px;
-  object-fit: contain;
-  transition: transform 0.3s ease;
-}
-.detail-image:hover img { transform: scale(1.03); }
-.detail-image .placeholder { color: var(--text-3); font-size: 0.9rem; }
+.detail-image.out-of-stock { filter: grayscale(1); opacity: .7; }
+.detail-image img { width: 100%; height: 100%; max-height: 480px; object-fit: contain; }
+.detail-image .placeholder { color: var(--text-3); font-size: .88rem; }
 
-.detail-info {
-  padding: 1.5rem;
-  display: flex;
-  flex-direction: column;
-  gap: 1rem;
-}
-@media (min-width: 768px) {
-  .detail-info { padding: 2rem; }
-}
+.detail-info { padding: 1.35rem; display: flex; flex-direction: column; gap: .95rem; }
+@media (min-width: 768px) { .detail-info { padding: 1.85rem; } }
 
 .detail-cat {
-  display: inline-block;
-  font-size: 0.72rem;
-  font-weight: 600;
-  padding: 0.2rem 0.6rem;
-  border-radius: 999px;
-  background: var(--primary-soft);
-  color: var(--primary);
-  margin-bottom: 0.55rem;
-  letter-spacing: 0.01em;
+  display: inline-block; font-size: .72rem; font-weight: 600;
+  padding: .2rem .6rem; border-radius: 999px;
+  background: var(--primary-soft); color: var(--primary); margin-bottom: .45rem;
 }
-.detail-title {
-  font-family: var(--font-display);
-  font-size: clamp(1.3rem, 2.5vw, 1.65rem);
-  font-weight: 700;
-  line-height: 1.2;
-  letter-spacing: -0.02em;
-  margin: 0;
-  color: var(--text);
-  word-break: break-word;
-}
-.detail-price {
-  font-family: var(--font-display);
-  font-size: clamp(1.8rem, 3.5vw, 2.15rem);
-  font-weight: 700;
-  color: var(--text);
-  margin: 0;
-  letter-spacing: -0.02em;
-}
-.detail-price .currency {
-  font-size: 0.55em;
-  font-weight: 600;
-  color: var(--text-3);
-  margin-left: 0.15em;
-}
+.detail-title { font-family: var(--font-display); font-size: clamp(1.25rem, 2.3vw, 1.55rem); font-weight: 700; line-height: 1.25; margin: 0; color: var(--text); word-break: break-word; }
+.detail-price { font-family: var(--font-display); font-size: clamp(1.65rem, 3vw, 2rem); font-weight: 700; color: var(--text); margin: 0; }
+.detail-price .currency { font-size: .58em; font-weight: 600; color: var(--text-3); margin-left: .15em; }
+
 .stock-badge {
-  display: inline-flex;
-  align-items: center;
-  gap: 0.35rem;
-  font-size: 0.82rem;
-  font-weight: 600;
-  padding: 0.3rem 0.75rem;
-  border-radius: 999px;
-  background: var(--surface-2);
-  color: var(--text-2);
-  border: 1px solid var(--border);
-  align-self: flex-start;
+  display: inline-flex; align-items: center; gap: .35rem;
+  font-size: .8rem; font-weight: 600; padding: .26rem .7rem;
+  border-radius: 999px; background: var(--surface-2); color: var(--text-2); align-self: flex-start;
 }
-.stock-badge::before {
-  content: "";
-  width: 7px;
-  height: 7px;
-  border-radius: 999px;
-  background: #16a34a;
-}
+.stock-badge::before { content: ""; width: 6px; height: 6px; border-radius: 999px; background: #16a34a; }
 .stock-badge.out { color: var(--text-3); }
 .stock-badge.out::before { background: var(--text-3); }
 
-.detail-desc-label {
-  font-size: 0.75rem;
-  font-weight: 600;
-  color: var(--text-3);
-  margin: 0 0 0.4rem;
-  text-transform: uppercase;
-  letter-spacing: 0.06em;
-}
-.detail-desc {
-  font-size: 0.92rem;
-  color: var(--text-2);
-  white-space: pre-wrap;
-  word-break: break-word;
-  margin: 0;
-  line-height: 1.65;
-}
+.detail-desc-label { font-size: .74rem; font-weight: 600; color: var(--text-3); margin: 0 0 .35rem; text-transform: uppercase; letter-spacing: .04em; }
+.detail-desc { font-size: .9rem; color: var(--text-2); white-space: pre-wrap; word-break: break-word; margin: 0; line-height: 1.6; }
 
-.detail-actions {
-  margin-top: auto;
-  display: flex;
-  flex-direction: column;
-  gap: 0.7rem;
-  padding-top: 0.5rem;
-}
+.detail-actions { margin-top: auto; display: flex; flex-direction: column; gap: .6rem; padding-top: .5rem; }
 .btn-cart-detail {
-  display: flex;
-  align-items: center;
-  justify-content: center;
-  gap: 0.5rem;
-  width: 100%;
-  padding: 0.85rem 1rem;
-  border-radius: 0.75rem;
-  background: var(--primary);
-  color: #fff;
-  font-weight: 600;
-  font-size: 0.95rem;
-  font-family: var(--font-sans);
-  border: none;
-  cursor: pointer;
-  transition: background 0.15s ease, transform 0.15s ease, box-shadow 0.2s ease;
-  box-shadow: 0 12px 26px -12px rgba(var(--p-rgb, 37 99 235) / .8);
+  display: flex; align-items: center; justify-content: center; gap: .45rem;
+  width: 100%; min-height: 44px; padding: .75rem 1rem; border-radius: 10px;
+  background: var(--primary); color: #fff; font: 600 .92rem var(--font-sans);
+  border: none; cursor: pointer; transition: background .15s;
 }
-.btn-cart-detail:hover {
-  background: var(--primary-dark);
-  transform: translateY(-1px);
-}
-.btn-cart-detail:active { transform: translateY(0); }
-.btn-cart-detail svg { width: 1.05rem; height: 1.05rem; }
+.btn-cart-detail:hover { background: var(--primary-dark); }
+.btn-cart-detail svg { width: 1rem; height: 1rem; }
 
 .btn-wa {
-  display: flex;
-  align-items: center;
-  justify-content: center;
-  gap: 0.5rem;
-  width: 100%;
-  padding: 0.8rem 1rem;
-  border-radius: 0.75rem;
-  background: rgba(37, 211, 102, 0.14);
-  color: #16a34a;
-  border: 1px solid rgba(37, 211, 102, 0.32);
-  font-weight: 600;
-  font-size: 0.92rem;
-  font-family: var(--font-sans);
-  text-decoration: none;
-  cursor: pointer;
-  transition: background 0.15s ease, transform 0.15s ease;
+  display: flex; align-items: center; justify-content: center; gap: .45rem;
+  width: 100%; min-height: 44px; padding: .72rem 1rem; border-radius: 10px;
+  background: rgba(37, 211, 102, .12); color: #16a34a; border: 1px solid rgba(37, 211, 102, .3);
+  font: 600 .9rem var(--font-sans); text-decoration: none;
 }
-@media (prefers-color-scheme: dark) {
-  .btn-wa { color: #4ade80; }
-}
-.btn-wa:hover {
-  background: rgba(37, 211, 102, 0.22);
-  transform: translateY(-1px);
-}
-.btn-wa svg { width: 1.05rem; height: 1.05rem; }
+@media (prefers-color-scheme: dark) { .btn-wa { color: #4ade80; } }
+.btn-wa:hover { background: rgba(37, 211, 102, .18); }
+.btn-wa svg { width: 1rem; height: 1rem; }
 
-.detail-meta-row {
-  display: flex;
-  flex-wrap: wrap;
-  align-items: center;
-  justify-content: space-between;
-  gap: 0.5rem;
-}
-.cart-shop-link {
-  font-size: 0.8rem;
-  color: var(--primary);
-  text-decoration: none;
-  font-weight: 500;
-}
+.detail-meta-row { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: .5rem; }
+.cart-shop-link { font-size: .82rem; color: var(--primary); text-decoration: none; font-weight: 500; }
 .cart-shop-link:hover { text-decoration: underline; }
 
-/* ---------- SELLER CARD ---------- */
-.seller-card {
-  background: var(--surface);
-  border: 1px solid var(--border);
-  border-radius: 18px;
-  padding: 1.15rem;
-  display: flex;
-  flex-direction: column;
-  gap: 0.85rem;
-}
-@media (min-width: 640px) {
-  .seller-card { padding: 1.4rem; }
-}
-.seller-header {
-  display: flex;
-  align-items: center;
-  gap: 0.85rem;
-}
+.seller-card { background: var(--surface); border: 1px solid var(--border); border-radius: 16px; padding: 1.15rem 1.25rem; display: flex; flex-direction: column; gap: .8rem; }
+.seller-header { display: flex; align-items: center; gap: .8rem; }
 .seller-avatar {
-  width: 3rem;
-  height: 3rem;
-  border-radius: 999px;
-  background: var(--primary);
-  color: #fff;
-  display: grid;
-  place-items: center;
-  font-family: var(--font-display);
-  font-weight: 700;
-  font-size: 1.25rem;
-  flex-shrink: 0;
-  box-shadow: 0 0 0 3px var(--surface), 0 0 0 5px rgba(var(--p-rgb, 37 99 235) / .25);
+  width: 2.8rem; height: 2.8rem; border-radius: 999px;
+  background: var(--primary); color: #fff; display: grid; place-items: center;
+  font-family: var(--font-display); font-weight: 700; font-size: 1.15rem; flex-shrink: 0;
 }
 .seller-info { flex: 1; min-width: 0; }
-.seller-name {
-  font-weight: 600;
-  margin: 0;
-  color: var(--text);
-  font-size: 0.95rem;
-}
-.seller-label {
-  font-size: 0.78rem;
-  color: var(--text-3);
-  margin: 0.15rem 0 0;
-}
+.seller-name { font-weight: 600; margin: 0; color: var(--text); font-size: .95rem; }
+.seller-label { font-size: .78rem; color: var(--text-3); margin: .1rem 0 0; }
 .btn-outline {
-  padding: 0.5rem 0.95rem;
-  border-radius: 999px;
-  border: 1px solid var(--border);
-  font-size: 0.8rem;
-  font-weight: 500;
-  text-decoration: none;
-  color: var(--text);
-  background: var(--surface);
-  transition: background 0.15s ease, border-color 0.15s ease;
-  white-space: nowrap;
+  padding: .48rem .9rem; border-radius: 999px; border: 1px solid var(--border);
+  font-size: .8rem; font-weight: 500; text-decoration: none; color: var(--text);
+  background: var(--surface); white-space: nowrap;
 }
-.btn-outline:hover {
-  background: var(--hover-bg);
-  border-color: var(--border-2);
-}
+.btn-outline:hover { background: var(--hover-bg); }
 
-.seller-meta {
-  padding-top: 0.85rem;
-  border-top: 1px solid var(--border);
-  display: flex;
-  flex-direction: column;
-  gap: 0.5rem;
-}
-.seller-bio {
-  color: var(--text-2);
-  margin: 0;
-  line-height: 1.6;
-  font-size: 0.88rem;
-}
-.seller-chips {
-  display: flex;
-  flex-wrap: wrap;
-  gap: 0.4rem;
-}
-.seller-chip {
-  display: inline-flex;
-  align-items: center;
-  gap: 0.35rem;
-  padding: 0.28rem 0.65rem;
-  border-radius: 999px;
-  background: var(--surface-2);
-  border: 1px solid var(--border);
-  font-size: 0.75rem;
-  color: var(--text-2);
-}
+.seller-meta { padding-top: .75rem; border-top: 1px solid var(--border); display: flex; flex-direction: column; gap: .5rem; }
+.seller-bio { color: var(--text-2); margin: 0; line-height: 1.55; font-size: .88rem; }
+.seller-chips { display: flex; flex-wrap: wrap; gap: .4rem; }
+.seller-chip { display: inline-flex; align-items: center; gap: .35rem; padding: .26rem .65rem; border-radius: 999px; background: var(--surface-2); font-size: .75rem; color: var(--text-2); }
 .seller-chip svg { width: 12px; height: 12px; color: var(--text-3); }
 
-.seller-socials {
-  padding-top: 0.85rem;
-  border-top: 1px solid var(--border);
-  display: flex;
-  flex-wrap: wrap;
-  gap: 0.4rem;
-}
+.seller-socials { padding-top: .75rem; border-top: 1px solid var(--border); display: flex; flex-wrap: wrap; gap: .4rem; }
 .seller-socials a {
-  display: inline-flex;
-  align-items: center;
-  padding: 0.35rem 0.75rem;
-  border-radius: 999px;
-  border: 1px solid var(--border);
-  background: var(--surface);
-  color: var(--text-2);
-  font-size: 0.78rem;
-  font-weight: 500;
-  text-decoration: none;
-  transition: background 0.15s ease, border-color 0.15s ease, color 0.15s ease;
+  padding: .34rem .75rem; border-radius: 999px; border: 1px solid var(--border);
+  background: var(--bg); color: var(--text-2); font-size: .78rem; font-weight: 500; text-decoration: none;
 }
-.seller-socials a:hover {
-  background: var(--hover-bg);
-  border-color: var(--border-2);
-  color: var(--text);
-}
+.seller-socials a:hover { background: var(--hover-bg); color: var(--text); }
 
-.empty-page {
-  padding: 3rem 1.5rem;
-  text-align: center;
-  background: var(--surface);
-  border: 1px solid var(--border);
-  border-radius: 18px;
-  color: var(--text-3);
-}
-.empty-page a {
-  color: var(--primary);
-  text-decoration: none;
-  font-weight: 500;
-  margin-top: 0.85rem;
-  display: inline-block;
-}
-.empty-page a:hover { text-decoration: underline; }
+.empty-page { padding: 3rem 1.5rem; text-align: center; background: var(--surface); border: 1px solid var(--border); border-radius: 16px; color: var(--text-3); }
+.empty-page a { color: var(--primary); text-decoration: none; font-weight: 500; margin-top: .75rem; display: inline-block; }
 </style>
 {% if product %}
 <meta property="og:title" content="{{ product.title }}">
-{% if product.description %}
-<meta property="og:description" content="{{ product.description[:160] }}">
-{% endif %}
-{% if og_image %}
-<meta property="og:image" content="{{ og_image }}">
-{% endif %}
+{% if product.description %}<meta property="og:description" content="{{ product.description[:160] }}">{% endif %}
+{% if og_image %}<meta property="og:image" content="{{ og_image }}">{% endif %}
 <meta property="og:url" content="{{ og_url }}">
 <meta property="og:type" content="product">
 <meta name="twitter:card" content="summary_large_image">
@@ -431,169 +132,116 @@
 
 {% block content %}
 <div class="detail-page">
-    {% if not product %}
-    <div class="empty-page">
-        <p style="margin: 0;">Məhsul tapılmadı.</p>
-        <a href="/">Ana səhifəyə qayıt</a>
-    </div>
-    {% else %}
+  {% if not product %}
+  <div class="empty-page">
+    <p style="margin:0;">Məhsul tapılmadı.</p>
+    <a href="/">Ana səhifəyə qayıt</a>
+  </div>
+  {% else %}
 
-    <a href="{{ shop_url }}" class="breadcrumb">
-        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
-            <line x1="19" y1="12" x2="5" y2="12"/>
-            <polyline points="12 19 5 12 12 5"/>
-        </svg>
-        {{ seller.name if seller else 'Mağaza' }}
-    </a>
+  <a href="{{ shop_url }}" class="breadcrumb">
+    <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><line x1="19" y1="12" x2="5" y2="12"/><polyline points="12 19 5 12 12 5"/></svg>
+    {{ seller.name if seller else 'Mağaza' }}
+  </a>
 
-    <div class="detail-grid">
-        <div class="detail-gallery">
-            {% set raw_images = product.images if product.images else [] %}
-            {% set gallery_imgs = raw_images if raw_images|length > 0 else ([product.image_url] if product.image_url else []) %}
-
-            {% if gallery_imgs|length > 0 %}
-            <div class="detail-image {% if not product.in_stock %}out-of-stock{% endif %}">
-                <img id="gallery-main" src="{{ gallery_imgs[0] }}" alt="{{ product.title }}">
-            </div>
-            {% if gallery_imgs|length > 1 %}
-            <div class="detail-thumbs" role="tablist" aria-label="Məhsul şəkilləri">
-                {% for img_url in gallery_imgs %}
-                <button type="button"
-                        class="detail-thumb {% if loop.first %}active{% endif %}"
-                        data-src="{{ img_url }}"
-                        role="tab"
-                        aria-selected="{{ 'true' if loop.first else 'false' }}"
-                        aria-label="Şəkil {{ loop.index }}">
-                    <img src="{{ img_url }}" alt="" loading="lazy">
-                </button>
-                {% endfor %}
-            </div>
-            {% endif %}
-            {% else %}
-            <div class="detail-image">
-                <span class="placeholder">Şəkil yoxdur</span>
-            </div>
-            {% endif %}
-        </div>
-
-        <div class="detail-info">
-            <div>
-                <span class="detail-cat">{{ product.category or 'Digər' }}</span>
-                <h1 class="detail-title">{{ product.title }}</h1>
-            </div>
-
-            {% if product.price is not none %}
-            <p class="detail-price">{{ product.price }}<span class="currency">₼</span></p>
-            {% endif %}
-
-            {% if not product.in_stock %}
-            <p class="stock-badge out">Stokda yoxdur</p>
-            {% else %}
-            <p class="stock-badge">Stokda var</p>
-            {% endif %}
-
-            {% if product.description %}
-            <div>
-                <h2 class="detail-desc-label">Açıqlama</h2>
-                <p class="detail-desc">{{ product.description }}</p>
-            </div>
-            {% endif %}
-
-            <div class="detail-actions">
-                {% if product.in_stock %}
-                <button type="button"
-                        id="detail-add-cart"
-                        class="btn-cart-detail"
-                        data-id="{{ product.id }}"
-                        data-title="{{ product.title }}"
-                        data-price="{{ product.price if product.price is not none else '' }}"
-                        data-image="{{ product.image_url or '' }}">
-                    <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
-                        <path d="M6 2L3 6v14a2 2 0 0 0 2 2h14a2 2 0 0 0 2-2V6l-3-4z"/>
-                        <line x1="3" y1="6" x2="21" y2="6"/>
-                        <path d="M16 10a4 4 0 0 1-8 0"/>
-                    </svg>
-                    Səbətə əlavə et
-                </button>
-                {% endif %}
-                {% if whatsapp_url %}
-                <a href="{{ whatsapp_url }}" target="_blank" rel="noopener" class="btn-wa">
-                    <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
-                        <path d="M21 11.5a8.38 8.38 0 0 1-.9 3.8 8.5 8.5 0 0 1-7.6 4.7 8.38 8.38 0 0 1-3.8-.9L3 21l1.9-5.7a8.38 8.38 0 0 1-.9-3.8 8.5 8.5 0 0 1 4.7-7.6 8.38 8.38 0 0 1 3.8-.9h.5a8.48 8.48 0 0 1 8 8v.5z"/>
-                    </svg>
-                    WhatsApp ilə soruş
-                </a>
-                {% endif %}
-                <div class="detail-meta-row">
-                    {% set share_url = og_url %}
-                    {% set share_title = product.title %}
-                    {% include "_share.html" %}
-                    <a href="{{ shop_url }}" class="cart-shop-link">Mağazaya bax →</a>
-                </div>
-            </div>
-        </div>
+  <div class="detail-grid">
+    <div class="detail-gallery">
+      {% set raw_images = product.images if product.images else [] %}
+      {% set gallery_imgs = raw_images if raw_images|length > 0 else ([product.image_url] if product.image_url else []) %}
+      {% if gallery_imgs|length > 0 %}
+      <div class="detail-image {% if not product.in_stock %}out-of-stock{% endif %}">
+        <img id="gallery-main" src="{{ gallery_imgs[0] }}" alt="{{ product.title }}">
+      </div>
+      {% if gallery_imgs|length > 1 %}
+      <div class="detail-thumbs" role="tablist">
+        {% for img_url in gallery_imgs %}
+        <button type="button" class="detail-thumb {% if loop.first %}active{% endif %}" data-src="{{ img_url }}" role="tab" aria-selected="{{ 'true' if loop.first else 'false' }}">
+          <img src="{{ img_url }}" alt="" loading="lazy">
+        </button>
+        {% endfor %}
+      </div>
+      {% endif %}
+      {% else %}
+      <div class="detail-image"><span class="placeholder">Şəkil yoxdur</span></div>
+      {% endif %}
     </div>
 
-    {% if seller %}
-    <div class="seller-card">
-        <div class="seller-header">
-            <div class="seller-avatar">{{ seller.name[:1]|upper }}</div>
-            <div class="seller-info">
-                <p class="seller-name">{{ seller.name }}</p>
-                <p class="seller-label">Satıcı</p>
-            </div>
-            <a href="{{ shop_url }}" class="btn-outline">Mağazaya bax</a>
-        </div>
+    <div class="detail-info">
+      <div>
+        <span class="detail-cat">{{ product.category or 'Digər' }}</span>
+        <h1 class="detail-title">{{ product.title }}</h1>
+      </div>
 
-        {% if seller.bio or seller.delivery_info or seller.work_hours %}
-        <div class="seller-meta">
-            {% if seller.bio %}<p class="seller-bio">{{ seller.bio }}</p>{% endif %}
-            {% if seller.delivery_info or seller.work_hours %}
-            <div class="seller-chips">
-                {% if seller.delivery_info %}
-                <span class="seller-chip">
-                    <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
-                        <rect x="1" y="3" width="15" height="13" rx="1"/>
-                        <polygon points="16 8 20 8 23 11 23 16 16 16 16 8"/>
-                        <circle cx="5.5" cy="18.5" r="2.5"/>
-                        <circle cx="18.5" cy="18.5" r="2.5"/>
-                    </svg>
-                    {{ seller.delivery_info }}
-                </span>
-                {% endif %}
-                {% if seller.work_hours %}
-                <span class="seller-chip">
-                    <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
-                        <circle cx="12" cy="12" r="10"/>
-                        <polyline points="12 6 12 12 16 14"/>
-                    </svg>
-                    {{ seller.work_hours }}
-                </span>
-                {% endif %}
-            </div>
-            {% endif %}
-        </div>
-        {% endif %}
+      {% if product.price is not none %}<p class="detail-price">{{ product.price }}<span class="currency">₼</span></p>{% endif %}
+      <p class="stock-badge{% if not product.in_stock %} out{% endif %}">{{ "Stokda var" if product.in_stock else "Stokda yoxdur" }}</p>
 
-        {% if seller.instagram_url or seller.tiktok_url or seller.youtube_url or seller.telegram_url %}
-        <div class="seller-socials">
-            {% if seller.instagram_url %}<a href="{{ seller.instagram_url }}" target="_blank" rel="noopener">Instagram</a>{% endif %}
-            {% if seller.tiktok_url %}<a href="{{ seller.tiktok_url }}" target="_blank" rel="noopener">TikTok</a>{% endif %}
-            {% if seller.youtube_url %}<a href="{{ seller.youtube_url }}" target="_blank" rel="noopener">YouTube</a>{% endif %}
-            {% if seller.telegram_url %}<a href="{{ seller.telegram_url }}" target="_blank" rel="noopener">Telegram</a>{% endif %}
-        </div>
+      {% if product.description %}
+      <div>
+        <h2 class="detail-desc-label">Açıqlama</h2>
+        <p class="detail-desc">{{ product.description }}</p>
+      </div>
+      {% endif %}
+
+      <div class="detail-actions">
+        {% if product.in_stock %}
+        <button type="button" id="detail-add-cart" class="btn-cart-detail"
+                data-id="{{ product.id }}" data-title="{{ product.title }}"
+                data-price="{{ product.price if product.price is not none else '' }}"
+                data-image="{{ product.image_url or '' }}">
+          Səbətə əlavə et
+        </button>
         {% endif %}
+        {% if whatsapp_url %}
+        <a href="{{ whatsapp_url }}" target="_blank" rel="noopener" class="btn-wa">WhatsApp ilə soruş</a>
+        {% endif %}
+        <div class="detail-meta-row">
+          {% set share_url = og_url %}
+          {% set share_title = product.title %}
+          {% include "_share.html" %}
+          <a href="{{ shop_url }}" class="cart-shop-link">Mağazaya bax →</a>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  {% if seller %}
+  <div class="seller-card">
+    <div class="seller-header">
+      <div class="seller-avatar">{{ seller.name[:1]|upper }}</div>
+      <div class="seller-info">
+        <p class="seller-name">{{ seller.name }}</p>
+        <p class="seller-label">Satıcı</p>
+      </div>
+      <a href="{{ shop_url }}" class="btn-outline">Mağazaya bax</a>
+    </div>
+    {% if seller.bio or seller.delivery_info or seller.work_hours %}
+    <div class="seller-meta">
+      {% if seller.bio %}<p class="seller-bio">{{ seller.bio }}</p>{% endif %}
+      {% if seller.delivery_info or seller.work_hours %}
+      <div class="seller-chips">
+        {% if seller.delivery_info %}<span class="seller-chip">{{ seller.delivery_info }}</span>{% endif %}
+        {% if seller.work_hours %}<span class="seller-chip">{{ seller.work_hours }}</span>{% endif %}
+      </div>
+      {% endif %}
     </div>
     {% endif %}
-
+    {% if seller.instagram_url or seller.tiktok_url or seller.youtube_url or seller.telegram_url %}
+    <div class="seller-socials">
+      {% if seller.instagram_url %}<a href="{{ seller.instagram_url }}" target="_blank" rel="noopener">Instagram</a>{% endif %}
+      {% if seller.tiktok_url %}<a href="{{ seller.tiktok_url }}" target="_blank" rel="noopener">TikTok</a>{% endif %}
+      {% if seller.youtube_url %}<a href="{{ seller.youtube_url }}" target="_blank" rel="noopener">YouTube</a>{% endif %}
+      {% if seller.telegram_url %}<a href="{{ seller.telegram_url }}" target="_blank" rel="noopener">Telegram</a>{% endif %}
+    </div>
     {% endif %}
+  </div>
+  {% endif %}
+  {% endif %}
 </div>
 {% endblock %}
 
 {% block scripts %}
 <script>
 (function () {
-  /* ---------- Gallery (multi-image) ---------- */
   const galleryMain = document.getElementById('gallery-main');
   const thumbs = document.querySelectorAll('.detail-thumb');
   if (galleryMain && thumbs.length > 0) {
@@ -602,47 +250,26 @@
         const newSrc = thumb.dataset.src;
         if (!newSrc) return;
         galleryMain.src = newSrc;
-        thumbs.forEach(function (t) {
-          t.classList.remove('active');
-          t.setAttribute('aria-selected', 'false');
-        });
+        thumbs.forEach(function (t) { t.classList.remove('active'); t.setAttribute('aria-selected', 'false'); });
         thumb.classList.add('active');
         thumb.setAttribute('aria-selected', 'true');
       });
     });
   }
-
-  /* ---------- Add to cart ---------- */
   const btn = document.getElementById('detail-add-cart');
   if (!btn) return;
   const SELLER_ID = "{{ product.user_id if product else '' }}";
   if (!SELLER_ID) return;
-
   const CART_KEY = "cart:" + SELLER_ID;
-
   btn.addEventListener('click', function () {
     let cart = [];
     try { cart = JSON.parse(localStorage.getItem(CART_KEY) || "[]"); } catch (e) { cart = []; }
     if (!Array.isArray(cart)) cart = [];
-
     const id = btn.dataset.id;
-    const item = {
-      id: id,
-      title: btn.dataset.title || "",
-      price: btn.dataset.price !== undefined ? btn.dataset.price : "",
-      image: btn.dataset.image || "",
-    };
-
+    const item = { id: id, title: btn.dataset.title || "", price: btn.dataset.price !== undefined ? btn.dataset.price : "", image: btn.dataset.image || "" };
     const found = cart.find(function (x) { return String(x.id) === String(id); });
-    if (found) {
-      found.qty += 1;
-      found.title = item.title;
-      found.price = item.price;
-      found.image = item.image;
-    } else {
-      cart.push({ id: item.id, title: item.title, price: item.price, image: item.image, qty: 1 });
-    }
-
+    if (found) { found.qty += 1; found.title = item.title; found.price = item.price; found.image = item.image; }
+    else { cart.push({ id: item.id, title: item.title, price: item.price, image: item.image, qty: 1 }); }
     localStorage.setItem(CART_KEY, JSON.stringify(cart));
     const original = btn.innerHTML;
     btn.innerHTML = '✓ Səbətə əlavə edildi';
@@ -650,4 +277,5 @@
   });
 })();
 </script>
+{% include "_store_ai_widget.html" %}
 {% endblock %}

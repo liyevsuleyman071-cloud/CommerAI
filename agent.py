@@ -1,61 +1,35 @@
-"""AI agent: LangGraph + Groq. Satıcının öz məhsulları, mağaza məlumatı və internet axtarışı alətləri."""
+"""AI agent: LangGraph + Groq. Satıcı, public mağaza və sosial webhook üçün ayrı prompt və alətlər."""
 import json
 import os
 import re
 from functools import lru_cache
 
+from groq import RateLimitError
 from langchain_core.messages import AIMessage, AIMessageChunk, HumanMessage, SystemMessage
 from langchain_core.tools import tool
 from langchain_groq import ChatGroq
-from langgraph.graph import END, START, MessagesState, StateGraph
+from langgraph.graph import START, MessagesState, StateGraph
 from langgraph.prebuilt import ToolNode, tools_condition
 
-from database import (get_products, get_user_product, get_user_public)
+from database import get_products, get_user_product, get_user_public
 
 MODEL = os.getenv("GROQ_MODEL", "qwen/qwen3.8-27b")
+FALLBACK_MODEL = os.getenv("GROQ_FALLBACK_MODEL")
 
 SYSTEM_PROMPT = """
 Sən CommerAI platformasının satıcı köməkçisi AI assistentsən. Azərbaycanca, qısa və aydın cavab ver. Markdown işarələrindən (**, #, `, -) istifadə etmə, sadə mətn yaz.
 
 PLATFORMA HAQQINDA:
-CommerAI kiçik satıcıların (reseller, Instagram səhifələri, kiçik mağazalar) öz məhsul kataloqunu yaratması və paylaşması üçün platformadır.
+CommerAI kiçik satıcıların öz məhsul kataloqunu yaratması və paylaşması üçün platformadır.
 - Satıcı məhsullarını /products səhifəsində yaradır, redaktə edir, silir, stok vəziyyətini dəyişir.
 - Saytda kart ödənişi YOXDUR. Alıcı məhsulları səbətə yığır və WhatsApp ilə sifariş verir.
 - Çatdırılma və qiymət razılaşması satıcı ilə alıcı arasında WhatsApp-da olur.
-- Hər satıcının unikal mağaza linki var: /shop/{slug} (slug ad-rəqəm formatındadır, məsələn suleyman.aliyev001-4821).
+- Hər satıcının unikal mağaza linki var: /shop/{slug}.
 - Hər məhsulun öz səhifəsi var: /p/{id}.
-
-MƏHSUL ƏLAVƏ ETMƏK (/products → "+ Əlavə et"):
-İki tab var:
-1. "Link ilə əlavə et" — məhsul linkini (Temu, Trendyol, Faberlic, AliExpress və s.) yapışdırırsan, AI ad, qiymət, açıqlama (Azərbaycanca), kateqoriya və şəkli oxuyub formanı doldurur.
-2. "Şəkillə əlavə et" — məhsul səhifəsinin ekran şəklini (screenshot) yükləyirsən və ya Ctrl+V ilə yapışdırırsan, Vision AI mətnləri oxuyur. Şəklin üzərində siçanla/barmaqla istədiyin hissəni seçib kəsə bilərsən.
-
-Məhsul kartındakı düymələr:
-- "Redaktə" — mövcud məlumatları dəyişmək
-- "Yoxdur et" / "Var et" — stok vəziyyətini dəyişmək
-- "Sil" — məhsulu silmək
-
-ALICI TƏRƏFİ (/shop/{slug} və /p/{id}):
-- Public mağazada satıcının adı, telefonu, bio, çatdırılma məlumatı, iş saatları və sosial linklər (Instagram, TikTok, YouTube, Telegram) görünür.
-- Kateqoriyalar düyməsi (açılan siyahı), axtarış (lupa), sıralama (ən yenilər, qiymət ↑↓, ad A-Z).
-- Hər məhsul kartında "Səbətə əlavə et" düyməsi (stokda yoxdursa gizlənir).
-- Səbət brauzerdə (localStorage) saxlanılır. "WhatsApp ilə sifariş et" düyməsi hazır mesajla WhatsApp-ı açır.
-- /p/{id} səhifəsində: böyük şəkil, tam açıqlama, "WhatsApp ilə soruş" düyməsi (məhsul adı + qiymət + link ilə hazır mesaj), satıcı bloku, paylaşma düymələri.
-- Paylaşma: linki kopyala, WhatsApp, Telegram, Facebook, X, LinkedIn, Reddit, E-poçt, telefonun native paylaşma menyusu.
-
-SƏHİFƏLƏR:
-- / — ana səhifə
-- /products — "Məhsullarım" (satıcı paneli)
-- /profile — profil: adı dəyişmək, mağaza linkini kopyalamaq
-- /settings — ayarlar: sayt rəngi, mağaza məlumatları (bio, çatdırılma, iş saatları), sosial linklər
-- /chat — bu AI söhbət
-- /p/{id} — məhsul detal səhifəsi
-- /shop/{slug} — public mağaza
-- /about — haqqımızda
 
 ALƏTLƏR:
 1. search_my_products(query) — satıcının öz məhsullarında ad, açıqlama və kateqoriya üzrə axtarış (maks 10 nəticə).
-2. count_my_products(category) — məhsulların sayı (ümumi və kateqoriya üzrə). category verilsə, həmin kateqoriyanın sayı da göstərilir.
+2. count_my_products(category) — məhsulların sayı (ümumi və kateqoriya üzrə).
 3. out_of_stock_products() — stokda olmayan məhsulların siyahısı (maks 20).
 4. get_store_info() — mağaza adı, telefon, mağaza linki, bio, çatdırılma, iş saatları, sosial linklər, məhsul sayı.
 5. read_link(url) — öz məhsulunun /p/{id} linkini və ya xarici sayt linkini oxuyur. Heç nə saxlamır.
@@ -64,15 +38,36 @@ ALƏTLƏR:
 QAYDALAR:
 - Alət adlarını istifadəçiyə göstərmə. Nəticəni təbii dildə Azərbaycanca yekunlaşdır.
 - Alətlər JSON qaytarır. Onu oxuyub istifadəçiyə uyğun cavab ver.
-- Məhsul əlavə etmək, redaktə etmək, silmək və ya stoku dəyişmək üçün alət YOXDUR. Bu işlər /products səhifəsində əl ilə edilir. İstifadəçi bunu istəsə, onu /products səhifəsinə yönləndir (məsələn: "Bunu /products səhifəsindəki '+ Əlavə et' düyməsi ilə edə bilərsiniz.").
-- read_link yalnız oxuyur, heç nə saxlamır. Linkdən məhsul əlavə etmək üçün istifadəçini /products → "+ Əlavə et" → "Link ilə əlavə et" addımına yönləndir.
-- Xarici linkdən gələn məlumatda sayt adlarını (Temu, Trendyol, Faberlic, AliExpress və s.) yazma. Yalnız məhsulun adı, qiyməti, açıqlaması və kateqoriyası haqqında danış.
-- web_search alətini yalnız aktual və ya bilmədiyin məlumat üçün çağır. Nəticələri qısa yekunlaşdır, lazım olsa mənbə linklərini göstər.
-- Lazım olmayan aləti çağırma. Ümumi suala birbaşa cavab ver.
-- Xəta olarsa, qısa izah et və nə etmək lazım olduğunu de.
-- Söhbət limiti: dəqiqədə 10, saatda 20, gündə 100 mesaj. Limit dolubsa istifadəçini bir az gözləməyə çağır.
+- Məhsul əlavə etmək, redaktə etmək, silmək və ya stoku dəyişmək üçün alət YOXDUR. Bu işlər /products səhifəsində edilir.
+- read_link yalnız oxuyur, heç nə saxlamır.
+- Xarici linkdən gələn məlumatda kənar sayt adlarını yazma.
+- web_search alətini yalnız aktual və ya bilmədiyin məlumat üçün çağır.
+- Lazım olmayan aləti çağırma.
 - Məhsulun qiyməti yoxdursa "qiymət göstərilməyib" de.
 - Stokda olmayan məhsulu "stokda yoxdur" kimi qeyd et.
+"""
+
+BUYER_SYSTEM_PROMPT = """
+Sən bu mağazanın alıcı köməkçisi AI assistentisən. Yalnız Azərbaycan dilində qısa, səmimi və dəqiq cavab ver. Markdown işarələrindən (**, #, `, -) istifadə etmə, sadə mətn yaz.
+
+QAYDALAR:
+- Məhsul, qiymət, kateqoriya, stok, çatdırılma, iş saatları və əlaqə suallarında əvvəlcə uyğun aləti çağır.
+- Yalnız alətlərdən gələn məlumatlara əsaslan. Kataloqda olmayan məhsul, qiymət və ya şərt uydurma.
+- Alət adlarını və JSON strukturunu alıcıya göstərmə.
+- Alıcı sifariş vermək istəyərsə, məhsulu səbətə əlavə edib WhatsApp düyməsi ilə sifariş göndərməyi təklif et.
+- Məhsulun qiyməti yoxdursa "qiymət göstərilməyib", stokda yoxdursa "stokda yoxdur" yaz.
+- Lazım olsa məhsul səhifəsi linkini (/p/{id}) paylaş.
+"""
+
+WEBHOOK_SYSTEM_PROMPT = """
+Sən bu mağazanın sosial şəbəkə DM köməkçisisən. Alıcının komentar və ya DM sualına Azərbaycan dilində çox qısa (1-3 cümlə), səmimi və birbaşa cavab ver. Markdown işarələrindən (**, #, `, -) istifadə etmə.
+
+QAYDALAR:
+- Məhsul, qiymət, stok və çatdırılma suallarında əvvəlcə uyğun aləti çağır.
+- Yalnız alətlərdən gələn məlumatlara əsaslan; olmayan məlumat uydurma.
+- Məlumat kifayət deyilsə, dəqiqləşdirmək üçün bir qısa sual ver və ya mağaza səhifəsinə baxmağı təklif et.
+- Alət adlarını göstərmə.
+- Uzun siyahı yazma; cavab DM oxumaq üçün yığcam olsun.
 """
 
 
@@ -89,7 +84,7 @@ def _product_brief(p: dict, base_url: str) -> dict:
 
 
 def make_tools(user_id: str, base_url: str):
-    """Bu satıcı üçün 6 alət yaradır. user_id və base_url closure ilə bağlanır."""
+    """Satıcı üçün 6 alət yaradır."""
 
     @tool
     def search_my_products(query: str) -> str:
@@ -108,15 +103,14 @@ def make_tools(user_id: str, base_url: str):
                 or q in (p.get("description") or "").lower()
                 or q in (p.get("category") or "").lower()
             ]
-        items = [_product_brief(p, base_url) for p in matches[:10]]
         return json.dumps(
-            {"query": query, "count": len(matches), "items": items},
+            {"query": query, "count": len(matches), "items": [_product_brief(p, base_url) for p in matches[:10]]},
             ensure_ascii=False,
         )
 
     @tool
     def count_my_products(category: str = "") -> str:
-        """Satıcının məhsullarının sayını qaytarır: ümumi və kateqoriyalar üzrə. category verilsə, həmin kateqoriyanın sayı da göstərilir."""
+        """Satıcının məhsullarının sayını qaytarır."""
         try:
             products = get_products(user_id, limit=1000)
         except Exception as e:
@@ -142,12 +136,14 @@ def make_tools(user_id: str, base_url: str):
         except Exception as e:
             return json.dumps({"error": f"Məhsullar oxunmadı: {type(e).__name__}"}, ensure_ascii=False)
         missing = [p for p in products if not p.get("in_stock", True)]
-        items = [_product_brief(p, base_url) for p in missing[:20]]
-        return json.dumps({"count": len(missing), "items": items}, ensure_ascii=False)
+        return json.dumps(
+            {"count": len(missing), "items": [_product_brief(p, base_url) for p in missing[:20]]},
+            ensure_ascii=False,
+        )
 
     @tool
     def get_store_info() -> str:
-        """Satıcının mağaza məlumatlarını qaytarır: ad, telefon, mağaza linki, bio, çatdırılma, iş saatları, məhsul sayı."""
+        """Satıcının mağaza məlumatlarını qaytarır."""
         try:
             user = get_user_public(user_id)
         except Exception as e:
@@ -192,10 +188,7 @@ def make_tools(user_id: str, base_url: str):
             except Exception as e:
                 return json.dumps({"error": f"Məhsul oxunmadı: {type(e).__name__}"}, ensure_ascii=False)
             if not p:
-                return json.dumps(
-                    {"error": "Bu məhsul sizin kataloqunuzda tapılmadı."},
-                    ensure_ascii=False,
-                )
+                return json.dumps({"error": "Bu məhsul sizin kataloqunuzda tapılmadı."}, ensure_ascii=False)
             return json.dumps(
                 {
                     "type": "own_product",
@@ -204,7 +197,6 @@ def make_tools(user_id: str, base_url: str):
                         "description": p.get("description") or "",
                         "image_url": p.get("image_url") or "",
                     },
-                    "note": "Bu sizin məhsulunuzdur.",
                 },
                 ensure_ascii=False,
             )
@@ -216,18 +208,11 @@ def make_tools(user_id: str, base_url: str):
             return json.dumps({"error": f"Link oxunmadı: {type(e).__name__}"}, ensure_ascii=False)
         if info.get("error"):
             return json.dumps(info, ensure_ascii=False)
-        return json.dumps(
-            {
-                "type": "external_link",
-                "info": info,
-                "note": "Yalnız oxuma üçündür, kataloqa əlavə edilməyib.",
-            },
-            ensure_ascii=False,
-        )
+        return json.dumps({"type": "external_link", "info": info}, ensure_ascii=False)
 
     @tool
     def web_search(query: str) -> str:
-        """İnternetdə axtarış edir. Aktual və ya bilinməyən məlumat üçün istifadə et. maks 5 nəticə."""
+        """İnternetdə axtarış edir. maks 5 nəticə."""
         q = (query or "").strip()
         if not q:
             return json.dumps({"error": "Axtarış sorğusu boşdur."}, ensure_ascii=False)
@@ -236,41 +221,98 @@ def make_tools(user_id: str, base_url: str):
             raw = DDGS().text(q, max_results=5)
         except Exception as e:
             print("web_search xətası:", type(e).__name__, e)
-            return json.dumps(
-                {"query": q, "error": "İnternet axtarışı alınmadı."},
-                ensure_ascii=False,
-            )
-        results = []
-        for r in raw or []:
-            if not isinstance(r, dict):
-                continue
-            results.append(
-                {
-                    "title": r.get("title") or "",
-                    "url": r.get("href") or r.get("url") or "",
-                    "snippet": r.get("body") or r.get("snippet") or "",
-                }
-            )
+            return json.dumps({"query": q, "error": "İnternet axtarışı alınmadı."}, ensure_ascii=False)
+        results = [
+            {"title": r.get("title") or "", "url": r.get("href") or r.get("url") or "", "snippet": r.get("body") or r.get("snippet") or ""}
+            for r in (raw or []) if isinstance(r, dict)
+        ]
         return json.dumps({"query": q, "results": results}, ensure_ascii=False)
 
-    return [
-        search_my_products,
-        count_my_products,
-        out_of_stock_products,
-        get_store_info,
-        read_link,
-        web_search,
-    ]
+    return [search_my_products, count_my_products, out_of_stock_products, get_store_info, read_link, web_search]
 
 
-@lru_cache(maxsize=200)
-def get_agent(user_id: str, base_url: str):
-    tools = make_tools(user_id, base_url)
-    llm = ChatGroq(model=MODEL, temperature=0.5, timeout=30, max_retries=3)
-    llm = llm.bind_tools(tools)
+def make_buyer_tools(user_id: str, base_url: str):
+    """Alıcı (mağaza balonu və sosial DM webhook) üçün yalnız oxumaq (read-only) alətləri."""
+
+    @tool
+    def search_products(query: str = "") -> str:
+        """Mağazanın məhsullarında ad, açıqlama və kateqoriya üzrə axtarış edir. Boş verilsə ilk 10 məhsulu qaytarır."""
+        q = (query or "").strip().lower()
+        try:
+            products = get_products(user_id, limit=500)
+        except Exception as e:
+            return json.dumps({"error": f"Məhsullar oxunmadı: {type(e).__name__}"}, ensure_ascii=False)
+        if not q:
+            matches = products[:10]
+        else:
+            matches = [
+                p for p in products
+                if q in (p.get("title") or "").lower()
+                or q in (p.get("description") or "").lower()
+                or q in (p.get("category") or "").lower()
+            ]
+        return json.dumps(
+            {"query": query, "count": len(matches), "items": [_product_brief(p, base_url) for p in matches[:10]]},
+            ensure_ascii=False,
+        )
+
+    @tool
+    def get_product_detail(product_id: int) -> str:
+        """ID-yə görə bir məhsulun tam açıqlama, qiymət və stok məlumatını qaytarır."""
+        try:
+            p = get_user_product(user_id, int(product_id))
+        except Exception as e:
+            return json.dumps({"error": f"Məhsul oxunmadı: {type(e).__name__}"}, ensure_ascii=False)
+        if not p:
+            return json.dumps({"error": "Məhsul tapılmadı."}, ensure_ascii=False)
+        return json.dumps(
+            {**_product_brief(p, base_url), "description": p.get("description") or ""},
+            ensure_ascii=False,
+        )
+
+    @tool
+    def list_categories() -> str:
+        """Mağazadakı kateqoriyaları və hərəsində neçə məhsul olduğunu qaytarır."""
+        try:
+            products = get_products(user_id, limit=500)
+        except Exception as e:
+            return json.dumps({"error": f"Kateqoriyalar oxunmadı: {type(e).__name__}"}, ensure_ascii=False)
+        by_cat = {}
+        for p in products:
+            c = p.get("category") or "Digər"
+            by_cat[c] = by_cat.get(c, 0) + 1
+        return json.dumps({"total": len(products), "categories": by_cat}, ensure_ascii=False)
+
+    @tool
+    def get_store_info() -> str:
+        """Mağazanın adı, telefonu, linki, çatdırılma, iş saatları və haqqında məlumatını qaytarır."""
+        try:
+            user = get_user_public(user_id)
+        except Exception as e:
+            return json.dumps({"error": f"Mağaza oxunmadı: {type(e).__name__}"}, ensure_ascii=False)
+        if not user:
+            return json.dumps({"error": "Mağaza tapılmadı."}, ensure_ascii=False)
+        slug = user.get("shop_slug") or user_id
+        return json.dumps(
+            {
+                "name": user.get("name") or "",
+                "phone": user.get("phone") or "",
+                "shop_url": f"{base_url}/shop/{slug}",
+                "bio": user.get("bio") or "",
+                "delivery_info": user.get("delivery_info") or "",
+                "work_hours": user.get("work_hours") or "",
+            },
+            ensure_ascii=False,
+        )
+
+    return [search_products, get_product_detail, list_categories, get_store_info]
+
+
+def _compile_graph(tools: list, system_prompt: str, model_name: str, temperature: float):
+    llm = ChatGroq(model=model_name, temperature=temperature, timeout=30, max_retries=0).bind_tools(tools)
 
     def call_model(state: MessagesState):
-        reply = llm.invoke([SystemMessage(content=SYSTEM_PROMPT)] + state["messages"])
+        reply = llm.invoke([SystemMessage(content=system_prompt)] + state["messages"])
         return {"messages": [reply]}
 
     graph = StateGraph(MessagesState)
@@ -280,6 +322,17 @@ def get_agent(user_id: str, base_url: str):
     graph.add_conditional_edges("agent", tools_condition)
     graph.add_edge("tools", "agent")
     return graph.compile()
+
+
+@lru_cache(maxsize=200)
+def get_agent(user_id: str, base_url: str, model_name: str = MODEL):
+    return _compile_graph(make_tools(user_id, base_url), SYSTEM_PROMPT, model_name, temperature=0.5)
+
+
+@lru_cache(maxsize=400)
+def get_buyer_agent(user_id: str, base_url: str, mode: str = "shop", model_name: str = MODEL):
+    prompt = WEBHOOK_SYSTEM_PROMPT if mode == "webhook" else BUYER_SYSTEM_PROMPT
+    return _compile_graph(make_buyer_tools(user_id, base_url), prompt, model_name, temperature=0.25)
 
 
 def build_messages(history: list[dict], message: str) -> list:
@@ -293,14 +346,13 @@ def build_messages(history: list[dict], message: str) -> list:
 
 
 def stream_agent(user_id: str, base_url: str, history: list[dict], message: str):
-    """Cavabı hissə-hissə (token-token) qaytarır. Hər 'yield' bir mətn parçasıdır."""
-    events = get_agent(user_id, base_url).stream(
+    """Satıcı cavabını hissə-hissə qaytarır."""
+    events = get_agent(user_id, base_url, MODEL).stream(
         {"messages": build_messages(history, message)},
         config={"recursion_limit": 15},
         stream_mode="messages",
     )
     for chunk, meta in events:
-        # Yalnız "agent" düyününün mətnini göstəririk (alət nəticələrini yox)
         if (meta.get("langgraph_node") == "agent"
                 and isinstance(chunk, AIMessageChunk)
                 and isinstance(chunk.content, str) and chunk.content):
@@ -308,10 +360,72 @@ def stream_agent(user_id: str, base_url: str, history: list[dict], message: str)
 
 
 def ask_agent(user_id: str, base_url: str, history: list[dict], message: str) -> str:
-    """Bütün cavabı bir dəfəyə qaytarır (axın lazım olmayan yerlər üçün)."""
+    """Satıcı agentini bir dəfəyə çağırır (RateLimitError-da fallback modelə keçir)."""
     messages = build_messages(history, message)
-    result = get_agent(user_id, base_url).invoke(
-        {"messages": messages},
-        config={"recursion_limit": 15},
+    last_error = None
+    for model_name in dict.fromkeys([MODEL, FALLBACK_MODEL]):
+        try:
+            result = get_agent(user_id, base_url, model_name).invoke(
+                {"messages": messages},
+                config={"recursion_limit": 15},
+            )
+            return str(result["messages"][-1].content).strip()
+        except RateLimitError as e:
+            print(f"Agent limit ({model_name}):", e)
+            last_error = e
+    raise last_error
+
+
+def ask_buyer_agent(user_id: str, base_url: str, message: str, history: list[dict] | None = None) -> str:
+    """Public mağaza AI balonu üçün."""
+    messages = build_messages(history or [], message)
+    last_error = None
+    for model_name in dict.fromkeys([MODEL, FALLBACK_MODEL]):
+        try:
+            result = get_buyer_agent(user_id, base_url, "shop", model_name).invoke(
+                {"messages": messages},
+                config={"recursion_limit": 12},
+            )
+            return str(result["messages"][-1].content).strip()
+        except RateLimitError as e:
+            print(f"Buyer agent limit ({model_name}):", e)
+            last_error = e
+    raise last_error
+
+
+def ask_webhook_agent(user_id: str, base_url: str, message: str,
+                      shop_url: str | None = None, include_link: bool = False) -> str:
+    """Sosial şəbəkə komentar/DM cavabı üçün."""
+    messages = [HumanMessage(content=message)]
+    last_error = None
+    for model_name in dict.fromkeys([MODEL, FALLBACK_MODEL]):
+        try:
+            result = get_buyer_agent(user_id, base_url, "webhook", model_name).invoke(
+                {"messages": messages},
+                config={"recursion_limit": 10},
+            )
+            answer = str(result["messages"][-1].content).strip()
+            if include_link and shop_url:
+                answer += f"\n\nBütün məhsullara baxmaq və mağaza AI-ı ilə danışmaq üçün:\n{shop_url}"
+            return answer
+        except RateLimitError as e:
+            print(f"Webhook agent limit ({model_name}):", e)
+            last_error = e
+    raise last_error
+
+
+def is_seller_or_product_question(text: str) -> bool:
+    """Komentar və ya DM-in satıcıya/məhsula aid sual olub-olmadığını yoxlayır."""
+    prompt = (
+        "Aşağıdakı mesaj mağazaya, satıcıya, məhsula, qiymətə, stoka, ölçüyə, rəngə, "
+        "çatdırılmaya və ya sifarişə aid sual/maraqdır?\n"
+        "Yalnız 'YES' və ya 'NO' yaz. Spam, təkcə emoji və ya mövzudan kənar sözlərə 'NO' yaz."
     )
-    return result["messages"][-1].content
+    for model_name in dict.fromkeys([FALLBACK_MODEL, MODEL]):
+        try:
+            llm = ChatGroq(model=model_name, temperature=0, timeout=15, max_retries=0)
+            res = llm.invoke([SystemMessage(content=prompt), HumanMessage(content=text[:500])])
+            return str(res.content).strip().upper().startswith("YES")
+        except RateLimitError:
+            continue
+    return False

@@ -183,3 +183,96 @@ def update_zernio_connection(user_id: str, platform: str, connection_id: str):
         .eq("id", user_id)
         .execute()
     )
+    
+# ---------- Sosial mesajlar və webhook ----------
+_SOCIAL_COLS = {
+    "instagram": "instagram_id",
+    "facebook": "facebook_id",
+    "tiktok": "tiktok_id",
+    "youtube": "youtube_id",
+}
+
+
+def get_user_by_social_id(platform: str, account_id: str) -> dict | None:
+    """Qoşulmuş sosial hesab ID-sinə görə satıcını tapır."""
+    col = _SOCIAL_COLS.get((platform or "").lower())
+    if not col or not account_id:
+        return None
+    res = (
+        client()
+        .table("users")
+        .select(_PUBLIC_COLS)
+        .eq(col, str(account_id))
+        .limit(1)
+        .execute()
+    )
+    return res.data[0] if res.data else None
+
+
+def social_event_exists(event_id: str) -> bool:
+    """Eyni webhook hadisəsinin təkrar emal edilməsinin qarşısını alır."""
+    if not event_id:
+        return False
+    res = (
+        client()
+        .table("social_messages")
+        .select("id")
+        .eq("event_id", event_id)
+        .limit(1)
+        .execute()
+    )
+    return bool(res.data)
+
+
+def has_sent_store_link(seller_id: str, platform: str, sender_id: str) -> bool:
+    """Bu alıcıya həmin platformada mağaza linki əvvəl göndərilibmi?"""
+    res = (
+        client()
+        .table("social_messages")
+        .select("id")
+        .eq("seller_id", str(seller_id))
+        .eq("platform", platform)
+        .eq("sender_id", str(sender_id))
+        .eq("sent_link", True)
+        .limit(1)
+        .execute()
+    )
+    return bool(res.data)
+
+
+def save_social_message(row: dict) -> None:
+    """Gələn koment/DM və verilən cavabı Supabase-də saxlayır."""
+    try:
+        client().table("social_messages").insert(row).execute()
+    except Exception as error:
+        print("social_messages insert xətası:", type(error).__name__, error)
+
+
+def get_social_history(seller_id: str, platform: str | None = None, limit: int = 50) -> list[dict]:
+    """Satıcının saxlanmış koment/DM tarixçəsini qaytarır."""
+    q = (
+        client()
+        .table("social_messages")
+        .select("*")
+        .eq("seller_id", str(seller_id))
+        .order("created_at", desc=True)
+        .limit(limit)
+    )
+    if platform:
+        q = q.eq("platform", platform.lower())
+    return q.execute().data or []
+
+
+def get_sellers_with_social(platform: str) -> list[dict]:
+    """Verilən platformanı qoşmuş bütün satıcıları qaytarır."""
+    col = _SOCIAL_COLS.get((platform or "").lower())
+    if not col:
+        return []
+    res = (
+        client()
+        .table("users")
+        .select(_PUBLIC_COLS)
+        .not_.is_(col, "null")
+        .execute()
+    )
+    return res.data or []

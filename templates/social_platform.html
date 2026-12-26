@@ -1,82 +1,229 @@
 {% extends "base.html" %}
 {% from "_social_icons.html" import icon %}
 {% set info = {
-    "instagram": ("Instagram", "Məhsullarınızı avtomatik olaraq Instagram postu və ya Reels kimi paylaşın.",
-        ["Məhsul şəkli və qiyməti avtomatik əlavə olunur.", "Mağaza linkiniz bio-da görünür.", "Zernio vasitəsilə təhlükəsiz bağlantı."]),
-    "facebook": ("Facebook", "Facebook səhifənizdə mağazanızı və məhsullarınızı nümayiş etdirin.",
-        ["Facebook Shop inteqrasiyası.", "Avtomatik post paylaşımı."]),
-    "tiktok": ("TikTok", "Video məzmunlarınızı və məhsul linklərinizi TikTok profilinizlə əlaqələndirin.",
-        ["TikTok Business hesabı ilə inteqrasiya.", "Məhsul kataloqunun sinxronizasiyası."]),
-    "youtube": ("YouTube", "YouTube kanalınızı bağlayın və məzmunu idarə edin.",
-        ["Kanal bağlantısı təhlükəsiz saxlanılır.", "Gələcək şərhləri idarəetmə."])
+  "instagram": ("Instagram", "Post və Reels paylaşımı, hesab göstəriciləri.",
+    ["Məhsul şəkli və qiyməti avtomatik əlavə olunur.", "Mağaza linkiniz bio-da görünür."]),
+  "facebook": ("Facebook", "Səhifə bağlantısı və məhsul kataloqu.",
+    ["Kataloq sinxronizasiyası.", "Avtomatik post paylaşımı."]),
+  "tiktok": ("TikTok", "Video məzmunları və profil bağlantısı.",
+    ["Business hesabı ilə inteqrasiya.", "Məhsul linklərinin idarə olunması."]),
+  "youtube": ("YouTube", "Kanal bağlantısı və məzmun idarəetməsi.",
+    ["Təhlükəsiz kanal bağlantısı.", "Video və şərh idarəetməsi."])
 } %}
+{% set req_notes = {
+  "instagram": "Qoşulmaq üçün Instagram hesabınız Business və ya Creator (Professional) olmalıdır.",
+  "facebook": "Şəxsi profil yox, Facebook Page (Səhifə) seçilməlidir.",
+  "tiktok": "Komentlərin işləməsi üçün hesab TikTok for Business olmalıdır."
+} %}
+{% set plat_names = {"instagram": "Instagram", "facebook": "Facebook", "tiktok": "TikTok", "youtube": "YouTube"} %}
 {% set name, lead, points = info[platform] %}
-{% block title %}CommerAI: {{ name }} İnteqrasiyası{% endblock %}
+{% set m = metrics if metrics is defined and metrics else {} %}
+{% block title %}CommerAI: {{ name }}{% endblock %}
 
 {% block head %}
 <style>
-.sp-page { max-width: 60rem; margin: 0 auto; display: flex; flex-direction: column; gap: 1rem; padding-top: .25rem; }
-.sp-back { align-self: flex-start; padding: .3rem .65rem; border-radius: 999px; color: var(--text-3); font-size: .85rem; text-decoration: none; }
-.sp-back:hover { background: var(--hover-bg); color: var(--text); }
-.sp-grid { display: grid; gap: 1rem; grid-template-columns: 1fr; align-items: start; }
-@media (min-width: 768px) { .sp-grid { grid-template-columns: 1fr 1.5fr; } }
-.sp-card { background: var(--surface); border: 1px solid var(--border); border-radius: 18px; padding: 1.35rem; }
-.sp-card.intro {
-  background:
-    radial-gradient(120% 130% at 88% 0%, rgba(var(--p-rgb, 37 99 235) / .18), transparent 55%),
-    var(--surface);
+.sp-shell { max-width: 70rem; margin: 0 auto; display: grid; grid-template-columns: 1fr; gap: 1rem; padding: .25rem 0 1.5rem; }
+@media (min-width: 900px) { .sp-shell { grid-template-columns: 268px minmax(0, 1fr); align-items: start; gap: 1.25rem; } }
+
+.sp-mobile-bar {
+  display: flex; align-items: center; justify-content: space-between; gap: .6rem;
+  position: sticky; top: .4rem; z-index: 25; padding: .5rem .65rem;
+  border-radius: 12px; background: var(--surface); border: 1px solid var(--border);
 }
-.sp-icon { width: 46px; height: 46px; border-radius: 13px; display: grid; place-items: center; background: var(--primary-soft); color: var(--primary); margin-bottom: .9rem; }
+@media (min-width: 900px) { .sp-mobile-bar { display: none; } }
+
+.sp-drawer-btn {
+  display: inline-flex; align-items: center; gap: .4rem; min-height: 38px; padding: 0 .8rem;
+  border-radius: 10px; border: 1px solid var(--border); background: var(--bg); color: var(--text);
+  font: 600 .84rem var(--font-sans); cursor: pointer;
+}
+.sp-mobile-title { display: inline-flex; align-items: center; gap: .4rem; font-size: .9rem; font-weight: 700; }
+.sp-mobile-title svg { width: 16px; height: 16px; color: var(--primary); }
+
+.sp-backdrop { display: none; position: fixed; inset: 0; background: rgba(2, 6, 23, .45); z-index: 40; }
+.sp-backdrop.show { display: block; }
+
+.sp-sidebar {
+  background: var(--surface); border: 1px solid var(--border);
+  border-radius: 16px; padding: .95rem; display: flex; flex-direction: column; gap: 1rem;
+}
+@media (min-width: 900px) { .sp-sidebar { position: sticky; top: 1rem; } }
+@media (max-width: 899px) {
+  .sp-sidebar {
+    position: fixed; top: 0; left: 0; bottom: 0; width: min(86vw, 300px);
+    border-radius: 0 16px 16px 0; z-index: 50; overflow-y: auto;
+    transform: translateX(-105%); transition: transform .22s ease;
+  }
+  .sp-sidebar.open { transform: translateX(0); }
+}
+
+.sp-side-head { display: flex; align-items: center; justify-content: space-between; }
+.sp-back { padding: .3rem .55rem; border-radius: 999px; color: var(--text-3); font-size: .83rem; font-weight: 600; text-decoration: none; }
+.sp-back:hover { background: var(--hover-bg); color: var(--text); }
+.sp-close-btn { width: 34px; height: 34px; border-radius: 9px; border: 1px solid var(--border); background: var(--bg); color: var(--text); font-size: 1rem; cursor: pointer; }
+@media (min-width: 900px) { .sp-close-btn { display: none; } }
+
+.sp-nav { display: flex; flex-direction: column; gap: .25rem; }
+.sp-nav-item { display: flex; align-items: center; gap: .6rem; padding: .58rem .65rem; border-radius: 10px; color: var(--text-2); text-decoration: none; font-size: .88rem; font-weight: 500; }
+.sp-nav-item:hover { background: var(--hover-bg); color: var(--text); }
+.sp-nav-item.active { background: var(--primary-soft); color: var(--text); font-weight: 600; }
+.sp-nav-icon { width: 28px; height: 28px; border-radius: 8px; display: grid; place-items: center; background: var(--surface-2); color: var(--primary); }
+.sp-nav-icon svg { width: 14px; height: 14px; }
+.sp-nav-name { flex: 1; }
+.sp-dot { width: 7px; height: 7px; border-radius: 999px; background: var(--border-2, #cbd5e1); }
+.sp-dot.on { background: #16a34a; }
+
+.sp-metrics-box { border-radius: 12px; border: 1px solid var(--border); background: var(--bg); padding: .85rem; }
+.sp-metrics-head { font-size: .8rem; font-weight: 700; margin-bottom: .5rem; }
+.sp-stat-row { display: flex; align-items: center; justify-content: space-between; padding: .42rem 0; border-bottom: 1px solid var(--border); font-size: .82rem; }
+.sp-stat-row:last-child { border-bottom: none; padding-bottom: 0; }
+.sp-stat-row span { color: var(--text-3); }
+.sp-stat-row strong { color: var(--text); font-weight: 600; max-width: 135px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+
+.sp-main { display: flex; flex-direction: column; gap: .95rem; min-width: 0; }
+.sp-card { background: var(--surface); border: 1px solid var(--border); border-radius: 16px; padding: 1.25rem; }
+.sp-hero { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 1rem; }
+.sp-hero-left { display: flex; align-items: center; gap: .9rem; min-width: 0; }
+.sp-icon { width: 46px; height: 46px; border-radius: 12px; display: grid; place-items: center; background: var(--primary-soft); color: var(--primary); flex-shrink: 0; }
 .sp-icon svg { width: 22px; height: 22px; }
-.sp-card h1 { margin: 0 0 .5rem; font-size: 1.35rem; }
-.sp-card h2 { margin: 0 0 .5rem; font-size: 1rem; }
-.sp-card p { margin: 0 0 1rem; color: var(--text-2); font-size: .88rem; line-height: 1.6; }
-.sp-list { list-style: none; margin: 0; padding: 0; display: grid; gap: .55rem; color: var(--text-2); font-size: .85rem; }
+.sp-hero h1 { margin: 0 0 .15rem; font-size: 1.3rem; display: flex; flex-wrap: wrap; align-items: center; gap: .5rem; }
+.sp-hero p { margin: 0; color: var(--text-2); font-size: .88rem; }
+
+.sp-badge { display: inline-flex; align-items: center; padding: .2rem .6rem; border-radius: 999px; font-size: .72rem; font-weight: 600; background: var(--surface-2); color: var(--text-3); }
+.sp-badge.on { color: #15803d; background: rgba(22, 163, 74, .10); }
+
+.sp-alert { padding: .75rem .95rem; border-radius: 12px; background: var(--surface); border: 1px solid var(--border); color: var(--text-2); font-size: .86rem; }
+.sp-alert.ok { border-color: rgba(22, 163, 74, .4); }
+.sp-note {
+  padding: .7rem .95rem;
+  border-radius: 12px;
+  border: 1px solid rgba(245, 158, 11, .35);
+  background: rgba(245, 158, 11, .08);
+  color: var(--text-2);
+  font-size: .84rem;
+  line-height: 1.45;
+}
+
+.sp-card h2 { margin: 0 0 .6rem; font-size: .98rem; }
+.sp-list { list-style: none; margin: 0; padding: 0; display: grid; gap: .5rem; color: var(--text-2); font-size: .86rem; }
 .sp-list li { display: flex; gap: .5rem; }
 .sp-list li::before { content: "✓"; color: var(--primary); font-weight: 700; }
-.sp-alert { padding: .75rem .95rem; border-radius: .75rem; background: var(--surface-2); border: 1px solid var(--border); color: var(--text-2); font-size: .85rem; margin-bottom: 1rem; }
-.sp-alert.ok { border-color: rgba(var(--p-rgb, 37 99 235) / .45); }
-.sp-connected { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: .6rem; padding: .85rem 1rem; border-radius: .75rem; border: 1px solid rgba(22, 163, 74, .35); background: rgba(22, 163, 74, .10); font-size: .88rem; font-weight: 600; }
-.sp-connected a { color: var(--primary); text-decoration: none; }
+
+.sp-hero-actions { display: flex; flex-wrap: wrap; gap: .5rem; align-items: center; }
+.sp-hero-actions form { margin: 0; }
+
 .sp-btn {
-  display: inline-flex; justify-content: center; padding: .75rem 1.3rem; border-radius: .75rem;
-  background: var(--primary); color: #fff; font-weight: 600; font-size: .92rem; text-decoration: none;
-  box-shadow: 0 12px 26px -12px rgba(var(--p-rgb, 37 99 235) / .8);
-  transition: background .15s ease, transform .15s ease;
+  display: inline-flex; align-items: center; justify-content: center;
+  min-height: 42px; padding: 0 1.2rem; border-radius: 10px;
+  background: var(--primary); color: #fff; font: 600 .88rem var(--font-sans);
+  text-decoration: none; white-space: nowrap; border: none; cursor: pointer;
 }
-.sp-btn:hover { background: var(--primary-dark); transform: translateY(-1px); }
-@media (max-width: 639px) { .sp-btn { width: 100%; } }
+.sp-btn:hover { background: var(--primary-dark); }
+.sp-btn.ghost { background: var(--bg); color: var(--text); border: 1px solid var(--border); }
+.sp-btn.ghost:hover { background: var(--hover-bg); }
+.sp-btn.danger { background: rgba(239, 68, 68, .10); color: #dc2626; border: 1px solid rgba(239, 68, 68, .32); }
+.sp-btn.danger:hover { background: rgba(239, 68, 68, .18); }
+@media (prefers-color-scheme: dark) { .sp-btn.danger { color: #f87171; } }
+
+@media (max-width: 639px) {
+  .sp-card { padding: 1.05rem; }
+  .sp-hero-actions { width: 100%; }
+  .sp-hero-actions form, .sp-btn { width: 100%; }
+}
 </style>
 {% endblock %}
 
 {% block content %}
-<div class="sp-page">
-    <a href="/social" class="sp-back">← İnteqrasiyalara qayıt</a>
-    <div class="sp-grid">
-        <aside class="sp-card intro">
-            <div class="sp-icon">{{ icon(platform) }}</div>
-            <h1>{{ name }}</h1>
-            <p>{{ lead }}</p>
-            <ul class="sp-list">
-                {% for point in points %}<li>{{ point }}</li>{% endfor %}
-            </ul>
-        </aside>
+<div class="sp-backdrop" id="spBackdrop"></div>
 
-        <section class="sp-card">
-            {% if ok %}<div class="sp-alert ok" role="status">✓ Əməliyyat uğurla tamamlandı.</div>{% endif %}
-            {% if error %}<div class="sp-alert" role="alert">{{ error }}</div>{% endif %}
+<div class="sp-shell">
+  <div class="sp-mobile-bar">
+    <button type="button" class="sp-drawer-btn" id="spOpenSidebar">☰ Göstəricilər</button>
+    <span class="sp-mobile-title">{{ icon(platform) }} {{ name }}</span>
+    <span class="sp-badge{% if connected %} on{% endif %}">{{ "Bağlı" if connected else "Boş" }}</span>
+  </div>
 
-            <h2>Hesabı bağla</h2>
-            <p>Aşağıdakı düyməni sıxaraq {{ name }} hesabınızı CommerAI-a təhlükəsiz şəkildə bağlayın.</p>
-            {% if connected %}
-            <div class="sp-connected">
-                <span>✓ {{ name }} hesabı bağlıdır.</span>
-                <a href="/social/connect/{{ platform }}">Yenidən bağla</a>
-            </div>
-            {% else %}
-            <a href="/social/connect/{{ platform }}" class="sp-btn">{{ name }} hesabını bağla</a>
-            {% endif %}
-        </section>
+  <aside class="sp-sidebar" id="spSidebar" aria-label="Platformalar">
+    <div class="sp-side-head">
+      <a href="/social" class="sp-back">← Geri</a>
+      <button type="button" class="sp-close-btn" id="spCloseSidebar" aria-label="Bağla">✕</button>
     </div>
+
+    <nav class="sp-nav">
+      {% for key in ["instagram", "facebook", "tiktok", "youtube"] %}
+      {% set is_on = platforms[key] if platforms is defined else (key == platform and connected) %}
+      <a href="/social/{{ key }}" class="sp-nav-item{% if key == platform %} active{% endif %}">
+        <span class="sp-nav-icon">{{ icon(key) }}</span>
+        <span class="sp-nav-name">{{ plat_names[key] }}</span>
+        <span class="sp-dot{% if is_on %} on{% endif %}"></span>
+      </a>
+      {% endfor %}
+    </nav>
+
+    {% if connected %}
+    <div class="sp-metrics-box">
+      <div class="sp-metrics-head">Göstəricilər</div>
+      <div class="sp-stat-row"><span>İzləyicilər</span><strong>{{ m.followers if m.followers is not none else "—" }}</strong></div>
+      <div class="sp-stat-row"><span>Əhatə</span><strong>{{ m.reach if m.reach is not none else "—" }}</strong></div>
+      <div class="sp-stat-row"><span>Aktivlik</span><strong>{{ m.engagement if m.engagement is not none else "—" }}</strong></div>
+      <div class="sp-stat-row"><span>Paylaşımlar</span><strong>{{ m.posts if m.posts is not none else "—" }}</strong></div>
+      {% if account_id %}
+      <div class="sp-stat-row"><span>Hesab</span><strong title="{{ account_id }}">{{ account_id[:12] }}{% if account_id|length > 12 %}…{% endif %}</strong></div>
+      {% endif %}
+    </div>
+    {% endif %}
+  </aside>
+
+  <main class="sp-main">
+    {% if ok %}<div class="sp-alert ok" role="status">✓ Əməliyyat tamamlandı.</div>{% endif %}
+    {% if error %}<div class="sp-alert" role="alert">{{ error }}</div>{% endif %}
+
+    <section class="sp-card sp-hero">
+      <div class="sp-hero-left">
+        <div class="sp-icon">{{ icon(platform) }}</div>
+        <div>
+          <h1>
+            <span>{{ name }}</span>
+            <span class="sp-badge{% if connected %} on{% endif %}">{{ "Bağlıdır" if connected else "Bağlı deyil" }}</span>
+          </h1>
+          <p>{{ lead }}</p>
+        </div>
+      </div>
+      <div class="sp-hero-actions">
+        {% if connected %}
+        <a href="/social/connect/{{ platform }}" class="sp-btn ghost">Yenidən bağla</a>
+        <form method="POST" action="/social/disconnect/{{ platform }}" onsubmit="return confirm('{{ name }} hesabı ayrılsın?')">
+          <button type="submit" class="sp-btn danger">Çıxart</button>
+        </form>
+        {% else %}
+        <a href="/social/connect/{{ platform }}" class="sp-btn">Qoş</a>
+        {% endif %}
+      </div>
+    </section>
+
+    {% if not connected and req_notes.get(platform) %}
+    <div class="sp-note" role="note">{{ req_notes[platform] }}</div>
+    {% endif %}
+
+    <section class="sp-card">
+      <h2>İmkanlar</h2>
+      <ul class="sp-list">
+        {% for point in points %}<li>{{ point }}</li>{% endfor %}
+      </ul>
+    </section>
+  </main>
 </div>
+
+<script>
+(() => {
+  const sidebar = document.getElementById("spSidebar");
+  const backdrop = document.getElementById("spBackdrop");
+  const open = () => { sidebar?.classList.add("open"); backdrop?.classList.add("show"); };
+  const close = () => { sidebar?.classList.remove("open"); backdrop?.classList.remove("show"); };
+  document.getElementById("spOpenSidebar")?.addEventListener("click", open);
+  document.getElementById("spCloseSidebar")?.addEventListener("click", close);
+  backdrop?.addEventListener("click", close);
+  document.addEventListener("keydown", (e) => { if (e.key === "Escape") close(); });
+})();
+</script>
 {% endblock %}

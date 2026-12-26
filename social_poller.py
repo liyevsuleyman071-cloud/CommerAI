@@ -1,0 +1,164 @@
+"""YouTube yorumlarını hər 2 dəqiqədən bir Zernio API v2 ilə yoxlayıb cavablandıran fon taskı."""
+import asyncio
+import os
+import urllib.parse
+import uuid
+
+import httpx
+
+from agent import is_seller_or_product_question
+from config import ZERNIO_API_KEY
+from database import get_sellers_with_social, save_social_message, social_event_exists
+
+ZERNIO_API_V2 = os.getenv("ZERNIO_API_V2", "https://api.zernio.com/v2")
+POLL_INTERVAL_SECONDS = int(os.getenv("SOCIAL_POLL_INTERVAL", "120"))  # 2 dəqiqə
+POLL_PLATFORMS = ("youtube",)
+
+
+def _get_base_url() -> str:
+    return (os.getenv("SITE_BASE_URL") or "").rstrip("/")
+
+
+def _v2_comment_id(account_id: str, post_id: str, raw_comment_id: str) -> str:
+    """v2 üçün composite commentId: əgər artıq ':' varsa olduğu kimi kodlayır."""
+    if ":" in raw_comment_id:
+        return urllib.parse.quote(raw_comment_id, safe="")
+    composite = ":".join([
+        urllib.parse.quote(account_id, safe=""),
+        urllib.parse.quote(post_id, safe=""),
+        urllib.parse.quote(raw_comment_id, safe=""),
+    ])
+    return urllib.parse.quote(composite, safe="")
+
+
+def _poll_account_once(seller: dict, platform: str) -> None:
+    account_id = str(seller.get(f"{platform}_id") or "").strip()
+    seller_id = str(seller.get("id") or "").strip()
+    if not (account_id and seller_id and ZERNIO_API_KEY):
+        return
+
+    base_url = _get_base_url()
+    slug = seller.get("shop_slug") or seller_id
+    shop_url = f"{base_url}/shop/{slug}" if base_url else f"/shop/{slug}"
+    headers = {"Authorization": f"Bearer {ZERNIO_API_KEY}"}
+
+    try:
+        posts_res = httpx.get(
+            f"{ZERNIO_API_V2}/comments/posts",
+            headers=headers,
+            params={"accountId": account_id, "limit": 10},
+            timeout=15,
+        )
+        if posts_res.status_code != 200:
+            print(f"[Poller] {platform} v2 posts status:", posts_res.status_code, posts_res.text[:200])
+            return
+        posts = posts_res.json().get("data") or []
+    except Exception as error:
+        print(f"[Poller] {platform} v2 posts xətası:", type(error).__name__)
+        return
+
+    for post in posts:
+        post_id = str(post.get("id") or post.get("platformPostId") or "")
+        if not post_id or not (post.get("commentCount") or 0):
+            continue
+
+        try:
+            c_res = httpx.get(
+                f"{ZERNIO_API_V2}/comments",
+                headers=headers,
+                params={"accountId": account_id, "postId": post_id},
+                timeout=15,
+            )
+            if c_res.status_code != 200:
+                print(f"[Poller] {platform} v2 comments status:", c_res.status_code)
+                continue
+            body = c_res.json()
+            comments = body.get("data") or body.get("comments") or []
+        except Exception as error:
+            print(f"[Poller] {platform} v2 comments xətası:", type(error).__name__)
+            continue
+
+        for c in comments:
+            raw_id = str(c.get("id") or c.get("platformCommentId") or "")
+            plat_comment_id = str(c.get("platformCommentId") or raw_id)
+            text = (c.get("message") or c.get("text") or "").strip()
+            sender_info = c.get("from") or c.get("author") or {}
+            sender_id = str(sender_info.get("id") or sender_info.get("name") or "")
+
+            if not raw_id or not text:
+                continue
+            if sender_info.get("isOwner") or sender_info.get("isOwnAccount"):
+                continue
+            if c.get("canReply") is False or (c.get("replyCount") or 0) > 0:
+                continue
+
+            event_id = f"poll:{platform}:{plat_comment_id}"
+            if social_event_exists(event_id):
+                continue
+
+            base_row = {
+                "event_id": event_id,
+                "seller_id": seller_id,
+                "platform": platform,
+                "event_type": "comment",
+                "account_id": account_id,
+                "post_id": post_id,
+                "comment_id": plat_comment_id,
+                "sender_id": sender_id,
+                "incoming_text": text,
+            }
+
+            if not is_seller_or_product_question(text):
+                save_social_message({**base_row, "is_relevant": False, "sent_link": False, "status": "skipped"})
+                continue
+
+            reply_text = f"Salam! Sualınızın cavabı və məhsul məlumatları üçün bu linkə keçid edin:\n{shop_url}"
+            cid_enc = _v2_comment_id(account_id, post_id, raw_id)
+            try:
+                r = httpx.post(
+                    f"{ZERNIO_API_V2}/comments/{cid_enc}/replies",
+                    headers={
+                        **headers,
+                        "Idempotency-Key": str(uuid.uuid4()),
+                    },
+                    json={"accountId": account_id, "text": reply_text},
+                    timeout=15,
+                )
+                r.raise_for_status()
+                save_social_message({
+                    **base_row,
+                    "reply_channel": "public_comment",
+                    "reply_text": reply_text,
+                    "is_relevant": True,
+                    "sent_link": True,
+                    "status": "replied",
+                })
+                print(f"[Poller v2] Cavablandı: {platform} comment={plat_comment_id}")
+            except Exception as error:
+                print(f"[Poller v2] Cavab xətası ({plat_comment_id}):", type(error).__name__, error)
+                save_social_message({**base_row, "is_relevant": True, "sent_link": False, "status": "failed"})
+
+
+def run_poll_cycle() -> None:
+    print("[Poller] yoxlama başladı...")
+    for platform in POLL_PLATFORMS:
+        try:
+            sellers = get_sellers_with_social(platform)
+            print(f"[Poller] {platform}: {len(sellers)} qoşulmuş satıcı tapıldı")
+        except Exception as error:
+            print(f"[Poller] {platform} satıcılar oxunmadı:", type(error).__name__, error)
+            continue
+        for seller in sellers:
+            _poll_account_once(seller, platform)
+    print("[Poller] yoxlama bitdi.")
+
+
+async def start_social_poller() -> None:
+    print(f"[Poller] işə düşdü (interval: {POLL_INTERVAL_SECONDS}s)")
+    await asyncio.sleep(5)
+    while True:
+        try:
+            await asyncio.to_thread(run_poll_cycle)
+        except Exception as error:
+            print("[Poller] ümumi xəta:", type(error).__name__, error)
+        await asyncio.sleep(POLL_INTERVAL_SECONDS)

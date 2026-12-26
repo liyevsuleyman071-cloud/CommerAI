@@ -17,3 +17,11 @@ git add . && git commit -m "backup"
 git checkout --
 
 
+git init
+git branch -M main
+git add .
+git status
+
+git commit -m "CommerAI yeniləməsi"
+git remote add origin https://github.com/liyevsuleyman071-cloud/CommerAI.git
+git push -u origin main

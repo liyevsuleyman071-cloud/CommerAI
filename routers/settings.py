@@ -1,5 +1,6 @@
 """Ayarlar: sayt rəngi (brauzerdə) və satıcının mağaza məlumatları (bazada)."""
 import re
+
 from fastapi import APIRouter, Form, Request
 from fastapi.responses import RedirectResponse
 
@@ -9,37 +10,46 @@ from security import get_user_id
 
 router = APIRouter()
 
-_DOMAIN_RE = re.compile(r"^[A-Za-z0-9.-]+\.[A-Za-z]{2,}(?:/[^\s]*)?$")
+_TELEGRAM_RE = re.compile(
+    r"^(?:(?:https?://)?(?:www\.)?(?:t\.me|telegram\.me)/|@)"
+    r"([A-Za-z0-9_]{4,32}|\+[A-Za-z0-9_-]{8,64})/?$",
+    re.IGNORECASE,
+)
 
 
-def _clean_social_url(u: str) -> str:
-    val = (u or "").strip()[:500]
-    if not val:
+def _clean_telegram_url(value: str) -> str | None:
+    """'@ad', 't.me/ad' və ya tam link -> 'https://t.me/ad'. Boşdursa '', səhvdirsə None."""
+    value = (value or "").strip()
+    if not value:
         return ""
-    if val.startswith(("http://", "https://")):
-        return val
-    if _DOMAIN_RE.match(val):
-        return "https://" + val
-    return ""
+    match = _TELEGRAM_RE.match(value)
+    return f"https://t.me/{match.group(1)}" if match else None
+
+
+def _render(request: Request, store: dict | None, error: str | None = None,
+            ok: bool = False, status: int = 200):
+    response = templates.TemplateResponse(
+        request=request, name="settings.html",
+        context={"store": store, "ok": ok, "error": error},
+        status_code=status,
+    )
+    response.headers["Cache-Control"] = "no-store"
+    return response
 
 
 @router.get("/settings")
 def settings_page(request: Request):
     user_id = get_user_id(request)
-    store = None
-    if user_id:
-        try:
-            store = get_user(user_id)
-        except Exception as error:
-            print("Mağaza ayarları oxunmadı:", type(error).__name__)
-            store = None
-    ok = request.query_params.get("ok") == "1"
-    response = templates.TemplateResponse(
-        request=request, name="settings.html",
-        context={"store": store, "ok": ok},
-    )
-    response.headers["Cache-Control"] = "no-store"
-    return response
+    if not user_id:
+        return RedirectResponse("/login", status_code=303)
+    try:
+        store = get_user(user_id)
+    except Exception as error:
+        print("Mağaza ayarları oxunmadı:", type(error).__name__)
+        store = None
+    error = None if store else "Mağaza məlumatları oxunmadı. Səhifəni yeniləyin."
+    return _render(request, store, error=error,
+                   ok=request.query_params.get("ok") == "1")
 
 
 @router.post("/settings/store")
@@ -48,28 +58,30 @@ def save_store_info(
     delivery_info: str = Form(""),
     work_hours: str = Form(""),
     bio: str = Form(""),
-    instagram_url: str = Form(""),
-    tiktok_url: str = Form(""),
-    youtube_url: str = Form(""),
     telegram_url: str = Form(""),
 ):
     user_id = get_user_id(request)
     if not user_id:
         return RedirectResponse("/login", status_code=303)
 
+    # Xəta olarsa, yazılanlar itməsin deyə formaya geri qaytarırıq
+    store = {
+        "delivery_info": delivery_info.strip()[:500],
+        "work_hours": work_hours.strip()[:200],
+        "bio": bio.strip()[:1000],
+        "telegram_url": telegram_url.strip()[:500],
+    }
+    telegram = _clean_telegram_url(store["telegram_url"])
+    if telegram is None:
+        return _render(request, store, status=400,
+                       error="Telegram linki düzgün deyil. Nümunə: @username və ya t.me/username")
+
     try:
-        update_store_info(
-            user_id,
-            delivery_info.strip()[:500],
-            work_hours.strip()[:200],
-            bio.strip()[:1000],
-            _clean_social_url(instagram_url),
-            _clean_social_url(tiktok_url),
-            _clean_social_url(youtube_url),
-            _clean_social_url(telegram_url),
-        )
+        update_store_info(user_id, store["delivery_info"], store["work_hours"],
+                          store["bio"], telegram)
     except Exception as error:
         print("Mağaza məlumatları saxlanmadı:", type(error).__name__)
-        return RedirectResponse("/settings", status_code=303)
+        return _render(request, store, status=500,
+                       error="Yadda saxlanmadı, yenidən yoxlayın.")
 
     return RedirectResponse("/settings?ok=1", status_code=303)

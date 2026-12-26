@@ -12,3 +12,4 @@ beautifulsoup4
 curl_cffi
 pillow
 ddgs
+python-dotenv

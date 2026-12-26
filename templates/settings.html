@@ -3,464 +3,161 @@
 
 {% block head %}
 <style>
-.hidden { display: none !important; }
+.st-page { max-width: 48rem; margin: 0 auto; display: flex; flex-direction: column; gap: 1rem; padding-top: .25rem; }
 
-.settings-page {
-  max-width: 46rem;
-  margin: 0 auto;
-  display: flex;
-  flex-direction: column;
-  gap: 1rem;
-  padding-top: 0.25rem;
+.st-hero {
+  position: relative; overflow: hidden; border-radius: 22px; border: 1px solid var(--border);
+  padding: 1.4rem 1.35rem;
+  background:
+    radial-gradient(120% 130% at 88% 0%, rgba(var(--p-rgb, 37 99 235) / .18), transparent 55%),
+    radial-gradient(90% 90% at 0% 100%, rgba(var(--p-rgb, 37 99 235) / .08), transparent 60%),
+    var(--surface);
 }
+.st-hero h1 { margin: 0 0 .25rem; font-size: clamp(1.4rem, 2.6vw, 1.75rem); }
+.st-hero p { margin: 0; color: var(--text-2); font-size: .9rem; }
 
-.alert {
-  display: flex;
-  align-items: flex-start;
-  gap: 0.55rem;
-  padding: 0.75rem 0.95rem;
-  border-radius: 0.75rem;
-  background: var(--surface-2);
-  border: 1px solid var(--border);
-  color: var(--text-2);
-  font-size: 0.85rem;
-  line-height: 1.45;
+.st-alert {
+  padding: .75rem .95rem; border-radius: .75rem; background: var(--surface-2);
+  border: 1px solid var(--border); color: var(--text-2); font-size: .85rem;
 }
-.alert svg { width: 16px; height: 16px; color: var(--primary); flex-shrink: 0; margin-top: 1px; }
+.st-alert.ok { border-color: rgba(var(--p-rgb, 37 99 235) / .45); }
 
-.settings-card {
-  background: var(--surface);
-  border: 1px solid var(--border);
-  border-radius: 18px;
-  padding: 1.35rem;
-  display: flex;
-  flex-direction: column;
-  gap: 1rem;
-}
-@media (min-width: 640px) {
-  .settings-card { padding: 1.5rem; }
-}
-.card-head {
-  display: flex;
-  align-items: flex-start;
-  gap: 0.75rem;
-}
-.card-head-icon {
-  width: 2.25rem;
-  height: 2.25rem;
-  border-radius: 0.65rem;
-  background: var(--primary-soft);
-  color: var(--primary);
-  display: grid;
-  place-items: center;
-  flex-shrink: 0;
-}
-.card-head-icon svg { width: 1.1rem; height: 1.1rem; }
-.card-head-text { flex: 1; min-width: 0; }
-.card-title {
-  font-family: var(--font-display);
-  font-weight: 700;
-  font-size: 1.05rem;
-  letter-spacing: -0.01em;
-  margin: 0 0 0.3rem;
-  color: var(--text);
-}
-.card-desc {
-  font-size: 0.85rem;
-  color: var(--text-3);
-  margin: 0;
-  line-height: 1.5;
-}
+.st-card { background: var(--surface); border: 1px solid var(--border); border-radius: 16px; padding: 1.25rem 1.3rem; }
+@media (min-width: 640px) { .st-card { padding: 1.4rem 1.5rem; } }
+.st-card h2 { margin: 0 0 .35rem; font-size: 1rem; }
+.st-sub { margin: 0 0 1rem; color: var(--text-3); font-size: .85rem; line-height: 1.5; }
+.st-sub a { color: var(--primary); font-weight: 600; text-decoration: none; }
 
-/* ---------- THEME PRESETS ---------- */
-.presets {
-  display: flex;
-  flex-wrap: wrap;
-  gap: 0.55rem;
+.st-swatches { display: flex; flex-wrap: wrap; align-items: center; gap: .7rem; margin-bottom: 1rem; }
+.st-swatch {
+  width: 2.25rem; height: 2.25rem; border-radius: 999px; border: none; cursor: pointer;
+  transition: transform .15s ease, box-shadow .15s ease;
 }
-.preset {
-  width: 2.5rem;
-  height: 2.5rem;
-  border-radius: 999px;
-  border: 3px solid var(--surface);
-  box-shadow: 0 0 0 1px var(--border), 0 4px 10px -4px rgba(2, 8, 23, .2);
-  cursor: pointer;
-  padding: 0;
-  transition: transform 0.15s ease, box-shadow 0.2s ease;
-}
-.preset:hover { transform: scale(1.08); }
-.preset.active {
-  box-shadow: 0 0 0 2px var(--primary), 0 0 0 6px var(--primary-soft);
-}
+.st-swatch:hover { transform: scale(1.08); }
+.st-swatch.active { box-shadow: 0 0 0 3px var(--surface), 0 0 0 5px var(--text); }
+.st-custom { display: flex; align-items: center; gap: .6rem; font-size: .85rem; color: var(--text-2); margin-bottom: 1rem; }
+.st-custom input { width: 3rem; height: 2.4rem; padding: .15rem; border-radius: .6rem; border: 1px solid var(--border); background: var(--bg); cursor: pointer; }
 
-.custom-color-row {
-  display: flex;
-  align-items: center;
-  gap: 0.85rem;
-  padding: 0.85rem 0.95rem;
-  background: var(--bg);
-  border: 1px solid var(--border);
-  border-radius: 0.75rem;
+.st-actions { display: flex; flex-wrap: wrap; align-items: center; gap: .5rem; }
+.st-btn {
+  padding: .65rem 1.2rem; border-radius: .75rem; border: 1px solid var(--border);
+  background: var(--surface); color: var(--text); font: 600 .9rem var(--font-sans); cursor: pointer;
+  transition: background .15s ease, transform .15s ease;
 }
-.custom-color-label {
-  font-size: 0.85rem;
-  font-weight: 500;
-  color: var(--text);
+.st-btn:hover { background: var(--hover-bg); }
+.st-btn.primary {
+  background: var(--primary); border-color: var(--primary); color: #fff;
+  box-shadow: 0 10px 22px -12px rgba(var(--p-rgb, 37 99 235) / .8);
 }
-.custom-color-input {
-  height: 2.5rem;
-  width: 3.75rem;
-  cursor: pointer;
-  border-radius: 0.5rem;
-  border: 1px solid var(--border);
-  background: transparent;
-  padding: 2px;
-}
-.color-hex {
-  font-size: 0.85rem;
-  font-family: ui-monospace, SFMono-Regular, Menlo, monospace;
-  color: var(--text-3);
-  margin-left: auto;
-}
+.st-btn.primary:hover { background: var(--primary-dark); transform: translateY(-1px); }
+.st-status { font-size: .8rem; color: var(--text-3); }
 
-.btn-row { display: flex; flex-wrap: wrap; gap: 0.5rem; }
-.btn-primary {
-  display: inline-flex;
-  align-items: center;
-  justify-content: center;
-  gap: 0.4rem;
-  padding: 0.6rem 1.15rem;
-  border-radius: 0.7rem;
-  background: var(--primary);
-  color: #fff;
-  border: none;
-  font-size: 0.88rem;
-  font-weight: 600;
-  font-family: var(--font-sans);
-  cursor: pointer;
-  box-shadow: 0 10px 20px -10px rgba(var(--p-rgb, 37 99 235) / .8);
-  transition: background 0.15s ease, transform 0.15s ease;
+.st-form { display: flex; flex-direction: column; gap: .9rem; }
+.st-field { display: flex; flex-direction: column; gap: .35rem; font-size: .82rem; font-weight: 500; }
+.st-input {
+  width: 100%; padding: .72rem .85rem; background: var(--bg); border: 1px solid var(--border);
+  border-radius: .75rem; color: var(--text); font: 400 1rem var(--font-sans);
 }
-.btn-primary:hover { background: var(--primary-dark); transform: translateY(-1px); }
-.btn-primary svg { width: 14px; height: 14px; }
-
-.btn-outline {
-  display: inline-flex;
-  align-items: center;
-  justify-content: center;
-  gap: 0.4rem;
-  padding: 0.6rem 1.05rem;
-  border-radius: 0.7rem;
-  border: 1px solid var(--border);
-  background: var(--surface);
-  color: var(--text);
-  font-size: 0.88rem;
-  font-weight: 500;
-  font-family: var(--font-sans);
-  cursor: pointer;
-  transition: background 0.15s ease, border-color 0.15s ease;
-}
-.btn-outline:hover { background: var(--hover-bg); border-color: var(--border-2); }
-.btn-outline svg { width: 14px; height: 14px; }
-
-.theme-status {
-  font-size: 0.82rem;
-  color: var(--text-3);
-  margin: 0;
-  min-height: 1.25rem;
-}
-
-/* ---------- STORE FORM ---------- */
-.settings-form { display: flex; flex-direction: column; gap: 0.9rem; }
-.form-group { display: flex; flex-direction: column; gap: 0.35rem; }
-.form-label {
-  font-size: 0.82rem;
-  font-weight: 500;
-  color: var(--text);
-}
-.form-hint-label {
-  font-size: 0.75rem;
-  font-weight: 500;
-  color: var(--text-2);
-}
-.form-input, .form-textarea {
-  width: 100%;
-  padding: 0.72rem 0.85rem;
-  background: var(--bg);
-  border: 1px solid var(--border);
-  border-radius: 0.7rem;
-  color: var(--text);
-  font-size: 1rem;
-  font-family: var(--font-sans);
-  box-sizing: border-box;
-  transition: border-color 0.15s ease, box-shadow 0.15s ease, background 0.15s ease;
-}
-@media (min-width: 640px) {
-  .form-input, .form-textarea { font-size: 0.9rem; }
-}
-.form-input::placeholder, .form-textarea::placeholder { color: var(--text-3); }
-.form-input:focus, .form-textarea:focus {
-  outline: none;
-  border-color: var(--primary);
-  box-shadow: 0 0 0 3px var(--primary-soft);
-  background: var(--surface);
-}
-.form-textarea {
-  resize: vertical;
-  min-height: 4.5rem;
-  line-height: 1.5;
-}
-
-.social-divider {
-  display: flex;
-  align-items: center;
-  gap: 0.65rem;
-  font-size: 0.78rem;
-  font-weight: 600;
-  color: var(--text-3);
-  text-transform: uppercase;
-  letter-spacing: 0.05em;
-  margin-top: 0.4rem;
-}
-.social-divider::before, .social-divider::after {
-  content: "";
-  flex: 1;
-  height: 1px;
-  background: var(--border);
-}
-
-.social-grid {
-  display: grid;
-  grid-template-columns: 1fr;
-  gap: 0.75rem;
-}
-@media (min-width: 640px) {
-  .social-grid { grid-template-columns: 1fr 1fr; }
-}
-
-.form-actions {
-  display: flex;
-  justify-content: flex-end;
-  padding-top: 0.65rem;
-  border-top: 1px solid var(--border);
-  margin-top: 0.4rem;
-}
-
-.login-prompt {
-  display: flex;
-  align-items: center;
-  gap: 0.55rem;
-  padding: 1rem 1.1rem;
-  font-size: 0.88rem;
-  border-radius: 0.75rem;
-  background: var(--bg);
-  border: 1px solid var(--border);
-  color: var(--text-2);
-  margin: 0;
-}
-.login-prompt svg { width: 16px; height: 16px; color: var(--text-3); flex-shrink: 0; }
-.login-prompt a { color: var(--primary); text-decoration: none; font-weight: 600; }
-.login-prompt a:hover { text-decoration: underline; }
+@media (min-width: 640px) { .st-input { font-size: .95rem; } }
+textarea.st-input { resize: vertical; min-height: 5.5rem; }
+.st-input:focus { outline: none; border-color: var(--primary); box-shadow: 0 0 0 3px var(--primary-soft); }
 </style>
 {% endblock %}
 
 {% block content %}
-<div class="settings-page">
-
-    {% if ok %}
-    <div class="alert">
-        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
-            <polyline points="20 6 9 17 4 12"/>
-        </svg>
-        <span>Mağaza məlumatları yeniləndi.</span>
-    </div>
-    {% endif %}
-
-    <!-- TEMA RƏNGİ -->
-    <div class="settings-card">
-        <div class="card-head">
-            <span class="card-head-icon">
-                <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
-                    <circle cx="13.5" cy="6.5" r="0.5" fill="currentColor"/>
-                    <circle cx="17.5" cy="10.5" r="0.5" fill="currentColor"/>
-                    <circle cx="8.5" cy="7.5" r="0.5" fill="currentColor"/>
-                    <circle cx="6.5" cy="12.5" r="0.5" fill="currentColor"/>
-                    <path d="M12 2a10 10 0 100 20 5 5 0 005-5c0-1.5-1-2.5-2-3 1.5-1 2-2.5 2-4a8 8 0 00-5-8z"/>
-                </svg>
-            </span>
-            <div class="card-head-text">
-                <h2 class="card-title">Saytın əsas rəngi</h2>
-                <p class="card-desc">Düymələr, keçidlər və vurğulanmış hissələr bu rəngdə göstərilir. Dəyişiklik bu brauzerdə yadda saxlanılır.</p>
-            </div>
-        </div>
-
-        <div class="presets">
-            <button type="button" class="preset" style="background-color:#2563eb" data-color="#2563eb" aria-label="Mavi"></button>
-            <button type="button" class="preset" style="background-color:#059669" data-color="#059669" aria-label="Yaşıl"></button>
-            <button type="button" class="preset" style="background-color:#7c3aed" data-color="#7c3aed" aria-label="Bənövşəyi"></button>
-            <button type="button" class="preset" style="background-color:#e11d48" data-color="#e11d48" aria-label="Qırmızı"></button>
-            <button type="button" class="preset" style="background-color:#d97706" data-color="#d97706" aria-label="Narıncı"></button>
-            <button type="button" class="preset" style="background-color:#475569" data-color="#475569" aria-label="Boz"></button>
-        </div>
-
-        <div class="custom-color-row">
-            <label for="custom-color" class="custom-color-label">Öz rənginiz:</label>
-            <input type="color" id="custom-color" class="custom-color-input">
-            <span id="color-label" class="color-hex"></span>
-        </div>
-
-        <div class="btn-row">
-            <button type="button" id="save-theme" class="btn-primary">
-                <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round">
-                    <polyline points="20 6 9 17 4 12"/>
-                </svg>
-                Yadda saxla
-            </button>
-            <button type="button" id="reset-theme" class="btn-outline">
-                <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
-                    <path d="M3 12a9 9 0 1 0 9-9 9.75 9.75 0 0 0-6.74 2.74L3 8"/>
-                    <path d="M3 3v5h5"/>
-                </svg>
-                İlkin rəngə qaytar
-            </button>
-        </div>
-
-        <p id="theme-status" class="theme-status"></p>
+<div class="st-page">
+    <div class="st-hero">
+        <h1>Ayarlar</h1>
+        <p>Saytın rəngini və mağaza məlumatlarınızı idarə edin.</p>
     </div>
 
-    <!-- MAĞAZA MƏLUMATLARI -->
-    <div class="settings-card">
-        <div class="card-head">
-            <span class="card-head-icon">
-                <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
-                    <path d="M6 2L3 6v14a2 2 0 0 0 2 2h14a2 2 0 0 0 2-2V6l-3-4z"/>
-                    <line x1="3" y1="6" x2="21" y2="6"/>
-                    <path d="M16 10a4 4 0 0 1-8 0"/>
-                </svg>
-            </span>
-            <div class="card-head-text">
-                <h2 class="card-title">Mağaza məlumatları</h2>
-                <p class="card-desc">Bu məlumatlar public mağazanızda və məhsul səhifələrində göstərilir. Alıcının “çatdırılma var?” kimi suallarını azaldır.</p>
-            </div>
+    {% if error %}<div class="st-alert" role="alert">{{ error }}</div>{% endif %}
+    {% if ok %}<div class="st-alert ok" role="status">✓ Mağaza məlumatları yeniləndi.</div>{% endif %}
+
+    <section class="st-card">
+        <h2>Saytın əsas rəngi</h2>
+        <p class="st-sub">Düymələr və keçidlər bu rəngdə göstərilir. Seçim yalnız bu brauzerdə saxlanılır.</p>
+        <div class="st-swatches">
+            {% for color, name in [("#2563eb", "Mavi"), ("#7c3aed", "Bənövşəyi"), ("#db2777", "Çəhrayı"),
+                                   ("#059669", "Yaşıl"), ("#ea580c", "Narıncı"), ("#0891b2", "Turkuaz")] %}
+            <button type="button" class="st-swatch" data-color="{{ color }}" style="background:{{ color }}" title="{{ name }}" aria-label="{{ name }}"></button>
+            {% endfor %}
         </div>
+        <label class="st-custom">Öz rənginiz: <input type="color" id="custom-color" value="#2563eb"></label>
+        <div class="st-actions">
+            <button type="button" id="save-color" class="st-btn primary">Yadda saxla</button>
+            <button type="button" id="reset-color" class="st-btn">İlkin rəngə qaytar</button>
+            <span id="theme-status" class="st-status" role="status"></span>
+        </div>
+    </section>
 
-        {% if not store %}
-        <p class="login-prompt">
-            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
-                <path d="M15 3h4a2 2 0 012 2v14a2 2 0 01-2 2h-4"/>
-                <polyline points="10 17 15 12 10 7"/>
-                <line x1="15" y1="12" x2="3" y2="12"/>
-            </svg>
-            <span>Mağaza məlumatlarını dəyişmək üçün <a href="/login">daxil olun</a>.</span>
-        </p>
-        {% else %}
-        <form method="POST" action="/settings/store" class="settings-form">
-            <div class="form-group">
-                <label for="s-delivery" class="form-label">Çatdırılma məlumatı</label>
-                <input id="s-delivery" name="delivery_info" type="text" maxlength="500"
-                       value="{{ store.delivery_info or '' }}"
-                       placeholder="Məsələn: Bakı üzrə 5 ₼, rayona poçtla"
-                       class="form-input">
-            </div>
-            <div class="form-group">
-                <label for="s-hours" class="form-label">İş saatları</label>
-                <input id="s-hours" name="work_hours" type="text" maxlength="200"
-                       value="{{ store.work_hours or '' }}"
-                       placeholder="Məsələn: Hər gün 09:00–21:00"
-                       class="form-input">
-            </div>
-            <div class="form-group">
-                <label for="s-bio" class="form-label">Qısa bio / mağaza haqqında</label>
-                <textarea id="s-bio" name="bio" rows="3" maxlength="1000"
-                          placeholder="Məsələn: 3 ildir kişi geyimi satıram, keyfiyyətə zəmanət verirəm."
-                          class="form-textarea">{{ store.bio or '' }}</textarea>
-            </div>
-
-            <div class="social-divider">Sosial şəbəkələr</div>
-
-            <div class="social-grid">
-                <div class="form-group">
-                    <label for="s-instagram" class="form-hint-label">Instagram linki</label>
-                    <input id="s-instagram" name="instagram_url" type="text" maxlength="500"
-                           value="{{ store.instagram_url or '' }}" placeholder="https://instagram.com/..."
-                           class="form-input">
-                </div>
-                <div class="form-group">
-                    <label for="s-tiktok" class="form-hint-label">TikTok linki</label>
-                    <input id="s-tiktok" name="tiktok_url" type="text" maxlength="500"
-                           value="{{ store.tiktok_url or '' }}" placeholder="https://tiktok.com/@..."
-                           class="form-input">
-                </div>
-                <div class="form-group">
-                    <label for="s-youtube" class="form-hint-label">YouTube linki</label>
-                    <input id="s-youtube" name="youtube_url" type="text" maxlength="500"
-                           value="{{ store.youtube_url or '' }}" placeholder="https://youtube.com/@..."
-                           class="form-input">
-                </div>
-                <div class="form-group">
-                    <label for="s-telegram" class="form-hint-label">Telegram linki</label>
-                    <input id="s-telegram" name="telegram_url" type="text" maxlength="500"
-                           value="{{ store.telegram_url or '' }}" placeholder="https://t.me/..."
-                           class="form-input">
-                </div>
-            </div>
-
-            <div class="form-actions">
-                <button type="submit" class="btn-primary">
-                    <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round">
-                        <polyline points="20 6 9 17 4 12"/>
-                    </svg>
-                    Yadda saxla
-                </button>
+    {% if store %}
+    <section class="st-card">
+        <h2>Mağaza məlumatları</h2>
+        <p class="st-sub">Bu məlumatlar public mağazanızda və məhsul səhifələrində göstərilir.
+            Instagram, TikTok, Facebook və YouTube <a href="/social">İnteqrasiyalar</a> səhifəsindən bağlanır.</p>
+        <form action="/settings/store" method="POST" class="st-form">
+            <label class="st-field">Çatdırılma məlumatı
+                <input type="text" name="delivery_info" value="{{ store.delivery_info or '' }}" maxlength="500"
+                       class="st-input" placeholder="Məs: Bakı daxilində pulsuz çatdırılma">
+            </label>
+            <label class="st-field">İş saatları
+                <input type="text" name="work_hours" value="{{ store.work_hours or '' }}" maxlength="200"
+                       class="st-input" placeholder="Məs: Hər gün 09:00 – 21:00">
+            </label>
+            <label class="st-field">Qısa bio / mağaza haqqında
+                <textarea name="bio" rows="3" maxlength="1000" class="st-input"
+                          placeholder="Mağazanız haqqında qısa mətn">{{ store.bio or '' }}</textarea>
+            </label>
+            <label class="st-field">Telegram linki
+                <input type="text" name="telegram_url" value="{{ store.telegram_url or '' }}" maxlength="500"
+                       class="st-input" placeholder="@username və ya t.me/username">
+            </label>
+            <div class="st-actions">
+                <button type="submit" class="st-btn primary">Yadda saxla</button>
             </div>
         </form>
-        {% endif %}
-    </div>
-
+    </section>
+    {% endif %}
 </div>
 {% endblock %}
 
 {% block scripts %}
 <script>
 (function () {
-  const presets = document.querySelectorAll('.preset');
-  const colorInput = document.getElementById('custom-color');
-  const label = document.getElementById('color-label');
-  const status = document.getElementById('theme-status');
+  const DEFAULT_COLOR = window.DEFAULT_THEME || "#2563eb";
+  const swatches = document.querySelectorAll(".st-swatch");
+  const custom = document.getElementById("custom-color");
+  const status = document.getElementById("theme-status");
+  let timer = null;
 
-  function setInput(hex) {
-    const normalized = window.applyThemeColor(hex, false);
-    colorInput.value = normalized;
-    label.textContent = normalized;
-    presets.forEach(function (btn) {
-      const active = btn.dataset.color.toLowerCase() === normalized.toLowerCase();
-      btn.classList.toggle('active', active);
+  function select(color) {
+    custom.value = color;
+    swatches.forEach(function (s) {
+      s.classList.toggle("active", s.dataset.color.toLowerCase() === color.toLowerCase());
     });
   }
+  function showStatus(message) {
+    status.textContent = message;
+    clearTimeout(timer);
+    timer = setTimeout(function () { status.textContent = ""; }, 2000);
+  }
 
-  setInput(window.currentThemeColor || window.DEFAULT_THEME);
-
-  presets.forEach(function (btn) {
-    btn.addEventListener('click', function () {
-      setInput(btn.dataset.color);
-      status.textContent = '';
-    });
+  select(window.currentThemeColor || DEFAULT_COLOR);
+  swatches.forEach(function (s) {
+    s.addEventListener("click", function () { select(s.dataset.color); });
   });
+  custom.addEventListener("input", function () { select(custom.value); });
 
-  colorInput.addEventListener('input', function () {
-    setInput(colorInput.value);
-    status.textContent = '';
+  document.getElementById("save-color").addEventListener("click", function () {
+    window.applyThemeColor(custom.value, true);
+    showStatus("Rəng yadda saxlanıldı");
   });
-
-  document.getElementById('save-theme').addEventListener('click', function () {
-    window.applyThemeColor(colorInput.value, true);
-    status.textContent = 'Yadda saxlandı.';
-  });
-
-  document.getElementById('reset-theme').addEventListener('click', function () {
-    setInput(window.DEFAULT_THEME);
-    window.applyThemeColor(window.DEFAULT_THEME, true);
-    status.textContent = 'İlkin rəngə qaytarıldı.';
+  document.getElementById("reset-color").addEventListener("click", function () {
+    localStorage.removeItem("theme_color");
+    window.applyThemeColor(DEFAULT_COLOR, false);
+    select(DEFAULT_COLOR);
+    showStatus("İlkin rəngə qaytarıldı");
   });
 })();
 </script>

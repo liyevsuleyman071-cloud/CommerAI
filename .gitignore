@@ -1,7 +1,11 @@
+venv/
+.venv/
+env/
+__pycache__/
+*.pyc
 .env
 .env.*
-!.env.example
-venv/
-__pycache__/
-*.py[cod]
-static/uploads/
+*.log
+*.db
+.vscode/
+.idea/

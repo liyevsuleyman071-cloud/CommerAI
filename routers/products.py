@@ -1,8 +1,11 @@
 """Məhsullar: satıcının öz məhsulları, AI ilə link/şəkil oxuma, redaktə və public mağaza."""
 import re
 import uuid
+from concurrent.futures import ThreadPoolExecutor, as_completed
 from pathlib import Path
-from urllib.parse import quote
+from urllib.parse import quote, urlsplit
+
+import httpx
 
 from fastapi import APIRouter, File, Form, Request, UploadFile
 from fastapi.responses import JSONResponse, PlainTextResponse, RedirectResponse
@@ -10,7 +13,8 @@ from fastapi.responses import JSONResponse, PlainTextResponse, RedirectResponse
 from config import templates
 from database import (create_product, delete_product, get_public_product,
                       get_products, get_user_by_slug, get_user_product,
-                      get_user_public, update_product, update_product_stock)
+                      get_user_public, update_product, update_product_stock,
+                      upload_product_image)
 from product_ai import read_product_link
 from product_image_ai import read_product_screenshot
 import plans
@@ -48,10 +52,109 @@ def _save_image(file: UploadFile) -> str | None:
         return None
     if len(data) > MAX_IMAGE_BYTES:
         raise ValueError("Şəkil 5 MB-dan böyükdür")
-    UPLOAD_DIR.mkdir(parents=True, exist_ok=True)
-    name = f"{uuid.uuid4().hex}{ext}"
-    (UPLOAD_DIR / name).write_bytes(data)
-    return f"/static/uploads/products/{name}"
+    try:
+        return upload_product_image(data, ext.lstrip("."))
+    except Exception as error:
+        print("Storage upload xətası:", type(error).__name__, error)
+        raise ValueError("Şəkil yüklənmədi, yenidən yoxlayın")
+
+def _download_and_upload_image(url: str) -> str:
+    """Xarici URL → endir → Supabase Storage-a yüklə → Storage URL qaytar.
+    Uğursuz olarsa, köhnə URL-i qaytarır."""
+    if not url:
+        return ""
+    # Artıq bizim Storage / local static-dirsə, toxunma
+    if "/storage/v1/object/public/products/" in url or url.startswith("/static/"):
+        return url
+
+    try:
+        r = httpx.get(url, timeout=10, follow_redirects=True, headers={
+            "User-Agent": (
+                "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 "
+                "(KHTML, like Gecko) Chrome/124.0 Safari/537.36"
+            ),
+            "Accept": "image/*,*/*;q=0.8",
+        })
+        if r.status_code != 200:
+            return url
+        ct = (r.headers.get("content-type") or "").lower()
+        if ct and not ct.startswith("image/"):
+            return url
+        data = r.content
+        if not data or len(data) > MAX_IMAGE_BYTES:
+            return url
+
+        # Ext müəyyənləşdir
+        ext = "jpg"
+        if "png" in ct:
+            ext = "png"
+        elif "webp" in ct:
+            ext = "webp"
+        elif "gif" in ct:
+            ext = "gif"
+        elif "jpeg" in ct or "jpg" in ct:
+            ext = "jpg"
+        else:
+            path = urlsplit(url).path.lower()
+            for e in ("png", "webp", "gif", "jpeg", "jpg"):
+                if path.endswith("." + e):
+                    ext = "jpg" if e == "jpeg" else e
+                    break
+
+        return upload_product_image(data, ext)
+    except Exception as error:
+        print("Image download xətası:", type(error).__name__, url[:60])
+        return url  # fallback
+
+
+def _process_image_urls(urls: list[str],
+                        existing_urls: set[str] | None = None) -> list[str]:
+    """Xarici URL-ləri paralel endirib Storage-a yükləyir.
+    `existing_urls`-də olanlar toxunulmaz qalır (edit zamanı təkrar yükləməmək üçün)."""
+    if not urls:
+        return []
+    existing_urls = existing_urls or set()
+
+    result: list[str] = [""] * len(urls)
+    to_download: list[tuple[int, str]] = []
+
+    for i, u in enumerate(urls):
+        if not u:
+            result[i] = ""
+        elif "/storage/v1/object/public/products/" in u or u.startswith("/static/"):
+            result[i] = u
+        elif u in existing_urls:
+            result[i] = u  # Artıq DB-də var — təkrar yükləmə
+        else:
+            to_download.append((i, u))
+
+    if not to_download:
+        return result
+
+    # Paralel endir (maks 5 eyni vaxtda)
+    with ThreadPoolExecutor(max_workers=min(5, len(to_download))) as pool:
+        futures = {
+            pool.submit(_download_and_upload_image, url): idx
+            for idx, url in to_download
+        }
+        try:
+            for future in as_completed(futures, timeout=25):
+                idx = futures[future]
+                try:
+                    new_url = future.result()
+                    result[idx] = new_url or urls[idx]
+                except Exception:
+                    result[idx] = urls[idx]
+        except Exception:
+            pass
+
+    # Hər hansı tamamlanmadı → fallback
+    for i, u in enumerate(urls):
+        if result[i] == "":
+            result[i] = u
+
+    return result
+
 
 
 MAX_IMAGES_TOTAL = 10
@@ -203,6 +306,7 @@ def add_product(
 
     main_image = saved_url or image_url
     all_images = _combine_images(main_image, extra_urls, saved_extras)
+    all_images = _process_image_urls(all_images)  # ← xarici URL-ləri Storage-a
     final_image = all_images[0] if all_images else ""
 
     in_stock_bool = in_stock == "1" if in_stock is not None else True
@@ -269,6 +373,16 @@ def update_product_view(
     existing_main = (existing.get("image_url") or "").strip()
     main_image = saved_url or image_url or existing_main
     all_images = _combine_images(main_image, extra_urls, saved_extras)
+
+    # Mövcud URL-lər (təkrar yükləməmək üçün)
+    existing_urls: set[str] = set()
+    if existing.get("image_url"):
+        existing_urls.add(existing["image_url"])
+    for u in (existing.get("images") or []):
+        if u:
+            existing_urls.add(u)
+
+    all_images = _process_image_urls(all_images, existing_urls)  # ← yalnız yeni URL-lər
     final_image = all_images[0] if all_images else ""
 
     in_stock_bool = in_stock == "1" if in_stock is not None else False

@@ -5,6 +5,8 @@ import re
 from functools import lru_cache
 from supabase import create_client
 from config import SUPABASE_KEY, SUPABASE_URL
+import uuid
+
 
 @lru_cache
 def client():
@@ -183,8 +185,42 @@ def update_product_stock(user_id: str, product_id: int, in_stock: bool):
      .eq("id", product_id).eq("user_id", user_id).execute())
 
 def delete_product(user_id: str, product_id: int):
+    existing = get_user_product(user_id, product_id)
     (client().table("products").delete()
      .eq("id", product_id).eq("user_id", user_id).execute())
+    # Storage-dan şəkilləri də sil
+    if existing:
+        urls = [existing.get("image_url") or ""] + list(existing.get("images") or [])
+        for u in urls:
+            if u:
+                delete_product_image(u)
+                
+def upload_product_image(data: bytes, ext: str) -> str:
+    """Şəkli Supabase Storage-a yükləyir, public URL qaytarır."""
+    ext = (ext or "jpg").lower().lstrip(".")
+    if ext == "jpeg":
+        ext = "jpg"
+    if ext not in ("jpg", "png", "webp", "gif"):
+        ext = "jpg"
+    name = f"{uuid.uuid4().hex}.{ext}"
+    bucket = client().storage.from_("products")
+    bucket.upload(name, data, {"content-type": f"image/{ext}"})
+    return f"{SUPABASE_URL}/storage/v1/object/public/products/{name}"
+
+
+def delete_product_image(url: str) -> None:
+    """URL-dən fayl adını çıxarıb Storage-dan silir. Səhvləri udur."""
+    if not url:
+        return
+    marker = "/storage/v1/object/public/products/"
+    if marker not in url:
+        return
+    try:
+        name = url.split(marker)[-1].split("?")[0]
+        if name:
+            client().storage.from_("products").remove([name])
+    except Exception as error:
+        print("Storage silmə xətası:", type(error).__name__)
 
 def update_zernio_connection(user_id: str, platform: str, connection_id: str):
     """Zernio bağlantı ID-sini bazaya yazır."""

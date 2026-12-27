@@ -1,0 +1,33 @@
+{% extends "base.html" %}
+{% block title %}CommerAI: Admin{% endblock %}
+{% block head %}{% include "_admin_style.html" %}{% endblock %}
+{% block content %}
+<div class="ad">
+  <h1>Admin paneli</h1>
+  <section class="ad-card ad-stats">
+    {% for label, value in stats.items() %}<div>{{ label }}<strong>{{ value }}</strong></div>{% endfor %}
+  </section>
+  <form class="ad-search" method="get" action="/admin">
+    <input type="search" name="q" value="{{ q }}" placeholder="Ad, mağaza, telefon və ya ID">
+    <button class="ad-btn" type="submit">Axtar</button>
+  </form>
+  <section class="ad-card">
+    {% for u in users %}
+    <div class="ad-row">
+      <div>
+        <a href="/admin/users/{{ u.id }}"><strong>{{ u.name }}</strong></a>
+        {% if u.shop_name %} · {{ u.shop_name }}{% endif %}
+        {% if u.is_blocked %} <span class="ad-blocked">BLOKLANIB</span>{% endif %}
+        <div class="ad-muted">
+          #{{ u.id }} · {{ u.phone }} · {{ (u.created_at or "")[:10] }}
+          {% for p in platforms %}{% if u[p ~ "_id"] %} · {{ p }}{% endif %}{% endfor %}
+        </div>
+      </div>
+      <div class="ad-muted">{{ counts.get(u.id|string, 0) }} məhsul</div>
+    </div>
+    {% else %}
+    <p class="ad-muted">Heç kim tapılmadı.</p>
+    {% endfor %}
+  </section>
+</div>
+{% endblock %}

@@ -1,0 +1,102 @@
+"""Platforma səhifəsindəki paylaşım bölməsi: fayl yükləmə, növbə, AI mətn."""
+import os
+
+from fastapi import APIRouter, File, Request, UploadFile
+from fastapi.responses import JSONResponse
+from pydantic import BaseModel
+
+import posting
+from security import check_rate, get_user_id
+
+router = APIRouter()
+
+
+class NewPost(BaseModel):
+    file_ids: list[str]
+    caption: str = ""
+    publish_at: str
+    options: dict = {}
+
+
+class Reschedule(BaseModel):
+    publish_at: str
+
+
+class Hint(BaseModel):
+    hint: str
+
+
+def _fail(message: str, status: int = 400):
+    return JSONResponse({"error": message}, status_code=status)
+
+
+def _run(request: Request, platform: str, action, limit: tuple[str, int] | None = None):
+    """Ortaq yoxlamalar: giriş, platforma, limit, xətalar."""
+    user_id = get_user_id(request)
+    if not user_id:
+        return _fail("Daxil olmalısınız.", 401)
+    if platform not in posting.PLATFORMS:
+        return _fail("Platforma tanınmadı.", 404)
+    if limit and check_rate(f"{limit[0]}:{user_id}", [(limit[1], 3600)])[0]:
+        return _fail("Saatlıq limitə çatdınız, bir az sonra yoxlayın.", 429)
+    try:
+        return JSONResponse(action(user_id), headers={"Cache-Control": "no-store"})
+    except posting.PostError as error:
+        return _fail(str(error))
+    except Exception as error:
+        print("Paylaşım xətası:", type(error).__name__)
+        return _fail("Alınmadı, yenidən yoxlayın.", 500)
+
+
+@router.post("/social/{platform}/upload")
+def upload(request: Request, platform: str, file: UploadFile = File()):
+    def action(user_id):
+        if file.content_type not in posting.FILE_TYPES:
+            raise posting.PostError("Yalnız JPG, PNG, WEBP, MP4, MOV, WEBM.")
+        size = file.file.seek(0, os.SEEK_END)
+        file.file.seek(0)
+        if not 0 < size <= posting.MAX_BYTES:
+            raise posting.PostError("Fayl boşdur və ya 200 MB-dan böyükdür.")
+        name = os.path.basename(file.filename or "fayl")[:80].replace("[", "(").replace("]", ")")
+        item = posting.upload_file(user_id, name, file.content_type, file.file, size)
+        return {"file_id": item["file_id"]}
+    return _run(request, platform, action, ("upload", 60))
+
+
+@router.get("/social/{platform}/posts")
+def queue(request: Request, platform: str):
+    return _run(request, platform, lambda uid: {"items": posting.list_posts(uid, platform)})
+
+
+@router.post("/social/{platform}/posts")
+def create(request: Request, platform: str, data: NewPost):
+    def action(user_id):
+        post = posting.create_post(user_id, platform, data.file_ids, data.caption,
+                                   data.publish_at, data.options)
+        return {"id": post.get("id")}
+    return _run(request, platform, action, ("post", 50))
+
+
+@router.post("/social/{platform}/posts/{post_id}/cancel")
+def cancel(request: Request, platform: str, post_id: str):
+    def action(user_id):
+        posting.cancel_post(user_id, platform, post_id)
+        return {"ok": True}
+    return _run(request, platform, action)
+
+
+@router.post("/social/{platform}/posts/{post_id}/time")
+def change_time(request: Request, platform: str, post_id: str, data: Reschedule):
+    def action(user_id):
+        posting.reschedule_post(user_id, platform, post_id, data.publish_at)
+        return {"ok": True}
+    return _run(request, platform, action)
+
+
+@router.post("/social/{platform}/caption")
+def caption(request: Request, platform: str, data: Hint):
+    def action(user_id):
+        if not data.hint.strip():
+            raise posting.PostError("Əvvəlcə mətn qutusuna qısa fikir yazın (məs: yeni çanta, 25 AZN).")
+        return {"caption": posting.ai_caption(platform, data.hint)}
+    return _run(request, platform, action, ("caption", 20))

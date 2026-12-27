@@ -1,14 +1,10 @@
 {% extends "base.html" %}
 {% from "_social_icons.html" import icon %}
 {% set info = {
-  "instagram": ("Instagram", "Post və Reels paylaşımı, hesab göstəriciləri.",
-    ["Məhsul şəkli və qiyməti avtomatik əlavə olunur.", "Mağaza linkiniz bio-da görünür."]),
-  "facebook": ("Facebook", "Səhifə bağlantısı və məhsul kataloqu.",
-    ["Kataloq sinxronizasiyası.", "Avtomatik post paylaşımı."]),
-  "tiktok": ("TikTok", "Video məzmunları və profil bağlantısı.",
-    ["Business hesabı ilə inteqrasiya.", "Məhsul linklərinin idarə olunması."]),
-  "youtube": ("YouTube", "Kanal bağlantısı və məzmun idarəetməsi.",
-    ["Təhlükəsiz kanal bağlantısı.", "Video və şərh idarəetməsi."])
+  "instagram": ("Instagram", "Paylaşım, Reels və Story."),
+  "facebook": ("Facebook", "Səhifədə paylaşım və Story."),
+  "tiktok": ("TikTok", "Video və şəkil paylaşımı."),
+  "youtube": ("YouTube", "Video və Shorts paylaşımı.")
 } %}
 {% set req_notes = {
   "instagram": "Qoşulmaq üçün Instagram hesabınız Business və ya Creator (Professional) olmalıdır.",
@@ -16,7 +12,7 @@
   "tiktok": "Komentlərin işləməsi üçün hesab TikTok for Business olmalıdır."
 } %}
 {% set plat_names = {"instagram": "Instagram", "facebook": "Facebook", "tiktok": "TikTok", "youtube": "YouTube"} %}
-{% set name, lead, points = info[platform] %}
+{% set name, lead = info[platform] %}
 {% set m = metrics if metrics is defined and metrics else {} %}
 {% block title %}CommerAI: {{ name }}{% endblock %}
 
@@ -205,12 +201,17 @@
     <div class="sp-note" role="note">{{ req_notes[platform] }}</div>
     {% endif %}
 
+    {% if connected %}
+    {% include "_post_composer.html" %}
+    {% else %}
     <section class="sp-card">
       <h2>İmkanlar</h2>
       <ul class="sp-list">
-        {% for point in points %}<li>{{ point }}</li>{% endfor %}
+        <li>Şəkil və videoları vaxta qoyub paylaşmaq.</li>
+        <li>Paylaşım mətnini AI ilə yazmaq.</li>
       </ul>
     </section>
+    {% endif %}
   </main>
 </div>
 

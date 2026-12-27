@@ -20,10 +20,10 @@ _METRICS_CACHE: dict[str, tuple[float, dict]] = {}
 _METRICS_TTL = 300  # 5 dəqiqə
 
 ERRORS = {
-    "no_api_key": "Sistemdə Zernio API açarı qurulmayıb.",
+    "no_api_key": "Sosial hesab bağlantısı hələ qurulmayıb.",
     "connect_failed": "Bağlantı başladıla bilmədi. Bir az sonra yenidən yoxlayın.",
     "disconnect_failed": "Hesab ayrıla bilmədi. Bir az sonra yenidən yoxlayın.",
-    "limit": "Zernio planının limiti dolub və ya ödəniş tələb olunur.",
+    "limit": "Sosial hesab limiti dolub.",
     "too_many": "Çox tez-tez cəhd etdiniz. Bir neçə dəqiqə gözləyin.",
     "denied": "Bağlantı tamamlanmadı: icazə verilmədi və ya proses dayandırıldı.",
     "callback_failed": "Bağlantı təsdiqlənmədi. Yenidən cəhd edin.",

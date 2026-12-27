@@ -32,6 +32,7 @@ def signup_submit(
     username: str = Form(),
     password: str = Form(),
     password_again: str = Form(),
+    shop_name: str = Form(""),
 ):
     ip = request.client.host if request.client else "?"
     if too_many_attempts(f"signup:{ip}"):
@@ -40,6 +41,7 @@ def signup_submit(
     # 1. Daxil edilənləri yoxlayırıq (brauzer yoxlaması kifayət deyil)
     phone = clean_phone(phone)
     username = username.strip()
+    shop_name = " ".join(shop_name.split())[:60]
     if not phone:
         return show_error(request, "Nömrə düzgün deyil")
     if not 3 <= len(username) <= 100:
@@ -53,7 +55,7 @@ def signup_submit(
     if find_user(phone):
         return show_error(request, "Bu nömrə ilə qeydiyyat mümkün deyil", 409)
     try:
-        user = create_user(phone, username, hash_password(password))
+        user = create_user(phone, username, hash_password(password), shop_name)
     except Exception as error:  # məsələn, baza xətası və ya eyni anda iki qeydiyyat
         print("Qeydiyyat xətası:", type(error).__name__, getattr(error, "code", ""), getattr(error, "message", ""))
         return show_error(request, "Qeydiyyat alınmadı, yenidən yoxlayın", 500)

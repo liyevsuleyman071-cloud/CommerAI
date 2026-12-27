@@ -78,6 +78,9 @@ textarea.st-input { resize: vertical; min-height: 5.2rem; }
     <h2>Mağaza məlumatları</h2>
     <p class="st-sub">Sosial hesabları <a href="/social">İnteqrasiyalar</a> bölməsindən bağlayın.</p>
     <form action="/settings/store" method="POST" class="st-form">
+      <label class="st-field">Mağaza adı
+        <input type="text" name="shop_name" value="{{ store.shop_name or '' }}" maxlength="60" class="st-input" placeholder="Məs: Dream Store">
+      </label>
       <label class="st-field">Çatdırılma
         <input type="text" name="delivery_info" value="{{ store.delivery_info or '' }}" maxlength="500" class="st-input" placeholder="Məs: Bakı daxili çatdırılma">
       </label>

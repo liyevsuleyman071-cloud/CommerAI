@@ -1,6 +1,7 @@
 """Təhlükəsizlik funksiyaları: şifrə, sessiya cookie-si, cəhd limiti."""
 import hashlib
 import hmac
+import os
 import re
 import time
 
@@ -64,13 +65,41 @@ def login_user(response, user_id):
     )
 
 
+# ---------- Admin və blok ----------
+ADMIN_IDS = {x.strip() for x in os.getenv("ADMIN_IDS", "").split(",") if x.strip()}
+_blocked: dict[str, tuple[float, bool]] = {}  # user_id -> (yoxlanma vaxtı, bloklanıb?)
+
+
+def is_admin(user_id) -> bool:
+    return str(user_id) in ADMIN_IDS
+
+
+def forget_block_cache(user_id: str):
+    _blocked.pop(user_id, None)
+
+
+def _is_blocked(user_id: str) -> bool:
+    """Hər sorğuda bazaya getməmək üçün nəticə 30 saniyə yadda qalır."""
+    checked, blocked = _blocked.get(user_id, (0, False))
+    if time.time() - checked > 30:
+        try:
+            from database import is_user_blocked
+            blocked = is_user_blocked(user_id)
+        except Exception as error:
+            print("Blok yoxlanmadı:", type(error).__name__)
+        _blocked[user_id] = (time.time(), blocked)
+    return blocked
+
+
 def get_user_id(request: Request) -> str | None:
     """Cookie düzgün və vaxtı keçməyibsə istifadəçi id-sini, əks halda None qaytarır."""
     try:
         user_id, expires, signature = request.cookies.get(COOKIE_NAME, "").split(".")
         if not hmac.compare_digest(signature.encode(), _sign(f"{user_id}.{expires}").encode()):
             return None
-        return user_id if int(expires) > time.time() else None
+        if int(expires) <= time.time() or _is_blocked(user_id):
+            return None
+        return user_id
     except ValueError:  # cookie yoxdur və ya formatı səhvdir
         return None
 

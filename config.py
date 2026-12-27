@@ -16,7 +16,7 @@ if len(SECRET_KEY) < 32:
     raise RuntimeError("SECRET_KEY ən azı 32 simvol olmalıdır")
 
 
-_names: dict[str, str] = {}
+_names: dict[str, tuple] = {}
 
 
 def invalidate_name(user_id: str):
@@ -26,20 +26,22 @@ def invalidate_name(user_id: str):
 
 def auth_context(request):
     """Hər şablona 'logged_in' və 'user_name' dəyişənlərini ötürür."""
-    from database import get_user_name
+    from database import get_header_info
     from security import get_user_id
 
     user_id = get_user_id(request)
     if not user_id:
-        return {"logged_in": False, "user_name": None}
+        return {"logged_in": False, "user_name": None, "shop_name": None}
 
     if user_id not in _names:
         try:
-            _names[user_id] = get_user_name(user_id) or "İstifadəçi"
+            name, shop = get_header_info(user_id)
+            _names[user_id] = (name or "İstifadəçi", shop or "")
         except Exception as error:
             print("Ad oxunmadı:", type(error).__name__)
-            return {"logged_in": True, "user_name": "İstifadəçi"}
-    return {"logged_in": True, "user_name": _names[user_id]}
+            return {"logged_in": True, "user_name": "İstifadəçi", "shop_name": ""}
+    name, shop = _names[user_id]
+    return {"logged_in": True, "user_name": name, "shop_name": shop}
 
 
 templates = Jinja2Templates(

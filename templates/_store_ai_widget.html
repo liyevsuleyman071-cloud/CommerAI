@@ -160,11 +160,51 @@
   const sendBtn = document.getElementById("sai-send");
   const msgs = document.getElementById("sai-msgs");
   const slug = "{{ seller.shop_slug or seller.id }}";
+  const vidKey = "commerai_vid_" + slug;
   let busy = false;
+  let loaded = false;
+
+  function getVisitorId() {
+    try {
+      let id = localStorage.getItem(vidKey);
+      if (!id || id.length < 8) {
+        id = (crypto.randomUUID ? crypto.randomUUID().replace(/-/g, "") : String(Date.now()) + Math.random().toString(36).slice(2, 12));
+        localStorage.setItem(vidKey, id);
+      }
+      return id;
+    } catch {
+      return "";
+    }
+  }
+  const visitorId = getVisitorId();
+
+  function addMsg(role, text) {
+    const el = document.createElement("div");
+    el.className = "sai-msg " + role;
+    el.textContent = text;
+    msgs.appendChild(el);
+    msgs.scrollTop = msgs.scrollHeight;
+    return el;
+  }
+
+  async function loadHistory() {
+    if (loaded || !visitorId) return;
+    loaded = true;
+    try {
+      const res = await fetch("/api/shop/" + encodeURIComponent(slug) + "/history?visitor_id=" + encodeURIComponent(visitorId));
+      if (!res.ok) return;
+      const data = await res.json();
+      (data.messages || []).forEach((m) => {
+        if (m.user) addMsg("user", m.user);
+        if (m.ai) addMsg("ai", m.ai);
+      });
+    } catch {}
+  }
 
   const openPanel = () => {
     fab.classList.add("hidden");
     panel.classList.remove("hidden");
+    loadHistory();
     input.focus();
   };
   const closePanel = () => {
@@ -175,15 +215,6 @@
   fab.addEventListener("click", openPanel);
   closeBtn.addEventListener("click", closePanel);
   document.addEventListener("keydown", (e) => { if (e.key === "Escape" && !panel.classList.contains("hidden")) closePanel(); });
-
-  function addMsg(role, text) {
-    const el = document.createElement("div");
-    el.className = "sai-msg " + role;
-    el.textContent = text;
-    msgs.appendChild(el);
-    msgs.scrollTop = msgs.scrollHeight;
-    return el;
-  }
 
   form.addEventListener("submit", async (e) => {
     e.preventDefault();
@@ -199,7 +230,7 @@
       const res = await fetch("/api/shop/" + encodeURIComponent(slug) + "/chat", {
         method: "POST",
         headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ message }),
+        body: JSON.stringify({ message, visitor_id: visitorId }),
       });
       const data = await res.json();
       aiEl.textContent = data.answer || data.error || "Cavab alına bilmədi.";

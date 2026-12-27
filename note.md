@@ -21,7 +21,8 @@ git add .
 git status
 
 git commit -m "CommerAI yeniləməsi2"
-git remote add origin https://github.com/liyevsuleyman071-cloud/CommerAI.git
 git push -u origin main
 
+
+git remote add origin https://github.com/liyevsuleyman071-cloud/CommerAI.git
 git push --force-with-lease origin main

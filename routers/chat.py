@@ -7,7 +7,7 @@ from fastapi.responses import JSONResponse, PlainTextResponse, RedirectResponse,
 import plans
 from agent import stream_agent
 from config import templates
-from database import clear_history, get_history, save_message
+from database import clear_history, get_history, save_message,get_buyer_conversations
 from posting import FILE_TYPES, MAX_BYTES, context_for_agent, upload_file
 from security import check_rate, get_user_id
 
@@ -34,8 +34,12 @@ def chat_page(request: Request):
         print("Tarixçə oxunmadı:", type(error).__name__)
         history = []
 
+    buyer_convos = get_buyer_conversations(user_id)
+
     response = templates.TemplateResponse(
-        request=request, name="chat.html", context={"history": history}
+        request=request,
+        name="chat.html",
+        context={"history": history, "buyer_convos": buyer_convos},
     )
     response.headers["Cache-Control"] = "no-store"
     return response

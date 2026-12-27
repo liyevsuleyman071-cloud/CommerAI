@@ -11,7 +11,7 @@ from bs4 import BeautifulSoup
 from curl_cffi import requests as curl_requests
 from langchain_core.messages import HumanMessage, SystemMessage
 
-from models import chat_llm
+from config import ai_model_chain, build_llm, is_retryable_ai_error
 
 HEADERS = {
     "User-Agent": (
@@ -714,10 +714,22 @@ def _normalize_ai_data(data: dict, base_url: str) -> dict:
     return out
 
 
+def _invoke_model(messages: list):
+    last_error = None
+    for model_name in ai_model_chain():
+        try:
+            return build_llm(model_name=model_name, temperature=0, timeout=30).invoke(messages)
+        except Exception as error:
+            if not is_retryable_ai_error(error):
+                raise
+            print("AI model keçidi:", model_name, type(error).__name__)
+            last_error = error
+    raise last_error
+
+
 def _llm_extract(context: str, base_url: str) -> dict | None:
     try:
-        llm = chat_llm(temperature=0)
-        reply = llm.invoke([SystemMessage(content=PROMPT), HumanMessage(content=context)])
+        reply = _invoke_model([SystemMessage(content=PROMPT), HumanMessage(content=context)])
     except Exception as error:
         print("AI link oxuma xətası:", type(error).__name__, error)
         return None

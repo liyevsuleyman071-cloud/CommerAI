@@ -132,6 +132,18 @@
     }
     .user-chip-name { max-width: 9rem; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 
+    .user-chip-shop {
+      max-width: 10rem; overflow: hidden; text-overflow: ellipsis; white-space: nowrap;
+      font-family: var(--font-display); font-weight: 700; font-size: .84rem; color: var(--primary);
+      letter-spacing: -0.01em; padding-left: .5rem; border-left: 1px solid var(--border);
+    }
+    /* Telefonda yer az olduğu üçün yalnız mağaza adı göstərilir */
+    @media (max-width: 639px) {
+      .user-chip.has-shop { display: inline-flex; }
+      .user-chip.has-shop .user-chip-name { display: none; }
+      .user-chip.has-shop .user-chip-shop { max-width: 6rem; border-left: 0; padding-left: 0; }
+    }
+
     .logout-form { display: inline; margin: 0; }
     .logout-btn {
       padding: .42rem .75rem; border-radius: 999px; font: 500 .8rem var(--font-sans);
@@ -237,9 +249,10 @@
           <span class="msg-badge">{{ unread_count if unread_count < 100 else '99+' }}</span>
         {% endif %}
       </a>
-      <a href="/settings" class="user-chip" title="{{ user_name }}">
+      <a href="/settings/profile" class="user-chip{% if shop_name %} has-shop{% endif %}" title="{{ user_name }}{% if shop_name %} · {{ shop_name }}{% endif %}">
         <span class="user-chip-avatar">{{ user_name[:1]|upper }}</span>
         <span class="user-chip-name">{{ user_name }}</span>
+        {% if shop_name %}<span class="user-chip-shop">{{ shop_name }}</span>{% endif %}
       </a>
       <form method="POST" action="/logout" class="logout-form">
         <button type="submit" class="logout-btn">Çıxış</button>

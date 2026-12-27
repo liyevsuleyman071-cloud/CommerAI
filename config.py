@@ -35,6 +35,9 @@ AI_FALLBACK_MODELS = [
     for m in (os.getenv("AI_FALLBACK_MODELS") or os.getenv("GROQ_FALLBACK_MODELS") or "").split(",")
     if m.strip()
 ]
+# .env-də ehtiyat model yazılmayıbsa, Groq üçün bunlar işlənir
+if AI_PROVIDER == "groq" and not (AI_FALLBACK_MODEL or AI_FALLBACK_MODELS):
+    AI_FALLBACK_MODELS = ["openai/gpt-oss-120b", "openai/gpt-oss-20b"]
 
 # API açarları
 GROQ_API_KEY = os.getenv("GROQ_API_KEY", "").strip()

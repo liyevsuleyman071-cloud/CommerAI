@@ -339,7 +339,7 @@ _ADMIN_COLS = ("id,name,shop_name,phone,shop_slug,delivery_info,work_hours,bio,c
 
 def admin_list_users() -> list[dict]:
     return (client().table("users").select(_ADMIN_COLS)
-            .order("id", desc=True).limit(1000).execute()).data or []
+            .order("created_at", desc=True).limit(1000).execute()).data or []
 
 
 def admin_get_user(user_id: int):

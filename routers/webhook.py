@@ -2,7 +2,6 @@
 import hashlib
 import hmac
 import json
-import os
 import re
 import threading
 import urllib.parse
@@ -12,12 +11,18 @@ import httpx
 from fastapi import APIRouter, Request
 from fastapi.concurrency import run_in_threadpool
 from fastapi.responses import JSONResponse
-from groq import APIError, RateLimitError
 
 import plans
 from agent import OFFTOPIC_MARK, ask_webhook_agent, is_seller_or_product_question
-from config import ZERNIO_API_KEY
+from config import (
+    ZERNIO_API_KEY,
+    ZERNIO_API_V1,
+    ZERNIO_API_V2,
+    ZERNIO_WEBHOOK_SECRET,
+    is_retryable_ai_error,
+)
 from database import (
+    create_seller_notification,
     get_dm_chat,
     get_user_by_social_id,
     has_sent_store_link,
@@ -27,9 +32,6 @@ from database import (
 
 router = APIRouter()
 
-ZERNIO_API_V2 = os.getenv("ZERNIO_API_V2", "https://api.zernio.com/v2")
-ZERNIO_API_V1 = os.getenv("ZERNIO_API_V1", "https://zernio.com/api/v1")
-ZERNIO_WEBHOOK_SECRET = os.getenv("ZERNIO_WEBHOOK_SECRET", "")
 if not ZERNIO_WEBHOOK_SECRET:
     print("XƏBƏRDARLIQ: ZERNIO_WEBHOOK_SECRET boşdur, webhook-a istənilən adam saxta mesaj göndərə bilər.")
 _in_progress: set[str] = set()
@@ -98,10 +100,10 @@ def _zernio_post(url: str, payload: dict) -> dict:
     return response.json()
 
 
-def _notify_under_comment(cid_enc: str) -> None:
+def _notify_under_comment(cid_enc: str, account_id: str) -> None:
     """Şərhin altına "DM-dən cavablandı" yazır. Alınmasa da DM artıq gedib, ona görə xəta atmır."""
     try:
-        _zernio_post(f"{ZERNIO_API_V2}/comments/{cid_enc}/replies", {"text": DM_NOTICE_TEXT})
+        _zernio_post(f"{ZERNIO_API_V2}/comments/{cid_enc}/replies", {"accountId": account_id, "text": DM_NOTICE_TEXT})
     except httpx.HTTPStatusError as error:
         print("Şərh altına yazılmadı:", error.response.status_code, error.response.text[:200])
     except Exception as error:
@@ -135,12 +137,12 @@ def _send_reply(
                 f"{ZERNIO_API_V2}/comments/{cid_enc}/private-replies",
                 {"accountId": account_id, "text": text},
             )
-            _notify_under_comment(cid_enc)
+            _notify_under_comment(cid_enc, account_id)
             return "dm"
         if platform in PUBLIC_REPLY_PLATFORMS:
             _zernio_post(
                 f"{ZERNIO_API_V2}/comments/{cid_enc}/replies",
-                {"text": text},
+                {"accountId": account_id, "text": text},
             )
             return "public_comment"
 
@@ -257,7 +259,7 @@ def _handle_event(request: Request, event_name: str, event_id: str, body: dict):
 
     try:
         relevant = bool(chat) or wants_owner or is_seller_or_product_question(text, dm=event_type == "dm")
-    except APIError as error:
+    except Exception as error:
         print("AI yoxlaması alınmadı:", type(error).__name__)
         return JSONResponse({"ok": False, "error": "ai_unavailable"}, status_code=503)
 
@@ -292,6 +294,8 @@ def _handle_event(request: Request, event_name: str, event_id: str, body: dict):
                 message=text,
                 shop_url=shop_url,
                 include_link=include_link,
+                platform=platform,
+                sender_id=sender_id,
                 history=[{"message": m["incoming_text"], "answer": m["reply_text"]} for m in chat],
             )
             if reply_text == OFFTOPIC_MARK:
@@ -316,14 +320,17 @@ def _handle_event(request: Request, event_name: str, event_id: str, body: dict):
             "sent_link": include_link,
             "status": "replied",
         })
-    except RateLimitError:
-        plans.give_back(seller_id, "replies_monthly")
-        save_social_message({**base_row, "event_id": None, "is_relevant": True, "sent_link": False, "status": "failed"})
-        return JSONResponse({"ok": False, "error": "rate_limit"}, status_code=429)
+        if wants_owner:
+            create_seller_notification(
+                seller_id=seller_id, kind="ai_note", platform=platform, sender_id=sender_id,
+                title=f"Alıcı sizinlə danışmaq istəyir ({platform.upper()})", body=text,
+            )
     except Exception as error:
         plans.give_back(seller_id, "replies_monthly")
-        print("Webhook v2 xətası:", type(error).__name__, error)
         save_social_message({**base_row, "event_id": None, "is_relevant": True, "sent_link": False, "status": "failed"})
+        if is_retryable_ai_error(error):
+            return JSONResponse({"ok": False, "error": "rate_limit"}, status_code=429)
+        print("Webhook v2 xətası:", type(error).__name__, error)
         return JSONResponse({"ok": False, "error": "send_failed"}, status_code=500)
 
     return {"ok": True, "event": event_name, "channel": channel, "sent_link": include_link}

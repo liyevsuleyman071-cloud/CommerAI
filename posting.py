@@ -8,17 +8,15 @@ import uuid
 from datetime import datetime, timedelta, timezone
 
 import httpx
-from groq import APIError
 from langchain_core.messages import HumanMessage, SystemMessage
 from langchain_core.tools import tool
 from PIL import Image, ImageOps
 
 import plans
-from config import ZERNIO_API_KEY
-from models import chat_llm
+from config import ZERNIO_API_KEY, ZERNIO_API_V2, ai_model_chain, build_llm, is_retryable_ai_error
 from database import get_user
 
-API = "https://api.zernio.com/v2"
+API = ZERNIO_API_V2
 BAKU = timezone(timedelta(hours=4))
 PLATFORMS = ("instagram", "facebook", "tiktok", "youtube")
 MAX_BYTES = 200 * 1024 * 1024
@@ -29,7 +27,6 @@ FILE_TYPES = {
 TIKTOK_PRIVACY = ("PUBLIC_TO_EVERYONE", "MUTUAL_FOLLOW_FRIENDS", "SELF_ONLY")
 TTL = 6 * 3600
 
-# user_id -> yüklənmiş fayllar (server sönəndə silinir)
 _files: dict[str, list[dict]] = {}
 _cancels: dict[str, int] = {}
 
@@ -39,14 +36,12 @@ class PostError(Exception):
 
 
 def _friendly(reason: str) -> str:
-    """Xidmətin cavabını istifadəçiyə göstərilən mətnə çevirir."""
     if "aspect ratio" in reason.lower():
         return "Şəklin və ya videonun ölçüsü uyğun deyil (çox enli və ya çox hündürdür). Faylı yenidən seçin."
     return "Paylaşım qəbul edilmədi: " + re.sub(r"(?i)zernio", "xidmət", reason)
 
 
 def _fit_image(content_type: str, fileobj, size: int):
-    """Çox enli/hündür şəkli kəsmədən ağ zolaqla uyğunlaşdırır (Instagram 0.5625–1.91 qəbul edir)."""
     if FILE_TYPES[content_type] != "image":
         return content_type, fileobj, size
     try:
@@ -66,7 +61,7 @@ def _fit_image(content_type: str, fileobj, size: int):
         canvas.thumbnail((1920, 1920))
         output = io.BytesIO()
         canvas.save(output, "JPEG", quality=92)
-    except Exception as error:  # oxunmayan şəkil olduğu kimi gedir
+    except Exception as error:
         print("Şəkil uyğunlaşdırılmadı:", type(error).__name__)
         fileobj.seek(0)
         return content_type, fileobj, size
@@ -99,7 +94,6 @@ def user_files(user_id: str) -> list[dict]:
 
 
 def upload_file(user_id: str, filename: str, content_type: str, fileobj, size: int) -> dict:
-    """Faylı Zernio-ya yükləyir (presigned upload)."""
     original_type = content_type
     content_type, fileobj, size = _fit_image(content_type, fileobj, size)
     if content_type != original_type:
@@ -128,13 +122,11 @@ def upload_file(user_id: str, filename: str, content_type: str, fileobj, size: i
 
 # ---------- Paylaşım ----------
 def _parse_time(text: str) -> datetime:
-    """Bakı vaxtı: 'YYYY-MM-DD HH:MM' və ya 'YYYY-MM-DDTHH:MM'."""
     try:
         when = datetime.strptime(text.strip().replace("T", " ")[:16], "%Y-%m-%d %H:%M")
     except ValueError as error:
         raise PostError("Vaxtı seçin.") from error
     when = when.replace(tzinfo=BAKU)
-    # Keçmiş vaxt verilsə Zernio dərhal paylaşır, ona görə rədd edirik
     if when < datetime.now(BAKU) + timedelta(minutes=5):
         raise PostError("Vaxt ən azı 5 dəqiqə sonra olmalıdır.")
     return when
@@ -154,7 +146,6 @@ def _account_id(user_id: str, platform: str) -> str:
 
 
 def build_options(platform: str, files: list[dict], caption: str, opts: dict) -> dict:
-    """Platformaya görə yoxlama və əlavə parametrlər."""
     kinds = {f["type"] for f in files}
     story = bool(opts.get("story")) and platform in ("instagram", "facebook")
     if story and len(files) > 1:
@@ -202,7 +193,6 @@ def create_post(user_id: str, platform: str, file_ids: list[str], caption: str,
         target["platformOptions"] = options
     body = {"content": caption, "platforms": [target], "scheduledFor": _utc(when),
             "mediaItems": [{"type": f["type"], "url": f["url"]} for f in files]}
-    # Eyni sorğu 10 dəqiqə içində təkrarlansa ikinci post yaranmır
     seed = f"{user_id}|{_cancels.get(user_id, 0)}|{int(time.time()) // 600}|{json.dumps(body, sort_keys=True)}"
     if not plans.has_feature(user_id, "posting"):
         raise PostError("Sizin paketdə planlı paylaşım bağlıdır.")
@@ -222,13 +212,11 @@ def _profile_id(user_id: str) -> str | None:
 
 
 def list_posts(user_id: str, platform: str) -> list[dict]:
-    """Bu satıcının, bu platformadakı növbəsi və son paylaşımları."""
     account = _account_id(user_id, platform)
     profile = _profile_id(user_id)
     if not profile:
         return []
     found: dict[str, dict] = {}
-    # Növbədəkilər köhnə paylaşımların arasında itməsin deyə ayrıca da istəyirik
     for params in ({"status": "scheduled", "limit": 100}, {"limit": 30}):
         for post in _call("GET", "/posts", params={"profileId": profile, **params}).get("data") or []:
             found[post["id"]] = post
@@ -256,7 +244,6 @@ def list_posts(user_id: str, platform: str) -> list[dict]:
             "caption": (post.get("content") or "")[:100], "files": len(media),
             "others": [t.get("platform") for t in targets if t.get("platform") != platform],
         })
-    # Əvvəl növbədəkilər (yaxın vaxt birinci), sonra keçmiş
     queued = sorted((p for p in result if p["status"] == "scheduled"), key=lambda p: p["time"])
     past = sorted((p for p in result if p["status"] != "scheduled"), key=lambda p: p["time"], reverse=True)
     return queued + past[:10]
@@ -285,12 +272,16 @@ def ai_caption(platform: str, hint: str) -> str:
               "canlı 2-4 cümlə və 3-5 heşteq yaz. Verilməyən qiymət, endirim və xüsusiyyət uydurma. "
               "Yalnız mətni qaytar.")
     messages = [SystemMessage(content=prompt), HumanMessage(content=hint[:1000])]
-    try:
-        reply = chat_llm(temperature=0.7).invoke(messages)
-    except APIError as error:
-        print("AI paylaşım mətni xətası:", type(error).__name__)
-        raise PostError("AI hazırda məşğuldur (limit dolub). Bir az sonra yenidən yoxlayın və ya mətni özünüz yazın.") from error
-    return re.sub(r"<think>.*?</think>", "", str(reply.content), flags=re.S).strip()
+    for model in ai_model_chain():
+        try:
+            llm = build_llm(model_name=model, temperature=0.7, timeout=30, max_retries=1)
+            reply = llm.invoke(messages)
+            return re.sub(r"<think>.*?</think>", "", str(reply.content), flags=re.S).strip()
+        except Exception as err:
+            if not is_retryable_ai_error(err):
+                raise
+            print("AI limiti dolub / keçid:", model, type(err).__name__)
+    raise PostError("AI hazırda məşğuldur (limit dolub). Bir az sonra yenidən yoxlayın və ya mətni özünüz yazın.")
 
 
 # ---------- Çatdakı AI üçün ----------
@@ -316,9 +307,7 @@ def make_post_tools(user_id: str):
     @tool
     def schedule_post(platform: str, file_ids: list[str], caption: str, publish_at: str,
                       as_story: bool = False, tiktok_confirmed: bool = False) -> str:
-        """Yüklənmiş şəkil/videonu BİR platformada vaxta qoyur. platform: instagram, facebook,
-        tiktok, youtube. publish_at: Bakı vaxtı 'YYYY-MM-DD HH:MM'. tiktok_confirmed yalnız satıcı
-        TikTok-da hamıya açıq paylaşımı açıq təsdiqləyibsə True."""
+        """Yüklənmiş şəkil/videonu BİR platformada vaxta qoyur."""
         def run():
             post = create_post(user_id, platform.lower(), file_ids, caption, publish_at,
                                {"story": as_story, "consent": tiktok_confirmed})
@@ -332,7 +321,7 @@ def make_post_tools(user_id: str):
 
     @tool
     def cancel_scheduled_post(platform: str, post_id: str) -> str:
-        """Növbədəki paylaşımı ləğv edir. post_id list_scheduled_posts-dan götürülür."""
+        """Növbədəki paylaşımı ləğv edir."""
         def run():
             cancel_post(user_id, platform.lower(), post_id)
             return {"ok": True}

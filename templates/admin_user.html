@@ -1,0 +1,49 @@
+{% extends "base.html" %}
+{% block title %}CommerAI: Admin · {{ u.name }}{% endblock %}
+{% block head %}{% include "_admin_style.html" %}{% endblock %}
+{% block content %}
+<div class="ad">
+  <a href="/admin">← Admin paneli</a>
+  <h1>{{ u.name }} {% if u.is_blocked %}<span class="ad-blocked">BLOKLANIB</span>{% endif %}</h1>
+
+  <section class="ad-card">
+    {% for label, value in [("ID", u.id), ("Telefon", u.phone), ("Mağaza adı", u.shop_name),
+        ("Mağaza linki", "/shop/" ~ (u.shop_slug or u.id)), ("Qeydiyyat", (u.created_at or "")[:10]),
+        ("Çatdırılma", u.delivery_info), ("İş saatları", u.work_hours), ("Haqqında", u.bio)] %}
+    <div class="ad-row"><span class="ad-muted">{{ label }}</span><span>{{ value or "—" }}</span></div>
+    {% endfor %}
+    <div class="ad-row"><span class="ad-muted">Sosial hesablar</span>
+      <span>{% for p in platforms %}{% if u[p ~ "_id"] %}{{ p }} {% endif %}{% endfor %}</span></div>
+  </section>
+
+  {% if not target_is_admin %}
+  <form method="post" action="/admin/users/{{ u.id }}/block/{{ 0 if u.is_blocked else 1 }}"
+        onsubmit="return confirm('Əminsiniz?')">
+    <button class="ad-btn{% if not u.is_blocked %} danger{% endif %}" type="submit">
+      {{ "Blokdan çıxart" if u.is_blocked else "İstifadəçini blokla" }}
+    </button>
+  </form>
+  {% endif %}
+
+  <section class="ad-card">
+    <strong>Məhsullar ({{ products|length }})</strong>
+    {% for p in products %}
+    <div class="ad-row">
+      <div>
+        <a href="/p/{{ p.id }}">{{ p.title }}</a>
+        <div class="ad-muted">
+          {{ (p.price ~ " ₼") if p.price is not none else "qiymət yoxdur" }} ·
+          {{ "stokda" if p.in_stock else "stokda yoxdur" }}
+        </div>
+      </div>
+      <form method="post" action="/admin/users/{{ u.id }}/products/{{ p.id }}/delete"
+            onsubmit="return confirm('Məhsul birdəfəlik silinsin?')">
+        <button class="ad-btn danger" type="submit">Sil</button>
+      </form>
+    </div>
+    {% else %}
+    <p class="ad-muted">Məhsul yoxdur.</p>
+    {% endfor %}
+  </section>
+</div>
+{% endblock %}

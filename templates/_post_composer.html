@@ -1,0 +1,298 @@
+{# Paylaşım bölməsi. social_platform.html daxilində, yalnız hesab bağlı olanda. #}
+<style>
+.pc { display: flex; flex-direction: column; gap: .85rem; }
+.pc h2 { margin: 0; }
+.pc label { font-size: .84rem; color: var(--text-2); }
+.pc input[type=text], .pc input[type=datetime-local], .pc textarea, .pc select {
+  width: 100%; box-sizing: border-box; min-height: 42px; padding: .55rem .7rem; border-radius: 10px;
+  border: 1px solid var(--border); background: var(--bg); color: var(--text); font: 400 1rem var(--font-sans);
+}
+.pc textarea { resize: vertical; }
+.pc .row { display: flex; flex-wrap: wrap; gap: .5rem; align-items: center; }
+.pc .check { display: flex; gap: .45rem; align-items: center; min-height: 32px; }
+.pc .check input { width: 18px; height: 18px; flex-shrink: 0; }
+.pc-item { display: grid; grid-template-columns: 56px minmax(0, 1fr) 36px; gap: .6rem; align-items: center; padding: .55rem; border: 1px solid var(--border); border-radius: 12px; }
+.pc-item input[type=datetime-local] { grid-column: 1 / -1; }
+.pc-thumb { width: 56px; height: 56px; object-fit: cover; border-radius: 8px; background: var(--surface-2); }
+.pc-name { font-size: .8rem; color: var(--text-3); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.pc-x { width: 36px; height: 36px; border-radius: 9px; border: 1px solid var(--border); background: var(--bg); color: var(--text); cursor: pointer; }
+.pc-chip { min-height: 36px; padding: 0 .8rem; border-radius: 999px; border: 1px solid var(--border); background: var(--bg); color: var(--text); font: 500 .8rem var(--font-sans); cursor: pointer; }
+.pc-msg { font-size: .85rem; color: var(--text-2); min-height: 1.2em; margin: 0; }
+.pc-q { border: 1px solid var(--border); border-radius: 12px; padding: .7rem; display: flex; flex-direction: column; gap: .45rem; font-size: .85rem; }
+.pc-q-top { display: flex; justify-content: space-between; gap: .5rem; font-weight: 600; }
+.pc [hidden] { display: none !important; }
+</style>
+
+<section class="sp-card pc" data-platform="{{ platform }}">
+  <h2>Yeni paylaşım</h2>
+  <div class="row">
+    <button type="button" class="sp-btn ghost" id="pcPick">+ {{ "Video seç" if platform == "youtube" else "Şəkil / video seç" }}</button>
+    <input type="file" id="pcFile" hidden multiple
+           accept="{% if platform != 'youtube' %}image/jpeg,image/png,image/webp,{% endif %}video/mp4,video/quicktime,video/webm">
+  </div>
+  <div id="pcItems" class="pc"></div>
+
+  {% if platform != "youtube" %}
+  <label class="check" id="pcTogetherRow" hidden><input type="checkbox" id="pcTogether"> Hamısı bir paylaşımda olsun</label>
+  {% endif %}
+  {% if platform in ["instagram", "facebook"] %}
+  <label class="check"><input type="checkbox" id="pcStory"> Story kimi paylaş</label>
+  {% endif %}
+
+  {% if platform == "youtube" %}
+  <label>Başlıq<input type="text" id="pcTitle" maxlength="100" placeholder="Videonun başlığı"></label>
+  <label>Kim görsün
+    <select id="pcVisibility">
+      <option value="public">Hamı</option>
+      <option value="unlisted">Yalnız linki olanlar</option>
+      <option value="private">Yalnız mən</option>
+    </select>
+  </label>
+  {% endif %}
+
+  <label>{{ "Təsvir" if platform == "youtube" else "Mətn" }}
+    <textarea id="pcCaption" rows="4" maxlength="2200" placeholder="Paylaşımın mətni"></textarea>
+  </label>
+  <div class="row"><button type="button" class="pc-chip" id="pcAi">✦ AI mətn yazsın</button></div>
+
+  {% if platform == "tiktok" %}
+  <label>Kim görsün
+    <select id="pcPrivacy">
+      <option value="PUBLIC_TO_EVERYONE">Hamı</option>
+      <option value="MUTUAL_FOLLOW_FRIENDS">Dostlar</option>
+      <option value="SELF_ONLY">Yalnız mən</option>
+    </select>
+  </label>
+  <div class="row">
+    <label class="check"><input type="checkbox" id="pcComment" checked> Şərh</label>
+    <label class="check"><input type="checkbox" id="pcDuet"> Duet</label>
+    <label class="check"><input type="checkbox" id="pcStitch"> Stitch</label>
+  </div>
+  <label class="check"><input type="checkbox" id="pcConsent"> Videonu yoxlamışam və TikTok-da paylaşılmasını təsdiq edirəm</label>
+  {% endif %}
+
+  <div>
+    <label>Tez seçim (ümumi yaxşı saatlar)</label>
+    <div class="row">
+      <button type="button" class="pc-chip" data-day="0" data-hour="20">Bu gün 20:00</button>
+      <button type="button" class="pc-chip" data-day="1" data-hour="13">Sabah 13:00</button>
+      <button type="button" class="pc-chip" data-day="1" data-hour="20">Sabah 20:00</button>
+    </div>
+  </div>
+
+  <button type="button" class="sp-btn" id="pcSubmit">Növbəyə qoy</button>
+  <p class="pc-msg" id="pcMsg" role="status"></p>
+</section>
+
+<section class="sp-card pc">
+  <h2>Növbə</h2>
+  <div id="pcQueue" class="pc"><p class="pc-msg">Yüklənir…</p></div>
+</section>
+
+<script>
+(() => {
+  const base = "/social/" + {{ platform|tojson }};
+  const $ = (id) => document.getElementById(id);
+  const msg = (text) => { $("pcMsg").textContent = text; };
+  let items = [];   // {file, url, time, fileId}
+  let busy = false;
+
+  // Bakı vaxtı (UTC+4) — datetime-local formatında
+  const baku = (day = 0, hour = null) => {
+    const d = new Date(Date.now() + 4 * 3600e3 + day * 86400e3);
+    if (hour !== null) d.setUTCHours(hour, 0, 0, 0);
+    return d.toISOString().slice(0, 16);
+  };
+  const addDays = (value, n) => new Date(new Date(value + "Z").getTime() + n * 86400e3).toISOString().slice(0, 16);
+  const together = () => $("pcTogether")?.checked && items.length > 1;
+
+  async function api(url, options) {
+    const response = await fetch(url, options);
+    if (response.status === 401) { location.href = "/login"; throw new Error("Daxil olmalısınız."); }
+    const data = await response.json().catch(() => ({}));
+    if (!response.ok) throw new Error(data.error || "Alınmadı, yenidən yoxlayın.");
+    return data;
+  }
+  const post = (url, body) => api(url, { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify(body || {}) });
+
+  function el(tag, props = {}, ...children) {
+    const node = Object.assign(document.createElement(tag), props);
+    node.append(...children);
+    return node;
+  }
+
+  function render() {
+    $("pcItems").replaceChildren(...items.map((item, i) => {
+      const video = item.file.type.startsWith("video");
+      const thumb = el(video ? "video" : "img", { src: item.url, className: "pc-thumb" });
+      if (video) thumb.muted = true;
+      const time = el("input", { type: "datetime-local", value: item.time, min: baku(), hidden: together() && i > 0 });
+      time.setAttribute("aria-label", "Paylaşım vaxtı");
+      time.addEventListener("change", () => { item.time = time.value; });
+      const remove = el("button", { type: "button", className: "pc-x", textContent: "✕", disabled: busy });
+      remove.setAttribute("aria-label", "Faylı çıxart");
+      remove.addEventListener("click", () => { URL.revokeObjectURL(item.url); items.splice(i, 1); render(); });
+      return el("div", { className: "pc-item" }, thumb,
+        el("div", { className: "pc-name", textContent: item.file.name }), remove, time);
+    }));
+    if (items.length > 1 && !together()) {
+      const daily = el("button", { type: "button", className: "pc-chip", textContent: "Hər gün birini paylaş (1-ci vaxtdan)" });
+      daily.addEventListener("click", () => {
+        if (!items[0].time) return msg("Əvvəlcə birinci faylın vaxtını seçin.");
+        items.forEach((item, i) => { item.time = addDays(items[0].time, i); });
+        render();
+      });
+      $("pcItems").append(daily);
+    }
+    if ($("pcTogetherRow")) $("pcTogetherRow").hidden = items.length < 2;
+  }
+
+  // Instagram çox enli və ya çox hündür şəkli qəbul etmir: kəsmədən ağ zolaqla uyğunlaşdırırıq
+  async function fitForInstagram(file) {
+    if (base !== "/social/instagram" || !file.type.startsWith("image")) return file;
+    try {
+      const image = await createImageBitmap(file);
+      const ratio = image.width / image.height;
+      if (ratio >= 0.5625 && ratio <= 1.91) return file;
+      // Sərhəddən bir az içəridə qalırıq ki, yuvarlaqlaşdırma xəta verməsin
+      const target = ratio > 1.91 ? 1.9 : 0.57;
+      const fullWidth = ratio > target ? image.width : image.height * target;
+      const scale = Math.min(1, 1920 / Math.max(fullWidth, fullWidth / target));
+      const canvas = el("canvas", { width: Math.round(fullWidth * scale) });
+      canvas.height = Math.round(canvas.width / target);
+      const ctx = canvas.getContext("2d");
+      ctx.fillStyle = "#fff";
+      ctx.fillRect(0, 0, canvas.width, canvas.height);
+      const w = image.width * scale, h = image.height * scale;
+      ctx.drawImage(image, (canvas.width - w) / 2, (canvas.height - h) / 2, w, h);
+      const blob = await new Promise((resolve) => canvas.toBlob(resolve, "image/jpeg", 0.92));
+      msg("Şəkil Instagram ölçüsünə uyğunlaşdırıldı (ağ zolaq əlavə edildi).");
+      return new File([blob], file.name.replace(/\.\w+$/, "") + ".jpg", { type: "image/jpeg" });
+    } catch (error) {
+      return file;  // oxunmasa olduğu kimi göndəririk, server xətanı göstərəcək
+    }
+  }
+
+  $("pcPick").addEventListener("click", () => $("pcFile").click());
+  $("pcFile").addEventListener("change", async () => {
+    const chosen = [...$("pcFile").files];
+    $("pcFile").value = "";
+    for (const original of chosen) {
+      if (items.length >= 10) { msg("Bir dəfəyə ən çox 10 fayl."); break; }
+      const file = await fitForInstagram(original);
+      items.push({ file, url: URL.createObjectURL(file), time: "", fileId: null });
+    }
+    render();
+  });
+  $("pcTogether")?.addEventListener("change", render);
+
+  document.querySelectorAll("[data-hour]").forEach((chip) => chip.addEventListener("click", () => {
+    if (!items.length) return msg("Əvvəlcə fayl seçin.");
+    const value = baku(+chip.dataset.day, +chip.dataset.hour);
+    // Vaxtı boş olan ilk fayla, hamısı doludursa birinciyə yazılır
+    (items.find((x) => !x.time) || items[0]).time = value;
+    render();
+  }));
+
+  $("pcAi").addEventListener("click", async (event) => {
+    const button = event.currentTarget;
+    button.disabled = true;
+    msg("AI yazır…");
+    try {
+      const data = await post(base + "/caption", { hint: $("pcCaption").value });
+      $("pcCaption").value = data.caption;
+      msg("Mətni yoxlayın, istəsəniz dəyişin.");
+    } catch (error) { msg(error.message); }
+    button.disabled = false;
+  });
+
+  function options() {
+    return {
+      story: $("pcStory")?.checked || false,
+      title: $("pcTitle")?.value || "",
+      visibility: $("pcVisibility")?.value || "",
+      privacy: $("pcPrivacy")?.value || "",
+      comment: $("pcComment")?.checked || false,
+      duet: $("pcDuet")?.checked || false,
+      stitch: $("pcStitch")?.checked || false,
+      consent: $("pcConsent")?.checked || false,
+    };
+  }
+
+  $("pcSubmit").addEventListener("click", async () => {
+    if (busy) return;
+    if (!items.length) return msg("Əvvəlcə fayl seçin.");
+    if (items.some((x, i) => !x.time && !(together() && i > 0))) return msg("Hər paylaşımın vaxtını seçin.");
+    if ($("pcConsent") && !$("pcConsent").checked) return msg("TikTok təsdiq qutusunu işarələyin.");
+    busy = true;
+    $("pcSubmit").disabled = $("pcPick").disabled = true;
+    let done = 0;
+    try {
+      for (const item of items) {
+        if (item.fileId) continue;
+        msg("Yüklənir: " + item.file.name);
+        const form = new FormData();
+        form.append("file", item.file);
+        item.fileId = (await api(base + "/upload", { method: "POST", body: form })).file_id;
+      }
+      const groups = together() ? [items.slice()] : items.map((x) => [x]);
+      for (const group of groups) {
+        msg("Növbəyə qoyulur…");
+        await post(base + "/posts", {
+          file_ids: group.map((x) => x.fileId), caption: $("pcCaption").value,
+          publish_at: group[0].time, options: options(),
+        });
+        // Alınanları siyahıdan çıxarırıq ki, təkrar basanda ikinci dəfə paylaşılmasın
+        group.forEach((x) => URL.revokeObjectURL(x.url));
+        items = items.filter((x) => !group.includes(x));
+        done++;
+      }
+      msg("✓ Növbəyə qoyuldu: " + done);
+    } catch (error) {
+      msg((done ? done + " paylaşım növbəyə qoyuldu. " : "") + error.message);
+    }
+    busy = false;
+    $("pcSubmit").disabled = $("pcPick").disabled = false;
+    render();
+    loadQueue();
+  });
+
+  const STATUS = { scheduled: "Növbədə", publishing: "Paylaşılır", published: "Paylaşıldı", failed: "Alınmadı", partial: "Qismən alındı" };
+
+  async function loadQueue() {
+    const box = $("pcQueue");
+    try {
+      const data = await api(base + "/posts");
+      if (!data.items.length) return box.replaceChildren(el("p", { className: "pc-msg", textContent: "Hələ paylaşım yoxdur." }));
+      box.replaceChildren(...data.items.map((p) => {
+        const card = el("div", { className: "pc-q" },
+          el("div", { className: "pc-q-top" },
+            el("span", { textContent: p.time.replace("T", " ") }),
+            el("span", { textContent: STATUS[p.status] || p.status })),
+          el("div", { textContent: (p.caption || "(mətnsiz)") + " · " + p.files + " fayl" }));
+        if (p.status !== "scheduled") return card;
+        const time = el("input", { type: "datetime-local", value: p.time, min: baku() });
+        time.setAttribute("aria-label", "Yeni vaxt");
+        const save = el("button", { type: "button", className: "pc-chip", textContent: "Vaxtı dəyiş" });
+        const cancel = el("button", { type: "button", className: "pc-chip", textContent: "Ləğv et" });
+        const act = async (url, body) => {
+          save.disabled = cancel.disabled = true;
+          try { await post(url, body); await loadQueue(); msg("✓ Hazırdır."); }
+          catch (error) { alert(error.message); save.disabled = cancel.disabled = false; }
+        };
+        const url = base + "/posts/" + encodeURIComponent(p.id);
+        save.addEventListener("click", () => act(url + "/time", { publish_at: time.value }));
+        cancel.addEventListener("click", () => {
+          const extra = p.others.length ? " Digər platformalarda da ləğv olunacaq." : "";
+          if (confirm("Paylaşım ləğv edilsin?" + extra)) act(url + "/cancel");
+        });
+        card.append(time, el("div", { className: "row" }, save, cancel));
+        return card;
+      }));
+    } catch (error) {
+      box.replaceChildren(el("p", { className: "pc-msg", textContent: error.message }));
+    }
+  }
+  loadQueue();
+})();
+</script>

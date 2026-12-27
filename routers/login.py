@@ -40,6 +40,9 @@ def login_submit(request: Request, phone: str = Form(), password: str = Form()):
     if not verify_password(password, user["password-hash"] if user else None):
         return show_error(request, "Nömrə və ya şifrə yanlışdır!", 401)
 
+    if user.get("is_blocked"):
+        return show_error(request, "Hesabınız bloklanıb.", 403)
+
     response = RedirectResponse("/chat", status_code=303)
     login_user(response, user["id"])
     return response

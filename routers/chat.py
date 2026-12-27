@@ -1,10 +1,13 @@
 """chat.html üçün: çat səhifəsi və mesaj göndərmək. Yalnız daxil olanlar üçün."""
-from fastapi import APIRouter, Form, Request
-from fastapi.responses import PlainTextResponse, RedirectResponse, StreamingResponse
+import os
+
+from fastapi import APIRouter, File, Form, Request, UploadFile
+from fastapi.responses import JSONResponse, PlainTextResponse, RedirectResponse, StreamingResponse
 
 from agent import stream_agent
 from config import templates
 from database import clear_history, get_history, save_message
+from posting import FILE_TYPES, MAX_BYTES, context_for_agent, upload_file
 from security import check_rate, get_user_id
 
 router = APIRouter()
@@ -61,7 +64,8 @@ def send_message(request: Request, message: str = Form()):
         parts = []
         try:
             history = get_history(user_id, limit=10)
-            for piece in stream_agent(user_id, base_url, history, message):
+            agent_message = message + context_for_agent(user_id)
+            for piece in stream_agent(user_id, base_url, history, agent_message):
                 parts.append(piece)
                 yield piece
         except Exception as error:
@@ -82,6 +86,30 @@ def send_message(request: Request, message: str = Form()):
         media_type="text/plain; charset=utf-8",
         headers={"Cache-Control": "no-cache", "X-Accel-Buffering": "no"},
     )
+
+
+@router.post("/chat/upload")
+def upload(request: Request, file: UploadFile = File()):
+    """Paylaşılacaq şəkil və ya video."""
+    user_id = get_user_id(request)
+    if not user_id:
+        return PlainTextResponse("Daxil olmalısınız", status_code=401)
+    if file.content_type not in FILE_TYPES:
+        return PlainTextResponse("Yalnız JPG, PNG, WEBP, MP4, MOV, WEBM", status_code=400)
+    size = file.file.seek(0, os.SEEK_END)
+    file.file.seek(0)
+    if not 0 < size <= MAX_BYTES:
+        return PlainTextResponse("Fayl boşdur və ya 200 MB-dan böyükdür", status_code=400)
+    limited, _ = check_rate(f"upload:{user_id}", [(20, 3600)])
+    if limited:
+        return PlainTextResponse("Çox fayl yüklədiniz, bir az gözləyin", status_code=429)
+    name = os.path.basename(file.filename or "fayl")[:80].replace("[", "(").replace("]", ")")
+    try:
+        item = upload_file(user_id, name, file.content_type, file.file, size)
+    except Exception as error:
+        print("Fayl yüklənmədi:", type(error).__name__)
+        return PlainTextResponse("Fayl yüklənmədi, yenidən yoxlayın", status_code=502)
+    return JSONResponse({"name": item["name"], "type": item["type"]})
 
 
 @router.post("/chat/clear")

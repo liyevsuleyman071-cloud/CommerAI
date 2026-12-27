@@ -1,0 +1,17 @@
+<style>
+.ad { max-width: 60rem; margin: 0 auto; display: flex; flex-direction: column; gap: 1rem; padding-bottom: 1.5rem; }
+.ad h1 { margin: 0; font-size: 1.3rem; }
+.ad a { color: var(--primary); text-decoration: none; }
+.ad-card { background: var(--surface); border: 1px solid var(--border); border-radius: 14px; padding: 1rem; }
+.ad-stats { display: grid; grid-template-columns: repeat(auto-fit, minmax(8rem, 1fr)); gap: .6rem; }
+.ad-stats div { font-size: .8rem; color: var(--text-3); }
+.ad-stats strong { display: block; font-size: 1.4rem; color: var(--text); }
+.ad-search { display: flex; gap: .5rem; }
+.ad-search input { flex: 1; min-width: 0; min-height: 42px; padding: 0 .75rem; border-radius: 10px; border: 1px solid var(--border); background: var(--bg); color: var(--text); font-size: 1rem; }
+.ad-btn { min-height: 40px; padding: 0 1rem; border-radius: 10px; border: 1px solid var(--border); background: var(--bg); color: var(--text); font: 600 .85rem var(--font-sans); cursor: pointer; }
+.ad-btn.danger { color: #dc2626; border-color: rgba(239, 68, 68, .35); }
+.ad-row { display: flex; justify-content: space-between; align-items: center; gap: .75rem; padding: .7rem 0; border-bottom: 1px solid var(--border); font-size: .86rem; overflow-wrap: anywhere; }
+.ad-row:last-child { border-bottom: 0; }
+.ad-muted { color: var(--text-3); font-size: .78rem; }
+.ad-blocked { color: #dc2626; font-weight: 700; font-size: .75rem; }
+</style>

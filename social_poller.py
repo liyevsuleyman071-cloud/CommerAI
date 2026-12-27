@@ -121,7 +121,7 @@ def _poll_account_once(seller: dict, platform: str) -> None:
                         **headers,
                         "Idempotency-Key": str(uuid.uuid4()),
                     },
-                    json={"accountId": account_id, "text": reply_text},
+                    json={"text": reply_text},
                     timeout=15,
                 )
                 r.raise_for_status()

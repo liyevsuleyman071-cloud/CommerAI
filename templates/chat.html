@@ -146,6 +146,13 @@
 
   <div class="chat-input-area">
     <form id="chat-form" class="chat-form">
+            <button id="attach-btn" type="button" class="chat-send-btn" aria-label="Şəkil və ya video əlavə et" title="Şəkil və ya video">
+                <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round">
+                    <path d="M21 11.5l-8.6 8.6a5 5 0 01-7-7l9-9a3.3 3.3 0 014.7 4.7l-9 9a1.7 1.7 0 01-2.4-2.4l8.3-8.3"/>
+                </svg>
+            </button>
+            <input id="file-input" type="file" hidden multiple
+                   accept="image/jpeg,image/png,image/webp,video/mp4,video/quicktime,video/webm">
       <textarea id="chat-input" name="message" rows="1" class="chat-textarea" placeholder="Mesajınızı yazın..." required maxlength="2000"></textarea>
       <button id="send-btn" type="submit" class="chat-send-btn" aria-label="Göndər">
         <svg fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" viewBox="0 0 24 24">
@@ -211,6 +218,31 @@
     box.append(row); scrollDown();
     return { text, spinner };
   }
+
+  const attach = document.getElementById("attach-btn");
+  const fileInput = document.getElementById("file-input");
+  attach.addEventListener("click", () => fileInput.click());
+  fileInput.addEventListener("change", async () => {
+    const files = [...fileInput.files];
+    fileInput.value = "";
+    attach.disabled = button.disabled = busy = true;
+    for (const file of files) {
+      hint.textContent = "Yüklənir: " + file.name + " …";
+      const data = new FormData();
+      data.append("file", file);
+      try {
+        const response = await fetch("/chat/upload", { method: "POST", body: data });
+        if (response.status === 401) { location.href = "/login"; return; }
+        if (!response.ok) throw new Error(await response.text());
+        hint.textContent = "✓ " + file.name + " yükləndi. İndi nə vaxt və harada paylaşım yazın.";
+      } catch (error) {
+        hint.textContent = (error.message && error.message.length < 200) ? error.message : "Yüklənmədi.";
+        break;
+      }
+    }
+    attach.disabled = button.disabled = busy = false;
+    input.focus();
+  });
 
   document.getElementById("clear-btn").addEventListener("click", async (event) => {
     if (busy || !confirm("Bütün söhbət silinsin?")) return;

@@ -12,6 +12,8 @@ from langgraph.graph import START, MessagesState, StateGraph
 from langgraph.prebuilt import ToolNode, tools_condition
 
 from database import get_products, get_user_product, get_user_public
+from posting import make_post_tools
+from posting import make_post_tools
 
 MODEL = os.getenv("GROQ_MODEL", "qwen/qwen3.8-27b")
 FALLBACK_MODEL = os.getenv("GROQ_FALLBACK_MODEL")
@@ -34,6 +36,13 @@ ALƏTLƏR:
 4. get_store_info() — mağaza adı, telefon, mağaza linki, bio, çatdırılma, iş saatları, sosial linklər, məhsul sayı.
 5. read_link(url) — öz məhsulunun /p/{id} linkini və ya xarici sayt linkini oxuyur. Heç nə saxlamır.
 6. web_search(query) — internetdə axtarış (maks 5 nəticə).
+
+PAYLAŞIM:
+- Satıcı çatdakı sancaq düyməsi ilə fayl yükləyir. Fayllar və Bakı vaxtı mesajın sonundakı [Sistem məlumatı] hissəsindədir. Bu hissəni göstərmə.
+- schedule_post bir platforma üçündür: bir neçə platforma və ya vaxt varsa, ayrıca çağır. list_scheduled_posts və cancel_scheduled_post ilə növbəni idarə et.
+- Vaxt və ya platforma deyilməyibsə, soruş. Mətn yoxdursa, qısa mətn təklif edib təsdiq istə.
+- TikTok üçün hamıya açıq paylaşılacağını de və təsdiq al.
+- Yalnız alət ok qaytaranda "növbəyə qoyuldu" de. Növbə həm də /social/{platforma} səhifəsində görünür.
 
 QAYDALAR:
 - Alət adlarını istifadəçiyə göstərmə. Nəticəni təbii dildə Azərbaycanca yekunlaşdır.
@@ -143,7 +152,7 @@ def make_tools(user_id: str, base_url: str):
 
     @tool
     def get_store_info() -> str:
-        """Satıcının mağaza məlumatlarını qaytarır."""
+        """Mağaza sahibinin adını, mağaza adını və digər mağaza məlumatlarını qaytarır."""
         try:
             user = get_user_public(user_id)
         except Exception as e:
@@ -157,7 +166,8 @@ def make_tools(user_id: str, base_url: str):
         slug = user.get("shop_slug") or user_id
         return json.dumps(
             {
-                "name": user.get("name") or "",
+                "owner_name": user.get("name") or "",
+                "shop_name": user.get("shop_name") or "",
                 "phone": user.get("phone") or "",
                 "shop_slug": slug,
                 "shop_url": f"{base_url}/shop/{slug}",
@@ -228,7 +238,8 @@ def make_tools(user_id: str, base_url: str):
         ]
         return json.dumps({"query": q, "results": results}, ensure_ascii=False)
 
-    return [search_my_products, count_my_products, out_of_stock_products, get_store_info, read_link, web_search]
+    return [search_my_products, count_my_products, out_of_stock_products, get_store_info, read_link, web_search,
+            *make_post_tools(user_id)]
 
 
 def make_buyer_tools(user_id: str, base_url: str):
@@ -285,7 +296,7 @@ def make_buyer_tools(user_id: str, base_url: str):
 
     @tool
     def get_store_info() -> str:
-        """Mağazanın adı, telefonu, linki, çatdırılma, iş saatları və haqqında məlumatını qaytarır."""
+        """Mağaza adı (shop_name), sahibin adı (owner_name), telefonu, linki, çatdırılma, iş saatları və haqqında məlumatını qaytarır."""
         try:
             user = get_user_public(user_id)
         except Exception as e:
@@ -295,7 +306,8 @@ def make_buyer_tools(user_id: str, base_url: str):
         slug = user.get("shop_slug") or user_id
         return json.dumps(
             {
-                "name": user.get("name") or "",
+                "owner_name": user.get("name") or "",
+                "shop_name": user.get("shop_name") or "",
                 "phone": user.get("phone") or "",
                 "shop_url": f"{base_url}/shop/{slug}",
                 "bio": user.get("bio") or "",
@@ -349,7 +361,7 @@ def stream_agent(user_id: str, base_url: str, history: list[dict], message: str)
     """Satıcı cavabını hissə-hissə qaytarır."""
     events = get_agent(user_id, base_url, MODEL).stream(
         {"messages": build_messages(history, message)},
-        config={"recursion_limit": 15},
+        config={"recursion_limit": 30},
         stream_mode="messages",
     )
     for chunk, meta in events:
@@ -393,10 +405,23 @@ def ask_buyer_agent(user_id: str, base_url: str, message: str, history: list[dic
     raise last_error
 
 
+OFFTOPIC_MARK = "[KENAR]"
+
+CHAT_RULE = f"""
+Bu, artıq davam edən söhbətdir. Mehriban və səbirli ol.
+Yalnız alıcı açıq-aydın tamam başqa mövzuya keçibsə (siyasət, ev tapşırığı, kod yazdırmaq və s.), yalnız {OFFTOPIC_MARK} yaz.
+Salam, təşəkkür, zarafat, şikayət, narazılıq, "hə", "yox", "bəs o biri?" kimi mesajlar kənar mövzu DEYİL: onlara normal cavab ver.
+Şübhən varsa, {OFFTOPIC_MARK} yazma.
+"""
+
+
 def ask_webhook_agent(user_id: str, base_url: str, message: str,
-                      shop_url: str | None = None, include_link: bool = False) -> str:
-    """Sosial şəbəkə komentar/DM cavabı üçün."""
-    messages = [HumanMessage(content=message)]
+                      shop_url: str | None = None, include_link: bool = False,
+                      history: list[dict] | None = None) -> str:
+    """Sosial şəbəkə komentar/DM cavabı üçün. history verilibsə, davam edən söhbətdir."""
+    messages = build_messages(history or [], message)
+    if history:
+        messages.insert(0, SystemMessage(content=CHAT_RULE))
     last_error = None
     for model_name in dict.fromkeys([MODEL, FALLBACK_MODEL]):
         try:
@@ -405,6 +430,8 @@ def ask_webhook_agent(user_id: str, base_url: str, message: str,
                 config={"recursion_limit": 10},
             )
             answer = str(result["messages"][-1].content).strip()
+            if history and OFFTOPIC_MARK in answer:
+                return OFFTOPIC_MARK
             if include_link and shop_url:
                 answer += f"\n\nBütün məhsullara baxmaq və mağaza AI-ı ilə danışmaq üçün:\n{shop_url}"
             return answer
@@ -414,13 +441,21 @@ def ask_webhook_agent(user_id: str, base_url: str, message: str,
     raise last_error
 
 
-def is_seller_or_product_question(text: str) -> bool:
+def is_seller_or_product_question(text: str, dm: bool = False) -> bool:
     """Komentar və ya DM-in satıcıya/məhsula aid sual olub-olmadığını yoxlayır."""
     prompt = (
         "Aşağıdakı mesaj mağazaya, satıcıya, məhsula, qiymətə, stoka, ölçüyə, rəngə, "
         "çatdırılmaya və ya sifarişə aid sual/maraqdır?\n"
         "Yalnız 'YES' və ya 'NO' yaz. Spam, təkcə emoji və ya mövzudan kənar sözlərə 'NO' yaz."
     )
+    if dm:
+        # Şəxsi mesajda daha yumşaq: yalnız açıq spam və tam kənar mövzu rədd edilir
+        prompt = (
+            "Mağazanın şəxsi mesajlarına bu mesaj gəlib. Cavab vermək lazımdırmı?\n"
+            "Salam, sual, kömək istəyi, şikayət, sifariş, satıcı ilə danışmaq istəyi və qeyri-müəyyən "
+            "mesajlar üçün 'YES' yaz. Yalnız açıq spam, reklam və ya tam kənar mövzu (siyasət, ev "
+            "tapşırığı, kod) üçün 'NO' yaz. Yalnız YES və ya NO yaz."
+        )
     for model_name in dict.fromkeys([FALLBACK_MODEL, MODEL]):
         try:
             llm = ChatGroq(model=model_name, temperature=0, timeout=15, max_retries=0)

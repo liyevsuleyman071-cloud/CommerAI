@@ -4,7 +4,7 @@ import re
 from fastapi import APIRouter, Form, Request
 from fastapi.responses import RedirectResponse
 
-from config import templates
+from config import invalidate_name, templates
 from database import get_user, update_store_info
 from security import get_user_id
 
@@ -59,6 +59,7 @@ def save_store_info(
     work_hours: str = Form(""),
     bio: str = Form(""),
     telegram_url: str = Form(""),
+    shop_name: str = Form(""),
 ):
     user_id = get_user_id(request)
     if not user_id:
@@ -66,6 +67,7 @@ def save_store_info(
 
     # Xəta olarsa, yazılanlar itməsin deyə formaya geri qaytarırıq
     store = {
+        "shop_name": " ".join(shop_name.split())[:60],
         "delivery_info": delivery_info.strip()[:500],
         "work_hours": work_hours.strip()[:200],
         "bio": bio.strip()[:1000],
@@ -78,7 +80,8 @@ def save_store_info(
 
     try:
         update_store_info(user_id, store["delivery_info"], store["work_hours"],
-                          store["bio"], telegram)
+                          store["bio"], telegram, store["shop_name"])
+        invalidate_name(user_id)
     except Exception as error:
         print("Mağaza məlumatları saxlanmadı:", type(error).__name__)
         return _render(request, store, status=500,

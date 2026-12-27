@@ -1,23 +1,16 @@
 """YouTube yorumlarını hər 2 dəqiqədən bir Zernio API v2 ilə yoxlayıb cavablandıran fon taskı."""
 import asyncio
-import os
 import urllib.parse
 import uuid
 
 import httpx
 
 from agent import is_seller_or_product_question
-from config import ZERNIO_API_KEY
-import plans
+from config import SITE_BASE_URL, SOCIAL_POLL_INTERVAL, ZERNIO_API_KEY, ZERNIO_API_V2
 from database import get_sellers_with_social, save_social_message, social_event_exists
 
-ZERNIO_API_V2 = os.getenv("ZERNIO_API_V2", "https://api.zernio.com/v2")
-POLL_INTERVAL_SECONDS = int(os.getenv("SOCIAL_POLL_INTERVAL", "120"))  # 2 dəqiqə
+POLL_INTERVAL_SECONDS = SOCIAL_POLL_INTERVAL
 POLL_PLATFORMS = ("youtube",)
-
-
-def _get_base_url() -> str:
-    return (os.getenv("SITE_BASE_URL") or "").rstrip("/")
 
 
 def _v2_comment_id(account_id: str, post_id: str, raw_comment_id: str) -> str:
@@ -38,7 +31,7 @@ def _poll_account_once(seller: dict, platform: str) -> None:
     if not (account_id and seller_id and ZERNIO_API_KEY):
         return
 
-    base_url = _get_base_url()
+    base_url = SITE_BASE_URL
     slug = seller.get("shop_slug") or seller_id
     shop_url = f"{base_url}/shop/{slug}" if base_url else f"/shop/{slug}"
     headers = {"Authorization": f"Bearer {ZERNIO_API_KEY}"}
@@ -114,8 +107,6 @@ def _poll_account_once(seller: dict, platform: str) -> None:
                 continue
 
             reply_text = f"Salam! Sualınızın cavabı və məhsul məlumatları üçün bu linkə keçid edin:\n{shop_url}"
-            if not plans.has_feature(seller_id, "auto_reply") or not plans.try_use(seller_id, "replies_monthly"):
-                continue
             cid_enc = _v2_comment_id(account_id, post_id, raw_id)
             try:
                 r = httpx.post(
@@ -138,7 +129,6 @@ def _poll_account_once(seller: dict, platform: str) -> None:
                 })
                 print(f"[Poller v2] Cavablandı: {platform} comment={plat_comment_id}")
             except Exception as error:
-                plans.give_back(seller_id, "replies_monthly")
                 print(f"[Poller v2] Cavab xətası ({plat_comment_id}):", type(error).__name__, error)
                 save_social_message({**base_row, "is_relevant": True, "sent_link": False, "status": "failed"})
 

@@ -1,14 +1,13 @@
 """Təhlükəsizlik funksiyaları: şifrə, sessiya cookie-si, cəhd limiti."""
 import hashlib
 import hmac
-import os
 import re
 import time
 
 import bcrypt
 from fastapi import Request
 
-from config import COOKIE_SECURE, SECRET_KEY
+from config import ADMIN_IDS, COOKIE_SECURE, SECRET_KEY
 
 COOKIE_NAME = "commerai_user"
 SESSION_SECONDS = 86400 * 90  # 3 ay
@@ -59,14 +58,13 @@ def login_user(response, user_id):
         COOKIE_NAME,
         f"{data}.{_sign(data)}",
         max_age=SESSION_SECONDS,
-        httponly=True,         # JavaScript cookie-ni oxuya bilməz
-        secure=COOKIE_SECURE,  # yalnız HTTPS
-        samesite="lax",        # başqa saytdan POST ilə göndərilmir
+        httponly=True,
+        secure=COOKIE_SECURE,
+        samesite="lax",
     )
 
 
 # ---------- Admin və blok ----------
-ADMIN_IDS = {x.strip() for x in os.getenv("ADMIN_IDS", "").split(",") if x.strip()}
 _blocked: dict[str, tuple[float, bool]] = {}  # user_id -> (yoxlanma vaxtı, bloklanıb?)
 
 
@@ -100,11 +98,11 @@ def get_user_id(request: Request) -> str | None:
         if int(expires) <= time.time() or _is_blocked(user_id):
             return None
         return user_id
-    except ValueError:  # cookie yoxdur və ya formatı səhvdir
+    except ValueError:
         return None
 
 
-# ---------- Cəhd limiti (şifrəni təxmin etməyə qarşı) ----------
+# ---------- Cəhd limiti ----------
 _attempts: dict[str, list[float]] = {}
 
 
@@ -119,25 +117,16 @@ def too_many_attempts(key: str, limit: int = 5, window: int = 300) -> bool:
     return limited
 
 
-# ---------- Çoxpilləli limit (chat üçün) ----------
 def check_rate(key: str, limits: list[tuple[int, int]]) -> tuple[bool, str]:
-    """
-    Çoxpilləli rate limit.
-    limits: [(limit, window), ...] — hər element (mesaj sayı, saniyə).
-    Bütün limitlər keçərsə → qeyd edir və (False, "") qaytarır.
-    Hər hansı limit dolubsa → (True, reason) qaytarır.
-    reason: "minute" | "hour" | "day" | "other".
-    """
+    """Çoxpilləli rate limit."""
     now = time.time()
     buckets = []
     for limit, window in limits:
         k = f"{key}:{window}"
         recent = [t for t in _attempts.get(k, []) if now - t < window]
         buckets.append((k, recent, limit, window))
-    # Hamısı üçün köhnəlmişləri təmizlə
     for k, recent, _, _ in buckets:
         _attempts[k] = recent
-    # İndi yoxla
     for k, recent, limit, window in buckets:
         if len(recent) >= limit:
             if window <= 60:
@@ -149,7 +138,6 @@ def check_rate(key: str, limits: list[tuple[int, int]]) -> tuple[bool, str]:
             else:
                 reason = "other"
             return True, reason
-    # Hamısı keçdi — indi qeyd et
     for k, recent, _, _ in buckets:
         recent.append(now)
         _attempts[k] = recent

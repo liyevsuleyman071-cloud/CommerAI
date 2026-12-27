@@ -1,16 +1,15 @@
-"""AI agent: LangGraph + Groq. Satıcı, public mağaza və sosial webhook üçün ayrı prompt və alətlər."""
+"""AI agent: LangGraph + provayderdən asılı olmayan AI (config.build_llm). Satıcı, mağaza və sosial webhook üçün."""
 import json
-import os
 import re
 from functools import lru_cache
 
-from groq import APIConnectionError, APIStatusError, APITimeoutError, InternalServerError, RateLimitError
 from langchain_core.messages import AIMessage, AIMessageChunk, HumanMessage, SystemMessage
 from langchain_core.tools import tool
-from langchain_groq import ChatGroq
 from langgraph.graph import START, MessagesState, StateGraph
 from langgraph.prebuilt import ToolNode, tools_condition
 
+from config import AI_MODEL as MODEL
+from config import ai_model_chain, build_llm, is_retryable_ai_error
 from database import (
     create_order,
     create_seller_notification,
@@ -18,33 +17,9 @@ from database import (
     get_user_product,
     get_user_public,
 )
+from social_analyst import analyze_social_performance, find_seller_posts
 
-MODEL = os.getenv("GROQ_MODEL", "qwen/qwen3.8-27b").strip()
-FALLBACK_MODEL = os.getenv("GROQ_FALLBACK_MODEL", "llama-3.1-8b-instant").strip()
-EXTRA_FALLBACK_MODELS = [
-    m.strip() for m in os.getenv("GROQ_FALLBACK_MODELS", "openai/gpt-oss-20b").split(",") if m.strip()
-]
 OFFTOPIC_MARK = "__OFFTOPIC__"
-
-
-def _model_chain(prefer_fast: bool = False) -> list[str]:
-    raw = [FALLBACK_MODEL, *EXTRA_FALLBACK_MODELS, MODEL] if prefer_fast else [MODEL, FALLBACK_MODEL, *EXTRA_FALLBACK_MODELS]
-    return list(dict.fromkeys(m for m in raw if m))
-
-
-def _is_retryable_model_error(err: Exception) -> bool:
-    if isinstance(err, (RateLimitError, APITimeoutError, APIConnectionError, InternalServerError)):
-        return True
-    if isinstance(err, APIStatusError) and getattr(err, "status_code", None) in (404, 429, 500, 502, 503, 504):
-        return True
-    msg = str(err).lower()
-    keywords = (
-        "rate limit", "rate_limit", "429", "quota", "tokens per",
-        "over capacity", "service unavailable", "timeout", "timed out",
-        "decommissioned", "model_not_found", "does not exist",
-    )
-    return any(k in msg for k in keywords)
-
 
 SYSTEM_PROMPT = """
 Sən CommerAI platformasının satıcı köməkçisi AI assistentsən. Azərbaycanca, qısa və aydın cavab ver. Markdown işarələrindən (**, #, `, -) istifadə etmə, sadə mətn yaz.
@@ -56,10 +31,13 @@ ALƏTLƏR:
 4. get_store_info() — mağaza məlumatları.
 5. read_link(url) — öz məhsul linkini və ya xarici linki oxuyur.
 6. web_search(query) — internetdə axtarış.
+7. search_my_social_posts(query, platform, sort_by, days, limit) — satıcının öz video və postlarını dəqiq tapır (açıqlama, baxış, bəyənmə, şərh, aktivlik, link).
+8. social_media_analyst(question, platform, days) — hesablar üzrə tam performans analizi, top/zəif kontentlər, ən yaxşı gün/saat və tövsiyələr.
 
 QAYDALAR:
 - Alət adlarını istifadəçiyə göstərmə.
 - Məhsulun qiyməti yoxdursa "qiymət göstərilməyib", stokda yoxdursa "stokda yoxdur" yaz.
+- Sosial şəbəkə videoları, baxış, bəyənmə, şərh və analiz suallarında mütləq 7 və ya 8-ci aləti çağır, rəqəm uydurma.
 """
 
 BUYER_SYSTEM_PROMPT = """
@@ -98,7 +76,7 @@ def _product_brief(p: dict, base_url: str) -> dict:
 
 
 def make_tools(user_id: str, base_url: str):
-    """Satıcı üçün 6 alət."""
+    """Satıcı üçün 8 alət."""
 
     @tool
     def search_my_products(query: str) -> str:
@@ -225,7 +203,43 @@ def make_tools(user_id: str, base_url: str):
         ]
         return json.dumps({"query": q, "results": results}, ensure_ascii=False)
 
-    return [search_my_products, count_my_products, out_of_stock_products, get_store_info, read_link, web_search]
+    @tool
+    def search_my_social_posts(
+        query: str = "",
+        platform: str = "all",
+        sort_by: str = "recent",
+        days: int = 0,
+        limit: int = 10,
+    ) -> str:
+        """Satıcının öz sosial video/postlarını dəqiq axtarır (Azərbaycan hərflərinə və oxşar sözlərə dözümlü).
+        sort_by: recent | views | reach | likes | comments | shares | engagement."""
+        return json.dumps(
+            find_seller_posts(user_id, query=query, platform=platform, sort_by=sort_by, days=days, limit=limit),
+            ensure_ascii=False,
+        )
+
+    @tool
+    def social_media_analyst(
+        question: str = "Ümumi analiz et",
+        platform: str = "all",
+        days: int = 30,
+    ) -> str:
+        """Satıcının videoları və postları üzrə dəqiq analitika (ümumi baxış, orta aktivlik, top 5, ən zəif 3, ən yaxşı gün/saat) və AI tövsiyəsi verir."""
+        return json.dumps(
+            analyze_social_performance(user_id, question=question, platform=platform, days=days),
+            ensure_ascii=False,
+        )
+
+    return [
+        search_my_products,
+        count_my_products,
+        out_of_stock_products,
+        get_store_info,
+        read_link,
+        web_search,
+        search_my_social_posts,
+        social_media_analyst,
+    ]
 
 
 def make_buyer_tools(user_id: str, base_url: str, platform: str = "shop", sender_id: str = ""):
@@ -363,7 +377,7 @@ def make_buyer_tools(user_id: str, base_url: str, platform: str = "shop", sender
 
 
 def _compile_graph(tools: list, system_prompt: str, model_name: str, temperature: float):
-    llm = ChatGroq(model=model_name, temperature=temperature, timeout=30, max_retries=0).bind_tools(tools)
+    llm = build_llm(model_name=model_name, temperature=temperature, timeout=30, max_retries=0).bind_tools(tools)
 
     def call_model(state: MessagesState):
         reply = llm.invoke([SystemMessage(content=system_prompt)] + state["messages"])
@@ -407,7 +421,7 @@ def build_messages(history: list[dict], message: str) -> list:
 
 def _invoke_with_fallback(graph_builder, messages: list, recursion_limit: int, label: str) -> str:
     last_error = None
-    for model_name in _model_chain():
+    for model_name in ai_model_chain():
         try:
             result = graph_builder(model_name).invoke(
                 {"messages": messages},
@@ -415,7 +429,7 @@ def _invoke_with_fallback(graph_builder, messages: list, recursion_limit: int, l
             )
             return str(result["messages"][-1].content).strip()
         except Exception as e:
-            if not _is_retryable_model_error(e):
+            if not is_retryable_ai_error(e):
                 raise
             print(f"{label} model keçidi ({model_name}): {type(e).__name__}: {e}")
             last_error = e
@@ -425,7 +439,7 @@ def _invoke_with_fallback(graph_builder, messages: list, recursion_limit: int, l
 def stream_agent(user_id: str, base_url: str, history: list[dict], message: str):
     messages = build_messages(history, message)
     last_error = None
-    for model_name in _model_chain():
+    for model_name in ai_model_chain():
         yielded = False
         try:
             events = get_agent(user_id, base_url, model_name).stream(
@@ -444,7 +458,7 @@ def stream_agent(user_id: str, base_url: str, history: list[dict], message: str)
                     yield chunk.content
             return
         except Exception as e:
-            if yielded or not _is_retryable_model_error(e):
+            if yielded or not is_retryable_ai_error(e):
                 raise
             print(f"Stream agent model keçidi ({model_name}): {type(e).__name__}: {e}")
             last_error = e
@@ -496,13 +510,13 @@ def is_seller_or_product_question(text: str) -> bool:
         "çatdırılmaya və ya sifarişə aid sual/maraqdır?\n"
         "Yalnız 'YES' və ya 'NO' yaz. Spam, təkcə emoji və ya mövzudan kənar sözlərə 'NO' yaz."
     )
-    for model_name in _model_chain(prefer_fast=True):
+    for model_name in ai_model_chain(prefer_fast=True):
         try:
-            llm = ChatGroq(model=model_name, temperature=0, timeout=15, max_retries=0)
+            llm = build_llm(model_name=model_name, temperature=0, timeout=15, max_retries=0)
             res = llm.invoke([SystemMessage(content=prompt), HumanMessage(content=text[:500])])
             return str(res.content).strip().upper().startswith("YES")
         except Exception as e:
-            if not _is_retryable_model_error(e):
+            if not is_retryable_ai_error(e):
                 return False
             print(f"Filter model keçidi ({model_name}): {type(e).__name__}: {e}")
     return False

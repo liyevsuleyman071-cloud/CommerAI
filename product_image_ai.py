@@ -2,17 +2,14 @@
 import base64
 import io
 import json
-import os
 import re
 
 from langchain_core.messages import HumanMessage, SystemMessage
-from langchain_groq import ChatGroq
 from PIL import Image
 
-VISION_MODEL = os.getenv(
-    "GROQ_VISION_MODEL",
-    "qwen/qwen3.8-27b",
-)
+from config import AI_VISION_MODEL, build_llm
+
+VISION_MODEL = AI_VISION_MODEL
 
 PROMPT = (
     "Sən onlayn mağaza məhsul səhifəsinin ekran şəklindən məlumat oxuyan köməkçisən. "
@@ -88,7 +85,6 @@ def _prepare_image(data: bytes) -> str:
 
 
 def _extract_bbox_xyxy(data_json: dict, width: int, height: int):
-    """bbox-ı [xmin, ymin, xmax, ymax] 0..1000 kimi qaytarır və ya None."""
     bbox = data_json.get("bbox") or data_json.get("image_bbox")
     if not (isinstance(bbox, list) and len(bbox) == 4):
         return None
@@ -123,7 +119,7 @@ def read_product_screenshot(data: bytes, upload_dir=None) -> dict:
         return {"error": "Şəkil oxunmadı. JPEG/PNG formatında yükləyin."}
 
     try:
-        llm = ChatGroq(model=VISION_MODEL, temperature=0, timeout=45, max_retries=2)
+        llm = build_llm(model_name=VISION_MODEL, temperature=0, timeout=45, max_retries=2)
         reply = llm.invoke([
             SystemMessage(content=PROMPT),
             HumanMessage(content=[
@@ -137,14 +133,11 @@ def read_product_screenshot(data: bytes, upload_dir=None) -> dict:
 
     content = reply.content
     if isinstance(content, list):
-        content = "".join(
-            str(p.get("text") if isinstance(p, dict) else p) for p in content
-        )
+        content = "".join(str(p.get("text") if isinstance(p, dict) else p) for p in content)
     data_json = _parse_json(str(content or ""))
     if not data_json:
         return {"error": "AI cavabı JSON kimi oxunmadı. Yenidən yoxlayın."}
 
-    # Şəklin ölçüsünü alırıq ki, bbox normalizasiya edilsin
     try:
         img = Image.open(io.BytesIO(data))
         width, height = img.size

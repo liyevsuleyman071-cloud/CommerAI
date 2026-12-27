@@ -193,10 +193,6 @@
   <svg fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M20 7l-8-4-8 4m16 0l-8 4m8-4v10l-8 4m0-10L4 7m8 4v10M4 7v10l8 4"/></svg>
   {% elif icon_name == "chat" %}
   <svg fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M8 10h8M8 14h5m7-2a8 8 0 11-3.4-6.6L21 4l-1.4 4.4A7.96 7.96 0 0120 12z"/></svg>
-  {% elif icon_name == "integrations" %}
-  <svg fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M13.828 10.172a4 4 0 00-5.656 0l-4 4a4 4 0 105.656 5.656l1.102-1.101m-.758-4.899a4 4 0 005.656 0l4-4a4 4 0 00-5.656-5.656l-1.1 1.1"/></svg>
-  {% elif icon_name == "profile" %}
-  <svg fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M16 7a4 4 0 11-8 0 4 4 0 018 0zM12 14a7 7 0 00-7 7h14a7 7 0 00-7-7z"/></svg>
   {% elif icon_name == "settings" %}
   <svg fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M10.3 4.3a1 1 0 011.4 0l.7.7a1 1 0 001.1.2l1-.4a1 1 0 011.1.2l.7.7a1 1 0 01.2 1.1l-.4 1a1 1 0 00.2 1.1l.7.7a1 1 0 010 1.4l-.7.7a1 1 0 00-.2 1.1l.4 1a1 1 0 01-.2 1.1l-.7.7a1 1 0 01-1.1.2l-1-.4a1 1 0 00-1.1.2l-.7.7a1 1 0 01-1.4 0l-.7-.7a1 1 0 00-1.1-.2l-1 .4a1 1 0 01-1.1-.2l-.7-.7a1 1 0 01-.2-1.1l.4-1a1 1 0 00-.2-1.1l-.7-.7a1 1 0 010-1.4l.7-.7a1 1 0 00.2-1.1l-.4-1a1 1 0 01.2-1.1l.7-.7a1 1 0 011.1-.2l1 .4a1 1 0 001.1-.2l.7-.7zM12 15a3 3 0 100-6 3 3 0 000 6z"/></svg>
   {% elif icon_name == "login" %}
@@ -225,8 +221,6 @@
       {% if logged_in %}
         {{ top_link("/products", "Məhsullarım") }}
         {{ top_link("/chat", "AI Chat") }}
-        {{ top_link("/social", "İnteqrasiyalar") }}
-        {{ top_link("/profile", "Profil") }}
         {{ top_link("/settings", "Ayarlar") }}
       {% endif %}
       {{ top_link("/about", "Haqqımızda") }}
@@ -243,7 +237,7 @@
           <span class="msg-badge">{{ unread_count if unread_count < 100 else '99+' }}</span>
         {% endif %}
       </a>
-      <a href="/profile" class="user-chip" title="{{ user_name }}">
+      <a href="/settings" class="user-chip" title="{{ user_name }}">
         <span class="user-chip-avatar">{{ user_name[:1]|upper }}</span>
         <span class="user-chip-name">{{ user_name }}</span>
       </a>
@@ -283,8 +277,6 @@
   {% if logged_in %}
     {{ mob_link("/products", "Məhsul", "products") }}
     {{ mob_link("/chat", "Chat", "chat") }}
-    {{ mob_link("/social", "Bağlantı", "integrations") }}
-    {{ mob_link("/profile", "Profil", "profile") }}
     {{ mob_link("/settings", "Ayarlar", "settings") }}
   {% else %}
     {{ mob_link("/login", "Giriş", "login") }}

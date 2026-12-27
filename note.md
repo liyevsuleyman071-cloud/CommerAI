@@ -10,7 +10,7 @@ uvicorn main:app --reload
 
 
 git init
-git add . && git commit -m "yenileme"
+git add . && git commit -m "yenileme2"
 
 git checkout --
 
@@ -24,11 +24,4 @@ git commit -m "CommerAI yeniləməsi2"
 git remote add origin https://github.com/liyevsuleyman071-cloud/CommerAI.git
 git push -u origin main
 
-git init
-git branch -M main
-git add .
-git status
-
-git commit -m "CommerAI yeniləməsi3"
-git push -u origin main
-
+git push --force-with-lease origin main

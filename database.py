@@ -339,10 +339,10 @@ _ADMIN_COLS = ("id,name,shop_name,phone,shop_slug,delivery_info,work_hours,bio,c
 
 def admin_list_users() -> list[dict]:
     return (client().table("users").select(_ADMIN_COLS)
-            .order("created_at", desc=True).limit(1000).execute()).data or []
+            .order("id", desc=True).limit(1000).execute()).data or []
 
 
-def admin_get_user(user_id: str):
+def admin_get_user(user_id: int):
     result = client().table("users").select(_ADMIN_COLS).eq("id", user_id).limit(1).execute()
     return result.data[0] if result.data else None
 
@@ -363,7 +363,291 @@ def admin_count(table: str):
         return "—"
 
 
-def admin_set_blocked(user_id: str, blocked: bool):
+def admin_set_blocked(user_id: int, blocked: bool):
     client().table("users").update({"is_blocked": blocked}).eq("id", user_id).execute()
     from security import forget_block_cache
     forget_block_cache(str(user_id))
+    
+
+# ---------- Sifarişlər, AI qeydləri və bildirişlər ----------
+def create_order(
+    seller_id: str,
+    platform: str,
+    sender_id: str,
+    customer_name: str,
+    customer_phone: str,
+    delivery_address: str,
+    items_text: str,
+    total_price=None,
+    note: str = "",
+) -> dict | None:
+    row = {
+        "seller_id": str(seller_id),
+        "platform": (platform or "shop").lower(),
+        "sender_id": str(sender_id) if sender_id else None,
+        "customer_name": (customer_name or "").strip() or None,
+        "customer_phone": (customer_phone or "").strip() or None,
+        "delivery_address": (delivery_address or "").strip() or None,
+        "items_text": (items_text or "").strip(),
+        "note": (note or "").strip() or None,
+        "status": "new",
+    }
+    if total_price is not None:
+        row["total_price"] = total_price
+    res = client().table("orders").insert(row).execute()
+    return res.data[0] if res.data else None
+
+
+def get_orders(seller_id: str, limit: int = 100) -> list[dict]:
+    res = (
+        client()
+        .table("orders")
+        .select("*")
+        .eq("seller_id", str(seller_id))
+        .order("created_at", desc=True)
+        .limit(limit)
+        .execute()
+    )
+    return res.data or []
+
+
+def update_order_status(seller_id: str, order_id: int, status: str) -> None:
+    if status not in ("new", "confirmed", "delivered", "cancelled"):
+        return
+    (
+        client()
+        .table("orders")
+        .update({"status": status})
+        .eq("id", int(order_id))
+        .eq("seller_id", str(seller_id))
+        .execute()
+    )
+
+
+def create_seller_notification(
+    seller_id: str,
+    title: str,
+    body: str,
+    kind: str = "order",
+    platform: str | None = None,
+    sender_id: str | None = None,
+    order_id: int | None = None,
+) -> None:
+    row = {
+        "seller_id": str(seller_id),
+        "kind": kind if kind in ("order", "ai_note") else "ai_note",
+        "title": (title or "").strip()[:200],
+        "body": (body or "").strip()[:2000],
+        "platform": (platform or "").lower() or None,
+        "sender_id": str(sender_id) if sender_id else None,
+        "order_id": order_id,
+        "is_read": False,
+    }
+    try:
+        client().table("seller_notifications").insert(row).execute()
+    except Exception as error:
+        print("seller_notifications insert xətası:", type(error).__name__, error)
+
+
+def get_seller_notifications(seller_id: str, limit: int = 100) -> list[dict]:
+    try:
+        res = (
+            client()
+            .table("seller_notifications")
+            .select("*")
+            .eq("seller_id", str(seller_id))
+            .order("created_at", desc=True)
+            .limit(limit)
+            .execute()
+        )
+        return res.data or []
+    except Exception as error:
+        print("seller_notifications oxunmadı:", type(error).__name__, error)
+        return []
+
+
+def count_unread_notifications(seller_id: str) -> int:
+    try:
+        res = (
+            client()
+            .table("seller_notifications")
+            .select("id", count="exact")
+            .eq("seller_id", str(seller_id))
+            .eq("is_read", False)
+            .execute()
+        )
+        return res.count or 0
+    except Exception:
+        return 0
+
+
+def mark_notifications_read(seller_id: str) -> None:
+    try:
+        (
+            client()
+            .table("seller_notifications")
+            .update({"is_read": True})
+            .eq("seller_id", str(seller_id))
+            .eq("is_read", False)
+            .execute()
+        )
+    except Exception as error:
+        print("seller_notifications update xətası:", type(error).__name__, error)
+
+
+def get_buyer_conversations(seller_id: str, limit: int = 300) -> list[dict]:
+    """social_messages cədvəlindən alıcı söhbətlərini (platform, sender_id) üzrə qruplaşdırır."""
+    try:
+        rows = get_social_history(seller_id, limit=limit)
+    except Exception as error:
+        print("Alıcı söhbətləri oxunmadı:", type(error).__name__, error)
+        return []
+
+    grouped: dict[tuple[str, str], dict] = {}
+    for row in rows:
+        if row.get("status") == "skipped":
+            continue
+        platform = (row.get("platform") or "sosial").lower()
+        sender_id = str(row.get("sender_id") or row.get("conversation_id") or "alıcı")
+        key = (platform, sender_id)
+        if key not in grouped:
+            grouped[key] = {
+                "key": f"{platform}:{sender_id}",
+                "platform": platform,
+                "sender_id": sender_id,
+                "last_text": row.get("incoming_text") or "",
+                "last_at": row.get("created_at") or "",
+                "messages": [],
+            }
+        grouped[key]["messages"].append({
+            "event_type": row.get("event_type") or "dm",
+            "incoming": row.get("incoming_text") or "",
+            "reply": row.get("reply_text") or "",
+            "channel": row.get("reply_channel") or "",
+            "created_at": row.get("created_at") or "",
+        })
+
+    conversations = []
+    for conv in grouped.values():
+        conv["messages"].reverse()  # köhnədən yeniyə
+        conv["count"] = len(conv["messages"])
+        conversations.append(conv)
+    return conversations
+
+
+# ---------- Açar sözlü şərh -> DM (Comment-to-DM) ----------
+_AZ_TR = str.maketrans("əışçöüğ", "eiscoug")
+
+
+def _norm_kw(text: str) -> str:
+    t = (text or "").lower().replace("\u0307", "").translate(_AZ_TR)
+    return re.sub(r"[^a-z0-9\s]+", " ", t).strip()
+
+
+def find_comment_trigger(seller_id: str, platform: str, text: str, post_id: str = "") -> dict | None:
+    """Şərh mətni satıcının aktiv açar söz qaydasına düşürsə onu qaytarır."""
+    try:
+        rows = (
+            client()
+            .table("comment_triggers")
+            .select("*")
+            .eq("seller_id", str(seller_id))
+            .eq("is_active", True)
+            .execute()
+        ).data or []
+    except Exception as error:
+        print("comment_triggers oxunmadı:", type(error).__name__, error)
+        return None
+
+    clean_text = _norm_kw(text)
+    if not clean_text:
+        return None
+    words = set(clean_text.split())
+    plat = (platform or "").lower()
+
+    # Konkret posta bağlı qaydalar ümumi qaydalardan əvvəl yoxlanır
+    rows.sort(key=lambda r: (0 if r.get("post_id") else 1, -(r.get("id") or 0)))
+
+    for r in rows:
+        r_plat = (r.get("platform") or "all").lower()
+        if r_plat not in ("all", plat):
+            continue
+        r_post = (r.get("post_id") or "").strip()
+        if r_post and r_post != str(post_id or "").strip():
+            continue
+
+        kw = _norm_kw(r.get("keyword") or "")
+        if not kw:
+            continue
+        mode = (r.get("match_mode") or "word").lower()
+
+        if mode == "exact" and clean_text == kw:
+            return r
+        if mode == "contains" and kw in clean_text:
+            return r
+        if mode == "word" and (kw in words or f" {kw} " in f" {clean_text} "):
+            return r
+    return None
+
+def list_comment_triggers(seller_id: str, platform: str | None = None) -> list[dict]:
+    """Satıcının açar sözlü Comment-to-DM qaydalarını qaytarır."""
+    try:
+        rows = (
+            client()
+            .table("comment_triggers")
+            .select("*")
+            .eq("seller_id", str(seller_id))
+            .order("id", desc=True)
+            .execute()
+        ).data or []
+    except Exception as error:
+        print("comment_triggers siyahı xətası:", type(error).__name__, error)
+        return []
+    if not platform:
+        return rows
+    plat = platform.lower()
+    return [r for r in rows if (r.get("platform") or "all").lower() in ("all", plat)]
+
+
+def create_comment_trigger(
+    seller_id: str,
+    platform: str,
+    keyword: str,
+    dm_text: str,
+    match_mode: str = "word",
+    post_id: str = "",
+    public_reply: str = "",
+) -> dict | None:
+    kw = (keyword or "").strip()[:60]
+    msg = (dm_text or "").strip()[:1000]
+    if not (kw and msg):
+        return None
+    mode = (match_mode or "word").lower()
+    if mode not in ("word", "exact", "contains"):
+        mode = "word"
+    plat = (platform or "all").lower()
+    if plat not in ("all", "instagram", "facebook", "tiktok", "youtube"):
+        plat = "all"
+    row = {
+        "seller_id": str(seller_id),
+        "platform": plat,
+        "post_id": (post_id or "").strip()[:120] or None,
+        "keyword": kw,
+        "match_mode": mode,
+        "dm_text": msg,
+        "public_reply": (public_reply or "").strip()[:300] or None,
+        "is_active": True,
+    }
+    res = client().table("comment_triggers").insert(row).execute()
+    return res.data[0] if res.data else None
+
+
+def delete_comment_trigger(seller_id: str, trigger_id: int) -> None:
+    (
+        client()
+        .table("comment_triggers")
+        .delete()
+        .eq("id", int(trigger_id))
+        .eq("seller_id", str(seller_id))
+        .execute()
+    )

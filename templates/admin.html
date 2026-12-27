@@ -4,6 +4,7 @@
 {% block content %}
 <div class="ad">
   <h1>Admin paneli</h1>
+  <a class="ad-card" href="/admin/plans"><strong>Paketlər: qiymət və limitlər →</strong></a>
   <section class="ad-card ad-stats">
     {% for label, value in stats.items() %}<div>{{ label }}<strong>{{ value }}</strong></div>{% endfor %}
   </section>

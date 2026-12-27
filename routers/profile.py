@@ -38,6 +38,13 @@ def _render_profile(request: Request, user_id: str, error: str | None = None, ok
 
 
 @router.get("/profile")
+def old_profile(request: Request):
+    """Köhnə ünvan."""
+    query = request.url.query
+    return RedirectResponse("/settings/profile" + (f"?{query}" if query else ""), status_code=303)
+
+
+@router.get("/settings/profile")
 def profile_page(request: Request):
     user_id = get_user_id(request)
     if not user_id:
@@ -54,11 +61,11 @@ def update_name(request: Request, name: str = Form()):
         return RedirectResponse("/login", status_code=303)
     name = name.strip()
     if not 3 <= len(name) <= 100:
-        return RedirectResponse("/profile?err=name", status_code=303)
+        return RedirectResponse("/settings/profile?err=name", status_code=303)
     try:
         update_user_name(user_id, name)
         invalidate_name(user_id)
     except Exception as error:
         print("Ad yenilənmədi:", type(error).__name__)
-        return RedirectResponse("/profile", status_code=303)
-    return RedirectResponse("/profile?ok=1", status_code=303)
+        return RedirectResponse("/settings/profile", status_code=303)
+    return RedirectResponse("/settings/profile?ok=1", status_code=303)

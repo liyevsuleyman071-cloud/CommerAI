@@ -14,4 +14,9 @@
 .ad-row:last-child { border-bottom: 0; }
 .ad-muted { color: var(--text-3); font-size: .78rem; }
 .ad-blocked { color: #dc2626; font-weight: 700; font-size: .75rem; }
+.ad-form { display: flex; flex-direction: column; gap: .65rem; }
+.ad-form label { display: flex; flex-direction: column; gap: .25rem; font-size: .83rem; color: var(--text-2); }
+.ad-form label.ad-check { flex-direction: row; align-items: center; gap: .5rem; min-height: 30px; }
+.ad-form input:not([type=checkbox]), .ad-form select { min-height: 42px; padding: 0 .7rem; border-radius: 10px; border: 1px solid var(--border); background: var(--bg); color: var(--text); font-size: 1rem; }
+.ad-form input[type=checkbox] { width: 18px; height: 18px; }
 </style>

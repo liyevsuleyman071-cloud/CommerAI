@@ -4,6 +4,7 @@ import re
 from fastapi import APIRouter, Form, Request
 from fastapi.responses import RedirectResponse
 
+import plans
 from config import invalidate_name, templates
 from database import get_user, update_store_info
 from security import get_user_id
@@ -50,6 +51,19 @@ def settings_page(request: Request):
     error = None if store else "Mağaza məlumatları oxunmadı. Səhifəni yeniləyin."
     return _render(request, store, error=error,
                    ok=request.query_params.get("ok") == "1")
+
+
+@router.get("/settings/plan")
+def plan_page(request: Request):
+    user_id = get_user_id(request)
+    if not user_id:
+        return RedirectResponse("/login", status_code=303)
+    return templates.TemplateResponse(
+        request=request, name="plan.html", headers={"Cache-Control": "no-store"},
+        context={"mine": plans.access(user_id), "usage": plans.usage(user_id),
+                 "plans": list(plans.all_plans().values()),
+                 "limit_names": plans.LIMITS, "feature_names": plans.FEATURES},
+    )
 
 
 @router.post("/settings/store")

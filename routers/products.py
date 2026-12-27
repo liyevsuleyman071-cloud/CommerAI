@@ -13,6 +13,7 @@ from database import (create_product, delete_product, get_public_product,
                       get_user_public, update_product, update_product_stock)
 from product_ai import read_product_link
 from product_image_ai import read_product_screenshot
+import plans
 from security import get_user_id, too_many_attempts
 
 router = APIRouter()
@@ -183,6 +184,10 @@ def add_product(
     image_url = image_url.strip()[:1000]
     if image_url and not image_url.startswith(("http://", "https://", "/static/")):
         image_url = ""
+
+    if not plans.can_add_product(user_id):
+        return PlainTextResponse("Paketinizin məhsul limiti dolub. Ayarlar → Paket bölməsinə baxın.",
+                                 status_code=403)
 
     try:
         saved_url = _save_image(image_file) if image_file else None

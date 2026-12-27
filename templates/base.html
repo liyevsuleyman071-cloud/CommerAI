@@ -221,8 +221,6 @@
       {% if logged_in %}
         {{ top_link("/products", "Məhsullarım") }}
         {{ top_link("/chat", "AI Chat") }}
-        {{ top_link("/social", "İnteqrasiyalar") }}
-        {{ top_link("/profile", "Profil") }}
         {{ top_link("/settings", "Ayarlar") }}
       {% endif %}
       {{ top_link("/about", "Haqqımızda") }}
@@ -231,7 +229,7 @@
 
   <div class="app-header-right">
     {% if logged_in %}
-      <a href="/profile" class="user-chip{% if shop_name %} has-shop{% endif %}" title="{{ user_name }}{% if shop_name %} · {{ shop_name }}{% endif %}">
+      <a href="/settings/profile" class="user-chip{% if shop_name %} has-shop{% endif %}" title="{{ user_name }}{% if shop_name %} · {{ shop_name }}{% endif %}">
         <span class="user-chip-avatar">{{ user_name[:1]|upper }}</span>
         <span class="user-chip-name">{{ user_name }}</span>
         {% if shop_name %}<span class="user-chip-shop">{{ shop_name }}</span>{% endif %}
@@ -272,8 +270,6 @@
   {% if logged_in %}
     {{ mob_link("/products", "Məhsul", "products") }}
     {{ mob_link("/chat", "Chat", "chat") }}
-    {{ mob_link("/social", "Bağlantı", "integrations") }}
-    {{ mob_link("/profile", "Profil", "profile") }}
     {{ mob_link("/settings", "Ayarlar", "settings") }}
   {% else %}
     {{ mob_link("/login", "Giriş", "login") }}

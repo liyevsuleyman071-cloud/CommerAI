@@ -5,6 +5,7 @@ from fastapi import APIRouter, HTTPException, Request
 from fastapi.responses import RedirectResponse
 
 import database as db
+import plans
 from config import templates
 from security import get_user_id, is_admin
 
@@ -18,6 +19,53 @@ def require_admin(request: Request) -> str:
     if not user_id or not is_admin(user_id):
         raise HTTPException(status_code=404)
     return user_id
+
+
+@router.get("/admin/plans")
+def admin_plans(request: Request):
+    require_admin(request)
+    return templates.TemplateResponse(
+        request=request, name="admin_plans.html", headers=NO_STORE,
+        context={"plans": list(plans.all_plans().values()), "limit_names": plans.LIMITS,
+                 "feature_names": plans.FEATURES, "ok": request.query_params.get("ok"),
+                 "error": "Saxlanmadı. SQL faylını işlətdiyinizi və ədədləri yoxlayın."
+                 if request.query_params.get("err") else None},
+    )
+
+
+@router.post("/admin/plans/{key}")
+async def admin_save_plan(request: Request, key: str):
+    admin_id = require_admin(request)
+    if key not in plans.PLAN_KEYS:
+        raise HTTPException(status_code=404)
+    form = await request.form()
+    try:
+        name = str(form["name"]).strip()[:40] or key
+        price = round(float(form["price"]), 2)
+        limits = {k: max(-1, int(form[f"limit_{k}"])) for k in plans.LIMITS}
+        if price < 0:
+            raise ValueError
+        plans.save_plan(key, name, price, {k: f"feature_{k}" in form for k in plans.FEATURES}, limits)
+    except Exception as error:
+        print("Paket saxlanmadı:", type(error).__name__)
+        return RedirectResponse("/admin/plans?err=1", status_code=303)
+    print(f"ADMIN {admin_id}: paket {key} dəyişdirildi")
+    return RedirectResponse("/admin/plans?ok=1", status_code=303)
+
+
+@router.post("/admin/users/{target_id}/plan")
+async def admin_user_plan(request: Request, target_id: UUID):
+    admin_id = require_admin(request)
+    form = await request.form()
+    plan = str(form.get("plan", ""))
+    if plan not in plans.PLAN_KEYS:
+        raise HTTPException(status_code=400)
+    # "on"/"off" paketi üstələyir, boş isə paketə görədir
+    overrides = {k: form[f"feature_{k}"] == "on" for k in plans.FEATURES
+                 if form.get(f"feature_{k}") in ("on", "off")}
+    plans.set_user_plan(str(target_id), plan, overrides)
+    print(f"ADMIN {admin_id}: {target_id} paket={plan} istisnalar={overrides}")
+    return RedirectResponse(f"/admin/users/{target_id}?ok=1", status_code=303)
 
 
 @router.get("/admin")
@@ -52,7 +100,10 @@ def admin_user(request: Request, target_id: UUID):
     return templates.TemplateResponse(
         request=request, name="admin_user.html", headers=NO_STORE,
         context={"u": target, "products": db.get_products(str(target_id), limit=500),
-                 "platforms": db.ADMIN_PLATFORMS, "target_is_admin": is_admin(str(target_id))},
+                 "platforms": db.ADMIN_PLATFORMS, "target_is_admin": is_admin(str(target_id)),
+                 "mine": plans.access(str(target_id)), "plans": plans.all_plans(),
+                 "usage": plans.usage(str(target_id)), "feature_names": plans.FEATURES,
+                 "ok": request.query_params.get("ok")},
     )
 
 

@@ -8,6 +8,7 @@ import httpx
 
 from agent import is_seller_or_product_question
 from config import ZERNIO_API_KEY
+import plans
 from database import get_sellers_with_social, save_social_message, social_event_exists
 
 ZERNIO_API_V2 = os.getenv("ZERNIO_API_V2", "https://api.zernio.com/v2")
@@ -113,6 +114,8 @@ def _poll_account_once(seller: dict, platform: str) -> None:
                 continue
 
             reply_text = f"Salam! Sualınızın cavabı və məhsul məlumatları üçün bu linkə keçid edin:\n{shop_url}"
+            if not plans.has_feature(seller_id, "auto_reply") or not plans.try_use(seller_id, "replies_monthly"):
+                continue
             cid_enc = _v2_comment_id(account_id, post_id, raw_id)
             try:
                 r = httpx.post(
@@ -135,6 +138,7 @@ def _poll_account_once(seller: dict, platform: str) -> None:
                 })
                 print(f"[Poller v2] Cavablandı: {platform} comment={plat_comment_id}")
             except Exception as error:
+                plans.give_back(seller_id, "replies_monthly")
                 print(f"[Poller v2] Cavab xətası ({plat_comment_id}):", type(error).__name__, error)
                 save_social_message({**base_row, "is_relevant": True, "sent_link": False, "status": "failed"})
 

@@ -1,0 +1,25 @@
+{% extends "base.html" %}
+{% block title %}CommerAI: Admin · Paketlər{% endblock %}
+{% block head %}{% include "_admin_style.html" %}{% endblock %}
+{% block content %}
+<div class="ad">
+  <a href="/admin">← Admin paneli</a>
+  <h1>Paketlər</h1>
+  {% if ok %}<div class="ad-card">✓ Yadda saxlanıldı.</div>{% endif %}
+  {% if error %}<div class="ad-card" role="alert">{{ error }}</div>{% endif %}
+  <p class="ad-muted">Limitdə -1 = limitsiz, 0 = bağlı. Dəyişiklik dərhal qüvvəyə minir.</p>
+  {% for plan in plans %}
+  <form class="ad-card ad-form" method="post" action="/admin/plans/{{ plan.key }}">
+    <label>Ad<input name="name" value="{{ plan.name }}" maxlength="40" required></label>
+    <label>Qiymət (₼ / ay)<input name="price" type="number" step="0.01" min="0" value="{{ plan.price }}" required></label>
+    {% for key, meta in limit_names.items() %}
+    <label>{{ meta[0] }}<input name="limit_{{ key }}" type="number" min="-1" value="{{ plan.limits[key] }}" required></label>
+    {% endfor %}
+    {% for key, label in feature_names.items() %}
+    <label class="ad-check"><input type="checkbox" name="feature_{{ key }}" {% if plan.features[key] %}checked{% endif %}> {{ label }}</label>
+    {% endfor %}
+    <button class="ad-btn" type="submit">Yadda saxla</button>
+  </form>
+  {% endfor %}
+</div>
+{% endblock %}

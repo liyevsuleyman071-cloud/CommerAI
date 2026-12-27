@@ -5,6 +5,7 @@ from fastapi import APIRouter, File, Request, UploadFile
 from fastapi.responses import JSONResponse
 from pydantic import BaseModel
 
+import plans
 import posting
 from security import check_rate, get_user_id
 
@@ -98,5 +99,7 @@ def caption(request: Request, platform: str, data: Hint):
     def action(user_id):
         if not data.hint.strip():
             raise posting.PostError("Əvvəlcə mətn qutusuna qısa fikir yazın (məs: yeni çanta, 25 AZN).")
+        if not plans.try_use(user_id, "chat_daily"):
+            raise posting.PostError("Bugünkü AI limitiniz dolub.")
         return {"caption": posting.ai_caption(platform, data.hint)}
     return _run(request, platform, action, ("caption", 20))

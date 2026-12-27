@@ -1,8 +1,9 @@
-{% extends "base.html" %}
+{% extends "settings_layout.html" %}
 {% from "_social_icons.html" import icon %}
 {% block title %}CommerAI: İnteqrasiyalar{% endblock %}
 
 {% block head %}
+{{ super() }}
 <style>
 .so-page {
   max-width: 60rem;
@@ -124,7 +125,7 @@
 </style>
 {% endblock %}
 
-{% block content %}
+{% block settings_content %}
 {% set on_count = connected_count if connected_count is defined else (platforms.values() | select | list | length) %}
 {% set all_count = total_count if total_count is defined else 4 %}
 

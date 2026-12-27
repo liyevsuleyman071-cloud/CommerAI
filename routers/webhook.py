@@ -11,6 +11,7 @@ from fastapi import APIRouter, Request
 from fastapi.responses import JSONResponse
 from groq import RateLimitError
 
+import plans
 from agent import OFFTOPIC_MARK, ask_webhook_agent, is_seller_or_product_question
 from config import ZERNIO_API_KEY
 from database import (
@@ -222,6 +223,10 @@ async def social_webhook(request: Request):
         "incoming_text": text,
     }
 
+    if not plans.has_feature(seller_id, "auto_reply"):
+        save_social_message({**base_row, "is_relevant": False, "sent_link": False, "status": "skipped"})
+        return {"ok": True, "skipped": "feature_off"}
+
     # Alıcı ilə DM söhbəti davam edirsə, söz yoxlaması edilmir
     chat = []
     if event_type == "dm":
@@ -242,6 +247,10 @@ async def social_webhook(request: Request):
 
     is_relevant = True
     is_public_comment = event_type == "comment" and platform in PUBLIC_REPLY_PLATFORMS
+
+    if not plans.try_use(seller_id, "replies_monthly"):
+        save_social_message({**base_row, "is_relevant": True, "sent_link": False, "status": "skipped"})
+        return {"ok": True, "skipped": "limit"}
 
     try:
         if wants_owner:
@@ -284,9 +293,11 @@ async def social_webhook(request: Request):
             "status": "replied",
         })
     except RateLimitError:
+        plans.give_back(seller_id, "replies_monthly")
         save_social_message({**base_row, "is_relevant": True, "sent_link": False, "status": "failed"})
         return JSONResponse({"ok": False, "error": "rate_limit"}, status_code=429)
     except Exception as error:
+        plans.give_back(seller_id, "replies_monthly")
         print("Webhook v2 xətası:", type(error).__name__, error)
         save_social_message({**base_row, "is_relevant": True, "sent_link": False, "status": "failed"})
         return JSONResponse({"ok": False, "error": "send_failed"}, status_code=500)

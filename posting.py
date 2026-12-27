@@ -14,6 +14,7 @@ from langchain_core.tools import tool
 from langchain_groq import ChatGroq
 from PIL import Image, ImageOps
 
+import plans
 from config import ZERNIO_API_KEY
 from database import get_user
 
@@ -203,8 +204,16 @@ def create_post(user_id: str, platform: str, file_ids: list[str], caption: str,
             "mediaItems": [{"type": f["type"], "url": f["url"]} for f in files]}
     # Eyni sorğu 10 dəqiqə içində təkrarlansa ikinci post yaranmır
     seed = f"{user_id}|{_cancels.get(user_id, 0)}|{int(time.time()) // 600}|{json.dumps(body, sort_keys=True)}"
-    return _call("POST", "/posts", json=body,
-                 headers={"Idempotency-Key": str(uuid.uuid5(uuid.NAMESPACE_URL, seed))})
+    if not plans.has_feature(user_id, "posting"):
+        raise PostError("Sizin paketdə planlı paylaşım bağlıdır.")
+    if not plans.try_use(user_id, "posts_monthly"):
+        raise PostError("Bu ayın paylaşım limiti dolub.")
+    try:
+        return _call("POST", "/posts", json=body,
+                     headers={"Idempotency-Key": str(uuid.uuid5(uuid.NAMESPACE_URL, seed))})
+    except PostError:
+        plans.give_back(user_id, "posts_monthly")
+        raise
 
 
 def _profile_id(user_id: str) -> str | None:

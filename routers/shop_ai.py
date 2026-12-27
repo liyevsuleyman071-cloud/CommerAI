@@ -4,6 +4,7 @@ from fastapi.responses import JSONResponse
 from groq import RateLimitError
 from pydantic import BaseModel, Field
 
+import plans
 from agent import ask_buyer_agent
 from database import get_user_by_slug
 from security import too_many_attempts
@@ -24,6 +25,10 @@ def shop_chat(request: Request, slug: str, body: ShopChatBody):
     seller = get_user_by_slug(slug)
     if not seller:
         return JSONResponse({"error": "Mağaza tapılmadı."}, status_code=404)
+
+    if not plans.has_feature(seller["id"], "shop_ai") or not plans.try_use(seller["id"], "replies_monthly"):
+        return JSONResponse({"error": "AI köməkçi hazırda əlçatan deyil. Satıcıya birbaşa yazın."},
+                            status_code=403)
 
     base_url = str(request.base_url).rstrip("/")
     try:

@@ -16,6 +16,36 @@
       <span>{% for p in platforms %}{% if u[p ~ "_id"] %}{{ p }} {% endif %}{% endfor %}</span></div>
   </section>
 
+  {% if ok %}<div class="ad-card">✓ Yadda saxlanıldı.</div>{% endif %}
+  <form class="ad-card ad-form" method="post" action="/admin/users/{{ u.id }}/plan">
+    <strong>Paket və funksiyalar</strong>
+    <label>Paket
+      <select name="plan">
+        {% for key, plan in plans.items() %}
+        <option value="{{ key }}" {% if key == mine.plan.key %}selected{% endif %}>{{ plan.name }} ({{ plan.price }} ₼)</option>
+        {% endfor %}
+      </select>
+    </label>
+    {% for key, label in feature_names.items() %}
+    <label>{{ label }}
+      <select name="feature_{{ key }}">
+        <option value="">Paketə görə</option>
+        <option value="on" {% if key in mine.overrides and mine.overrides[key] %}selected{% endif %}>Açıq</option>
+        <option value="off" {% if key in mine.overrides and not mine.overrides[key] %}selected{% endif %}>Bağlı</option>
+      </select>
+    </label>
+    {% endfor %}
+    <button class="ad-btn" type="submit">Yadda saxla</button>
+  </form>
+
+  <section class="ad-card">
+    <strong>İstifadə</strong>
+    {% for item in usage %}
+    <div class="ad-row"><span class="ad-muted">{{ item.label }}</span>
+      <span>{{ item.used }} / {{ "limitsiz" if item.limit < 0 else item.limit }}</span></div>
+    {% endfor %}
+  </section>
+
   {% if not target_is_admin %}
   <form method="post" action="/admin/users/{{ u.id }}/block/{{ 0 if u.is_blocked else 1 }}"
         onsubmit="return confirm('Əminsiniz?')">

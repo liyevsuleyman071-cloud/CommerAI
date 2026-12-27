@@ -1,0 +1,28 @@
+{% extends "base.html" %}
+{# Ayarlar qabığı: kompüterdə yan menyu, telefonda yuxarıda sürüşən sıra #}
+{% block head %}
+<style>
+.sl { max-width: 72rem; margin: 0 auto; display: grid; gap: .9rem; grid-template-columns: minmax(0, 1fr); }
+.sl-nav { display: grid; grid-template-columns: 1fr 1fr; gap: .35rem; }
+.sl-nav a { display: block; text-align: center; padding: .6rem .85rem; border-radius: 10px; font-size: .88rem; font-weight: 600; color: var(--text-2); text-decoration: none; border: 1px solid var(--border); background: var(--surface); }
+.sl-nav a.active { background: var(--primary); border-color: var(--primary); color: #fff; }
+.sl-main { min-width: 0; }
+@media (min-width: 900px) {
+  .sl { grid-template-columns: 210px minmax(0, 1fr); align-items: start; gap: 1.25rem; }
+  .sl-nav { grid-template-columns: 1fr; position: sticky; top: 1rem; }
+  .sl-nav a { text-align: left; }
+}
+</style>
+{% endblock %}
+
+{% block content %}
+<div class="sl">
+  <nav class="sl-nav" aria-label="Ayarlar bölmələri">
+    {% for href, label in [("/settings/profile", "Profil"), ("/settings", "Mağaza və rəng"),
+                           ("/settings/integrations", "İnteqrasiyalar"), ("/settings/plan", "Paket")] %}
+    <a href="{{ href }}"{% if request.url.path == href %} class="active" aria-current="page"{% endif %}>{{ label }}</a>
+    {% endfor %}
+  </nav>
+  <div class="sl-main">{% block settings_content %}{% endblock %}</div>
+</div>
+{% endblock %}

@@ -9,6 +9,7 @@ from fastapi.responses import RedirectResponse
 
 from config import ZERNIO_API_KEY, templates
 from database import get_social_history, get_user, update_zernio_connection
+import plans
 from security import get_user_id, too_many_attempts
 
 router = APIRouter()
@@ -20,6 +21,7 @@ _METRICS_CACHE: dict[str, tuple[float, dict]] = {}
 _METRICS_TTL = 300  # 5 dəqiqə
 
 ERRORS = {
+    "plan": "Sizin paketdə sosial hesab qoşmaq bağlıdır.",
     "no_api_key": "Sosial hesab bağlantısı hələ qurulmayıb.",
     "connect_failed": "Bağlantı başladıla bilmədi. Bir az sonra yenidən yoxlayın.",
     "disconnect_failed": "Hesab ayrıla bilmədi. Bir az sonra yenidən yoxlayın.",
@@ -179,6 +181,13 @@ def _back(platform: str | None, query: str) -> RedirectResponse:
 
 
 @router.get("/social")
+def old_social(request: Request):
+    """Köhnə ünvan (Zernio callback-dən sonrakı yönləndirmələr də bura gəlir)."""
+    query = request.url.query
+    return RedirectResponse("/settings/integrations" + (f"?{query}" if query else ""), status_code=303)
+
+
+@router.get("/settings/integrations")
 def social_dashboard(request: Request):
     user_id = get_user_id(request)
     if not user_id:
@@ -250,6 +259,8 @@ def connect_platform(request: Request, platform: str):
         return RedirectResponse("/login", status_code=303)
     if platform not in PLATFORMS:
         return RedirectResponse("/social", status_code=303)
+    if not plans.has_feature(user_id, "social"):
+        return _back(platform, "err=plan")
     if not ZERNIO_API_KEY:
         return _back(platform, "err=no_api_key")
     if too_many_attempts(f"social:{user_id}", limit=10, window=300):

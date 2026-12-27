@@ -4,6 +4,7 @@ import os
 from fastapi import APIRouter, File, Form, Request, UploadFile
 from fastapi.responses import JSONResponse, PlainTextResponse, RedirectResponse, StreamingResponse
 
+import plans
 from agent import stream_agent
 from config import templates
 from database import clear_history, get_history, save_message
@@ -57,6 +58,12 @@ def send_message(request: Request, message: str = Form()):
             LIMIT_MESSAGES.get(reason, "Çox mesaj göndərdiniz."),
             status_code=429,
         )
+
+    if not plans.has_feature(user_id, "chat"):
+        return PlainTextResponse("Sizin paketdə AI köməkçi bağlıdır.", status_code=403)
+    if not plans.try_use(user_id, "chat_daily"):
+        return PlainTextResponse("Bugünkü AI mesaj limitiniz dolub. Ayarlar → Paket bölməsinə baxın.",
+                                 status_code=429)
 
     base_url = str(request.base_url).rstrip("/")
 

@@ -29,6 +29,6 @@ git branch -M main
 git add .
 git status
 
-git commit -m "CommerAI yeniləməsi2"
+git commit -m "CommerAI yeniləməsi3"
 git push -u origin main
 

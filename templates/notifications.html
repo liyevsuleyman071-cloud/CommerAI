@@ -1,131 +1,82 @@
 {% extends "base.html" %}
-{% block title %}CommerAI: Mesajlar və AI qeydləri{% endblock %}
+{% block title %}CommerAI: Bildirişlər{% endblock %}
 
 {% block head %}
 <style>
-.nt-wrap { display: flex; flex-direction: column; gap: 1.25rem; }
-.nt-head { display: flex; align-items: center; justify-content: space-between; gap: 1rem; flex-wrap: wrap; }
-.nt-head h1 { margin: 0; font-size: 1.35rem; color: var(--text); }
-.nt-sub { margin: .2rem 0 0; font-size: .88rem; color: var(--text-2); }
-
-.nt-card {
-  background: var(--surface); border: 1px solid var(--border);
-  border-radius: 14px; overflow: hidden;
-}
-.nt-card-head {
-  padding: .9rem 1.15rem; border-bottom: 1px solid var(--border);
-  display: flex; align-items: center; justify-content: space-between; gap: .75rem;
-}
-.nt-card-head h2 { margin: 0; font-size: 1rem; color: var(--text); }
-.nt-count {
-  font-size: .75rem; font-weight: 600; color: var(--text-2);
-  background: var(--surface-2); padding: .18rem .55rem; border-radius: 999px;
-}
-
-.nt-list { display: flex; flex-direction: column; }
-.nt-item {
-  padding: .95rem 1.15rem; border-bottom: 1px solid var(--border);
-  display: flex; flex-direction: column; gap: .35rem;
-}
-.nt-item:last-child { border-bottom: none; }
-.nt-item.unread { background: var(--primary-soft); }
-
-.nt-row { display: flex; align-items: center; justify-content: space-between; gap: .6rem; flex-wrap: wrap; }
-.nt-title { font-weight: 600; font-size: .92rem; color: var(--text); display: inline-flex; align-items: center; gap: .45rem; }
-.nt-badge {
-  font-size: .68rem; font-weight: 700; text-transform: uppercase; letter-spacing: .03em;
-  padding: .15rem .45rem; border-radius: 6px; background: var(--surface-2); color: var(--text-2);
-}
-.nt-badge.order { background: var(--primary-soft-2); color: var(--primary); }
-.nt-time { font-size: .75rem; color: var(--text-3); }
-.nt-body { margin: 0; font-size: .88rem; color: var(--text-2); white-space: pre-wrap; line-height: 1.5; }
-
-.nt-order-actions { display: flex; align-items: center; gap: .5rem; margin-top: .35rem; flex-wrap: wrap; }
-.nt-select {
-  padding: .35rem .6rem; border-radius: 8px; border: 1px solid var(--border);
-  background: var(--bg); color: var(--text); font: 500 .8rem var(--font-sans);
-}
-.nt-save-btn {
-  padding: .36rem .75rem; border-radius: 8px; border: none;
-  background: var(--primary); color: #fff; font: 600 .78rem var(--font-sans); cursor: pointer;
-}
-.nt-save-btn:hover { background: var(--primary-dark); }
-
-.nt-empty { padding: 1.8rem 1.15rem; text-align: center; color: var(--text-3); font-size: .9rem; }
+.nt { max-width: 40rem; margin: 0 auto; display: flex; flex-direction: column; gap: .75rem; }
+.nt h1 { margin: 0; font-size: 1.35rem; }
+.nt-tabs { display: grid; grid-template-columns: 1fr 1fr; gap: .35rem; }
+.nt-tabs a { text-align: center; padding: .6rem; border-radius: 10px; border: 1px solid var(--border); background: var(--surface); color: var(--text-2); text-decoration: none; font-weight: 600; font-size: .9rem; }
+.nt-tabs a.active { background: var(--primary); border-color: var(--primary); color: #fff; }
+.nt-item { background: var(--surface); border: 1px solid var(--border); border-radius: 12px; padding: .85rem 1rem; display: flex; flex-direction: column; gap: .4rem; }
+.nt-item.unread { border-color: var(--primary); }
+.nt-top { display: flex; justify-content: space-between; gap: .6rem; font-size: .92rem; }
+.nt-time { color: var(--text-3); font-size: .75rem; white-space: nowrap; }
+.nt-body { margin: 0; font-size: .88rem; color: var(--text-2); white-space: pre-line; overflow-wrap: anywhere; }
+.nt-actions { display: flex; justify-content: space-between; align-items: center; gap: .5rem; }
+.nt-actions form { margin: 0; }
+.nt-select, .nt-btn { min-height: 38px; border-radius: 9px; border: 1px solid var(--border); background: var(--bg); color: var(--text); font: 500 .85rem var(--font-sans); padding: 0 .75rem; }
+.nt-btn { cursor: pointer; }
+.nt-btn.del { color: #ef4444; margin-left: auto; }
+.nt-empty { text-align: center; color: var(--text-3); padding: 2rem 1rem; }
 </style>
 {% endblock %}
 
 {% block content %}
-<div class="nt-wrap">
-  <div class="nt-head">
-    <div>
-      <h1>Mesajlar və AI qeydləri</h1>
-      <p class="nt-sub">Sosial şəbəkələrdən və mağaza çatından gələn sifarişlər və qeydlər.</p>
-    </div>
-  </div>
+<div class="nt">
+  <h1>Bildirişlər</h1>
+  <nav class="nt-tabs">
+    <a href="/notifications?tab=orders"{% if tab == 'orders' %} class="active"{% endif %}>Sifarişlər ({{ orders|length }})</a>
+    <a href="/notifications?tab=notes"{% if tab == 'notes' %} class="active"{% endif %}>Qeydlər ({{ notes|length }})</a>
+  </nav>
+  {% if error %}<div class="nt-item" role="alert">Əməliyyat alınmadı, yenidən yoxlayın.</div>{% endif %}
 
-  <section class="nt-card">
-    <div class="nt-card-head">
-      <h2>Bildirişlər və AI qeydləri</h2>
-      <span class="nt-count">{{ notes|length }}</span>
-    </div>
+  {% if tab == 'orders' %}
+    {% for o in orders %}
+    <article class="nt-item">
+      <div class="nt-top">
+        <strong>{{ o.items_text }}</strong>
+        <span class="nt-time">{{ (o.created_at or '')[:16].replace('T', ' ') }}</span>
+      </div>
+      <p class="nt-body">{{ [o.customer_name, o.customer_phone, o.delivery_address, o.note]|select|join("\n") }}</p>
+      <div class="nt-actions">
+        <form method="POST" action="/notifications/orders/{{ o.id }}/status">
+          <select name="status" class="nt-select" aria-label="Status" onchange="this.form.submit()">
+            {% for value, label in [('new','Yeni'), ('confirmed','Təsdiqləndi'), ('delivered','Çatdırıldı'), ('cancelled','Ləğv edildi')] %}
+            <option value="{{ value }}"{% if o.status == value %} selected{% endif %}>{{ label }}</option>
+            {% endfor %}
+          </select>
+        </form>
+        <form method="POST" action="/notifications/orders/{{ o.id }}/delete" onsubmit="return confirm('Sifariş silinsin?')">
+          <button class="nt-btn del" type="submit">Sil</button>
+        </form>
+      </div>
+    </article>
+    {% else %}
+    <div class="nt-empty">Hələ sifariş yoxdur.</div>
+    {% endfor %}
+  {% else %}
+    {% for n in notes %}
+    <article class="nt-item{% if not n.is_read %} unread{% endif %}">
+      <div class="nt-top">
+        <strong>{{ n.title }}</strong>
+        <span class="nt-time">{{ (n.created_at or '')[:16].replace('T', ' ') }}</span>
+      </div>
+      <p class="nt-body">{{ n.body }}</p>
+      <div class="nt-actions">
+        <form method="POST" action="/notifications/notes/{{ n.id }}/delete" style="margin-left:auto">
+          <button class="nt-btn del" type="submit">Sil</button>
+        </form>
+      </div>
+    </article>
+    {% else %}
+    <div class="nt-empty">Qeyd yoxdur.</div>
+    {% endfor %}
     {% if notes %}
-      <div class="nt-list">
-        {% for n in notes %}
-          <article class="nt-item{% if not n.is_read %} unread{% endif %}">
-            <div class="nt-row">
-              <span class="nt-title">
-                <span class="nt-badge{% if n.kind == 'order' %} order{% endif %}">
-                  {% if n.kind == 'order' %}Sifariş{% else %}AI qeydi{% endif %}
-                </span>
-                {{ n.title }}
-              </span>
-              <span class="nt-time">{{ (n.created_at or '')[:16].replace('T', ' ') }}</span>
-            </div>
-            <p class="nt-body">{{ n.body }}</p>
-          </article>
-        {% endfor %}
-      </div>
-    {% else %}
-      <div class="nt-empty">Hələ yeni bildiriş və ya AI qeydi yoxdur.</div>
+    <form method="POST" action="/notifications/notes/clear" onsubmit="return confirm('Bütün qeydlər silinsin?')">
+      <button class="nt-btn del" type="submit">Hamısını sil</button>
+    </form>
     {% endif %}
-  </section>
-
-  <section id="orders" class="nt-card">
-    <div class="nt-card-head">
-      <h2>Qəbul edilən sifarişlər</h2>
-      <span class="nt-count">{{ orders|length }}</span>
-    </div>
-    {% if orders %}
-      <div class="nt-list">
-        {% for o in orders %}
-          <article class="nt-item">
-            <div class="nt-row">
-              <span class="nt-title">
-                <span class="nt-badge order">{{ (o.platform or 'shop')|upper }}</span>
-                #{{ o.id }} — {{ o.customer_name or 'Alıcı' }}
-              </span>
-              <span class="nt-time">{{ (o.created_at or '')[:16].replace('T', ' ') }}</span>
-            </div>
-            <p class="nt-body">Məhsul: {{ o.items_text }}{% if o.customer_phone %}
-Telefon: {{ o.customer_phone }}{% endif %}{% if o.delivery_address %}
-Ünvan: {{ o.delivery_address }}{% endif %}{% if o.note %}
-Qeyd: {{ o.note }}{% endif %}</p>
-            <form method="POST" action="/notifications/orders/{{ o.id }}/status" class="nt-order-actions">
-              <select name="status" class="nt-select" aria-label="Status">
-                <option value="new"{% if o.status == 'new' %} selected{% endif %}>Yeni</option>
-                <option value="confirmed"{% if o.status == 'confirmed' %} selected{% endif %}>Təsdiqləndi</option>
-                <option value="delivered"{% if o.status == 'delivered' %} selected{% endif %}>Çatdırıldı</option>
-                <option value="cancelled"{% if o.status == 'cancelled' %} selected{% endif %}>Ləğv edildi</option>
-              </select>
-              <button type="submit" class="nt-save-btn">Yadda saxla</button>
-            </form>
-          </article>
-        {% endfor %}
-      </div>
-    {% else %}
-      <div class="nt-empty">Hələ AI vasitəsilə sifariş qəbul edilməyib.</div>
-    {% endif %}
-  </section>
+  {% endif %}
 </div>
 {% endblock %}

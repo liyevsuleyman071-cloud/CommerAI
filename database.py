@@ -651,3 +651,21 @@ def delete_comment_trigger(seller_id: str, trigger_id: int) -> None:
         .eq("seller_id", str(seller_id))
         .execute()
     )
+
+def delete_notification(seller_id: str, note_id: str) -> None:
+    (client().table("seller_notifications").delete()
+     .eq("id", note_id).eq("seller_id", str(seller_id)).execute())
+
+
+def clear_notes(seller_id: str) -> None:
+    """Bütün AI qeydlərini silir (sifarişlərə toxunmur)."""
+    (client().table("seller_notifications").delete()
+     .eq("seller_id", str(seller_id)).eq("kind", "ai_note").execute())
+
+
+def delete_order(seller_id: str, order_id: int) -> None:
+    # Əvvəl sifarişin bildirişi silinir ki, baza əlaqəsi silməyə mane olmasın
+    (client().table("seller_notifications").delete()
+     .eq("order_id", int(order_id)).eq("seller_id", str(seller_id)).execute())
+    (client().table("orders").delete()
+     .eq("id", int(order_id)).eq("seller_id", str(seller_id)).execute())

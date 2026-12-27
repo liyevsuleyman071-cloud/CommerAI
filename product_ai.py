@@ -1,16 +1,17 @@
 """Məhsul linkini oxuyub AI ilə məlumat çıxarır: ad, qiymət, açıqlama (AZ), şəkil, kateqoriya."""
 import base64
+import ipaddress
 import json
 import re
+import socket
 from urllib.parse import parse_qsl, unquote, urljoin, urlsplit
 
 import httpx
 from bs4 import BeautifulSoup
 from curl_cffi import requests as curl_requests
 from langchain_core.messages import HumanMessage, SystemMessage
-from langchain_groq import ChatGroq
 
-from agent import MODEL
+from models import chat_llm
 
 HEADERS = {
     "User-Agent": (
@@ -77,6 +78,31 @@ PRODUCT_PATH_HINTS = ("product", "goods", "item", "main", "cover", "gallery", "t
 
 # ---------- HTTP ----------
 
+def _is_public_url(url: str) -> bool:
+    """Server öz daxili şəbəkəsinə (localhost, 192.168.x.x və s.) sorğu göndərməsin."""
+    try:
+        parsed = urlsplit(url)
+        if parsed.scheme not in ("http", "https") or not parsed.hostname:
+            return False
+        addresses = socket.getaddrinfo(parsed.hostname, parsed.port or 443)
+        return all(ipaddress.ip_address(a[4][0].split("%")[0]).is_global for a in addresses)
+    except (ValueError, OSError):
+        return False
+
+
+def _get_checked(get, url: str, **kwargs):
+    """Yönləndirmələri bir-bir izləyir və hər ünvanı yoxlayır. (cavab, son ünvan) qaytarır."""
+    for _ in range(6):
+        if not _is_public_url(url):
+            raise RuntimeError("Bu ünvana icazə verilmir")
+        response = get(url, **kwargs)
+        location = response.headers.get("location")
+        if response.status_code not in (301, 302, 303, 307, 308) or not location:
+            return response, url
+        url = urljoin(url, location)
+    raise RuntimeError("Həddindən çox yönləndirmə")
+
+
 def _fetch_html(url: str) -> tuple[str, str]:
     challenge_markers = (
         "cf-browser-verification", "challenge-platform",
@@ -86,27 +112,27 @@ def _fetch_html(url: str) -> tuple[str, str]:
     try:
         session = curl_requests.Session(impersonate="chrome131")
         session.headers.update(HEADERS)
-        response = session.get(url, timeout=20, allow_redirects=True)
+        response, final_url = _get_checked(session.get, url, timeout=20, allow_redirects=False)
         text = response.text or ""
         low = text.lower()
         looks_like_challenge = any(m in low for m in challenge_markers)
         print(f"curl_cffi: status={response.status_code} len={len(text)} "
               f"challenge={looks_like_challenge}")
         if response.status_code == 200 and len(text) > 5000 and not looks_like_challenge:
-            return text, str(response.url)
+            return text, final_url
     except Exception as error:
         print("curl_cffi xətası:", type(error).__name__, error)
 
     try:
-        with httpx.Client(timeout=15, follow_redirects=True, headers=HEADERS) as client:
-            response = client.get(url)
+        with httpx.Client(timeout=15, follow_redirects=False, headers=HEADERS) as client:
+            response, final_url = _get_checked(client.get, url)
             text = response.text or ""
             low = text.lower()
             looks_like_challenge = any(m in low for m in challenge_markers)
             print(f"httpx fallback: status={response.status_code} len={len(text)} "
                   f"challenge={looks_like_challenge}")
             if response.status_code == 200 and len(text) > 5000 and not looks_like_challenge:
-                return text, str(response.url)
+                return text, final_url
     except Exception as error:
         print("httpx fallback xətası:", type(error).__name__, error)
 
@@ -690,7 +716,7 @@ def _normalize_ai_data(data: dict, base_url: str) -> dict:
 
 def _llm_extract(context: str, base_url: str) -> dict | None:
     try:
-        llm = ChatGroq(model=MODEL, temperature=0, timeout=30, max_retries=2)
+        llm = chat_llm(temperature=0)
         reply = llm.invoke([SystemMessage(content=PROMPT), HumanMessage(content=context)])
     except Exception as error:
         print("AI link oxuma xətası:", type(error).__name__, error)

@@ -180,14 +180,15 @@ def _back(platform: str | None, query: str) -> RedirectResponse:
     return RedirectResponse(f"{path}?{query}", status_code=303)
 
 
+@router.get("/settings/integrations")
 @router.get("/social")
 def old_social(request: Request):
     """Köhnə ünvan (Zernio callback-dən sonrakı yönləndirmələr də bura gəlir)."""
     query = request.url.query
-    return RedirectResponse("/settings/integrations" + (f"?{query}" if query else ""), status_code=303)
+    return RedirectResponse("/settings/social" + (f"?{query}" if query else ""), status_code=303)
 
 
-@router.get("/settings/integrations")
+@router.get("/settings/social")
 def social_dashboard(request: Request):
     user_id = get_user_id(request)
     if not user_id:

@@ -19,7 +19,7 @@
 <div class="sl">
   <nav class="sl-nav" aria-label="Ayarlar bölmələri">
     {% for href, label in [("/settings/profile", "Profil"), ("/settings", "Mağaza və rəng"),
-                           ("/settings/integrations", "İnteqrasiyalar"), ("/settings/plan", "Paket")] %}
+                           ("/settings/social", "Sosial şəbəkələr"), ("/settings/plan", "Paket")] %}
     <a href="{{ href }}"{% if request.url.path == href %} class="active" aria-current="page"{% endif %}>{{ label }}</a>
     {% endfor %}
   </nav>

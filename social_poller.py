@@ -1,16 +1,24 @@
 """YouTube yorumlarını hər 2 dəqiqədən bir Zernio API v2 ilə yoxlayıb cavablandıran fon taskı."""
 import asyncio
+import os
 import urllib.parse
 import uuid
 
 import httpx
+from groq import APIError
 
 from agent import is_seller_or_product_question
-from config import SITE_BASE_URL, SOCIAL_POLL_INTERVAL, ZERNIO_API_KEY, ZERNIO_API_V2
+from config import ZERNIO_API_KEY
+import plans
 from database import get_sellers_with_social, save_social_message, social_event_exists
 
-POLL_INTERVAL_SECONDS = SOCIAL_POLL_INTERVAL
+ZERNIO_API_V2 = os.getenv("ZERNIO_API_V2", "https://api.zernio.com/v2")
+POLL_INTERVAL_SECONDS = int(os.getenv("SOCIAL_POLL_INTERVAL", "120"))  # 2 dəqiqə
 POLL_PLATFORMS = ("youtube",)
+
+
+def _get_base_url() -> str:
+    return (os.getenv("SITE_BASE_URL") or "").rstrip("/")
 
 
 def _v2_comment_id(account_id: str, post_id: str, raw_comment_id: str) -> str:
@@ -31,9 +39,15 @@ def _poll_account_once(seller: dict, platform: str) -> None:
     if not (account_id and seller_id and ZERNIO_API_KEY):
         return
 
-    base_url = SITE_BASE_URL
+    base_url = _get_base_url()
+    if not base_url:
+        # Tam ünvan olmadan şərhə işləməyən link yazılardı
+        print("[Poller] SITE_BASE_URL boşdur, YouTube şərhlərinə cavab verilmir.")
+        return
+    if not plans.has_feature(seller_id, "auto_reply"):
+        return
     slug = seller.get("shop_slug") or seller_id
-    shop_url = f"{base_url}/shop/{slug}" if base_url else f"/shop/{slug}"
+    shop_url = f"{base_url}/shop/{slug}"
     headers = {"Authorization": f"Bearer {ZERNIO_API_KEY}"}
 
     try:
@@ -102,11 +116,20 @@ def _poll_account_once(seller: dict, platform: str) -> None:
                 "incoming_text": text,
             }
 
-            if not is_seller_or_product_question(text):
+            try:
+                relevant = is_seller_or_product_question(text)
+            except APIError as error:
+                print("[Poller] AI yoxlaması alınmadı:", type(error).__name__)
+                return
+            if not relevant:
                 save_social_message({**base_row, "is_relevant": False, "sent_link": False, "status": "skipped"})
                 continue
 
             reply_text = f"Salam! Sualınızın cavabı və məhsul məlumatları üçün bu linkə keçid edin:\n{shop_url}"
+            if not plans.try_use(seller_id, "replies_monthly"):
+                # Yazılmasa, eyni şərh hər 2 dəqiqədən bir AI ilə yenidən yoxlanardı
+                save_social_message({**base_row, "is_relevant": True, "sent_link": False, "status": "skipped"})
+                continue
             cid_enc = _v2_comment_id(account_id, post_id, raw_id)
             try:
                 r = httpx.post(
@@ -129,6 +152,7 @@ def _poll_account_once(seller: dict, platform: str) -> None:
                 })
                 print(f"[Poller v2] Cavablandı: {platform} comment={plat_comment_id}")
             except Exception as error:
+                plans.give_back(seller_id, "replies_monthly")
                 print(f"[Poller v2] Cavab xətası ({plat_comment_id}):", type(error).__name__, error)
                 save_social_message({**base_row, "is_relevant": True, "sent_link": False, "status": "failed"})
 

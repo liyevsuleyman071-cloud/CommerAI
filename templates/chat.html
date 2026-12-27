@@ -20,17 +20,15 @@
 
 .chat-header {
   display: flex; align-items: center; justify-content: space-between; gap: .75rem;
-  padding: .85rem 1.1rem; border-bottom: 1px solid var(--border); background: var(--surface); flex-shrink: 0;
+  padding: .75rem 1rem; border-bottom: 1px solid var(--border); background: var(--surface); flex-shrink: 0;
+  flex-wrap: wrap;
 }
-.chat-title {
-  display: inline-flex; align-items: center; gap: .55rem;
-  font-family: var(--font-display); font-size: 1.02rem; font-weight: 700; margin: 0; color: var(--text);
+.chat-tabs { display: inline-flex; gap: .3rem; background: var(--surface-2); padding: .22rem; border-radius: 999px; }
+.chat-tab {
+  border: none; background: transparent; color: var(--text-2); cursor: pointer;
+  font: 600 .8rem var(--font-sans); padding: .38rem .85rem; border-radius: 999px; white-space: nowrap;
 }
-.chat-title-icon {
-  width: 1.9rem; height: 1.9rem; border-radius: 9px;
-  background: var(--primary); color: #fff; display: grid; place-items: center; flex-shrink: 0;
-}
-.chat-title-icon svg { width: 1rem; height: 1rem; }
+.chat-tab.active { background: var(--surface); color: var(--text); border: 1px solid var(--border); }
 
 .chat-clear-btn {
   display: inline-flex; align-items: center; gap: .35rem;
@@ -41,6 +39,8 @@
 .chat-clear-btn svg { width: 13px; height: 13px; }
 .chat-clear-btn:hover:not(:disabled) { color: var(--text); background: var(--hover-bg); }
 .chat-clear-btn:disabled { opacity: .4; cursor: not-allowed; }
+
+.chat-panel { flex: 1; display: flex; flex-direction: column; min-height: 0; }
 
 .chat-messages {
   flex: 1; overflow-y: auto; padding: 1.1rem 1rem;
@@ -61,6 +61,8 @@
 .chat-avatar.ai::before { content: "✦"; font-size: .95rem; }
 .chat-avatar.user { background: var(--surface-2); color: var(--text-2); border: 1px solid var(--border); }
 .chat-avatar.user::before { content: "S"; font-size: .86rem; }
+.chat-avatar.buyer { background: var(--surface-2); color: var(--text-2); border: 1px solid var(--border); }
+.chat-avatar.buyer::before { content: "A"; font-size: .86rem; }
 
 .chat-bubble {
   display: flex; flex-direction: column;
@@ -72,6 +74,7 @@
 .chat-text { margin: 0; white-space: pre-wrap; }
 .chat-bubble.user .chat-text { color: #fff; }
 .chat-bubble.ai .chat-text { color: var(--text); }
+.chat-meta { font-size: .68rem; color: var(--text-3); margin-top: .25rem; }
 
 .chat-spinner {
   width: 1rem; height: 1rem; border: 2px solid var(--border-2); border-top-color: var(--primary);
@@ -104,22 +107,48 @@
 .chat-send-btn:hover:not(:disabled) { background: var(--primary-dark); }
 .chat-send-btn:disabled { opacity: .4; cursor: not-allowed; }
 .chat-send-btn svg { width: 1.1rem; height: 1.1rem; }
-
 .chat-hint { font-size: .72rem; color: var(--text-3); margin: .45rem 0 0; text-align: center; }
+
+/* Alıcı söhbətləri (yalnız baxış) */
+.bc-layout { flex: 1; display: grid; grid-template-columns: 1fr; min-height: 0; }
+@media (min-width: 720px) { .bc-layout { grid-template-columns: 19rem 1fr; } }
+
+.bc-list {
+  border-right: 1px solid var(--border); overflow-y: auto; background: var(--surface);
+  display: flex; flex-direction: column;
+}
+.bc-item {
+  width: 100%; text-align: left; background: none; border: none;
+  border-bottom: 1px solid var(--border); padding: .85rem 1rem; cursor: pointer;
+  display: flex; flex-direction: column; gap: .25rem;
+}
+.bc-item:hover { background: var(--hover-bg); }
+.bc-item.active { background: var(--primary-soft); }
+.bc-item-top { display: flex; align-items: center; justify-content: space-between; gap: .5rem; }
+.bc-platform {
+  font-size: .68rem; font-weight: 700; text-transform: uppercase;
+  padding: .12rem .42rem; border-radius: 6px; background: var(--surface-2); color: var(--text-2);
+}
+.bc-time { font-size: .7rem; color: var(--text-3); }
+.bc-sender { font-size: .86rem; font-weight: 600; color: var(--text); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.bc-preview { font-size: .8rem; color: var(--text-2); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+
+.bc-view { display: flex; flex-direction: column; min-height: 0; background: var(--bg); }
+.bc-readonly-bar {
+  padding: .55rem 1rem; font-size: .78rem; color: var(--text-2);
+  background: var(--surface); border-top: 1px solid var(--border); text-align: center;
+}
+.bc-empty { padding: 2rem 1rem; text-align: center; color: var(--text-3); font-size: .9rem; }
 </style>
 {% endblock %}
 
 {% block content %}
 <div class="chat-page">
   <div class="chat-header">
-    <h2 class="chat-title">
-      <span class="chat-title-icon" aria-hidden="true">
-        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round">
-          <path d="M12 3l1.8 5.2L19 10l-5.2 1.8L12 17l-1.8-5.2L5 10l5.2-1.8L12 3z"/>
-        </svg>
-      </span>
-      AI köməkçi
-    </h2>
+    <div class="chat-tabs" role="tablist">
+      <button type="button" class="chat-tab active" data-tab="seller">AI köməkçi</button>
+      <button type="button" class="chat-tab" data-tab="buyers">Alıcı söhbətləri ({{ buyer_convos|length }})</button>
+    </div>
     <button id="clear-btn" type="button" class="chat-clear-btn">
       <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
         <polyline points="3 6 5 6 21 6"/>
@@ -129,45 +158,119 @@
     </button>
   </div>
 
-  <div id="chat-messages" class="chat-messages">
-    <div id="greeting" class="chat-row">
-      <div class="chat-avatar ai">AI</div>
-      <div class="chat-bubble ai">
-        <p class="chat-text">Salam! Məhsullarınız haqqında sual verin və ya link yapışdırın.</p>
+  <div id="panel-seller" class="chat-panel">
+    <div id="chat-messages" class="chat-messages">
+      <div id="greeting" class="chat-row">
+        <div class="chat-avatar ai">AI</div>
+        <div class="chat-bubble ai">
+          <p class="chat-text">Salam! Məhsullarınız haqqında sual verin və ya link yapışdırın.</p>
+        </div>
       </div>
+
+      {% for item in history %}
+        {% with message=item.message, answer=item.answer %}
+          {% include "_messages.html" %}
+        {% endwith %}
+      {% endfor %}
     </div>
 
-    {% for item in history %}
-      {% with message=item.message, answer=item.answer %}
-        {% include "_messages.html" %}
-      {% endwith %}
-    {% endfor %}
+    <div class="chat-input-area">
+      <form id="chat-form" class="chat-form">
+        <textarea id="chat-input" name="message" rows="1" class="chat-textarea" placeholder="Mesajınızı yazın..." required maxlength="2000"></textarea>
+        <button id="send-btn" type="submit" class="chat-send-btn" aria-label="Göndər">
+          <svg fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" viewBox="0 0 24 24">
+            <line x1="12" y1="19" x2="12" y2="5"/><polyline points="5 12 12 5 19 12"/>
+          </svg>
+          <span class="sr-only">Göndər</span>
+        </button>
+      </form>
+      <p id="input-hint" class="chat-hint"></p>
+    </div>
   </div>
 
-  <div class="chat-input-area">
-    <form id="chat-form" class="chat-form">
-            <button id="attach-btn" type="button" class="chat-send-btn" aria-label="Şəkil və ya video əlavə et" title="Şəkil və ya video">
-                <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round">
-                    <path d="M21 11.5l-8.6 8.6a5 5 0 01-7-7l9-9a3.3 3.3 0 014.7 4.7l-9 9a1.7 1.7 0 01-2.4-2.4l8.3-8.3"/>
-                </svg>
+  <div id="panel-buyers" class="chat-panel hidden">
+    {% if buyer_convos %}
+      <div class="bc-layout">
+        <div class="bc-list" id="bc-list">
+          {% for c in buyer_convos %}
+            <button type="button" class="bc-item{% if loop.first %} active{% endif %}" data-key="{{ c.key }}">
+              <div class="bc-item-top">
+                <span class="bc-platform">{{ c.platform }}</span>
+                <span class="bc-time">{{ (c.last_at or '')[:16].replace('T', ' ') }}</span>
+              </div>
+              <span class="bc-sender">Alıcı {{ c.sender_id[-6:] }}</span>
+              <span class="bc-preview">{{ c.last_text }}</span>
             </button>
-            <input id="file-input" type="file" hidden multiple
-                   accept="image/jpeg,image/png,image/webp,video/mp4,video/quicktime,video/webm">
-      <textarea id="chat-input" name="message" rows="1" class="chat-textarea" placeholder="Mesajınızı yazın..." required maxlength="2000"></textarea>
-      <button id="send-btn" type="submit" class="chat-send-btn" aria-label="Göndər">
-        <svg fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" viewBox="0 0 24 24">
-          <line x1="12" y1="19" x2="12" y2="5"/><polyline points="5 12 12 5 19 12"/>
-        </svg>
-        <span class="sr-only">Göndər</span>
-      </button>
-    </form>
-    <p id="input-hint" class="chat-hint"></p>
+          {% endfor %}
+        </div>
+        <div class="bc-view">
+          <div class="chat-messages" id="bc-messages"></div>
+          <div class="bc-readonly-bar">Bu bölmə yalnız baxış üçündür — alıcı ilə AI-nin yazışması göstərilir.</div>
+        </div>
+      </div>
+    {% else %}
+      <div class="bc-empty">Hələ alıcılarla AI yazışması yoxdur.</div>
+    {% endif %}
   </div>
 </div>
 {% endblock %}
 
 {% block scripts %}
 <script>
+  const tabs = document.querySelectorAll(".chat-tab");
+  const panelSeller = document.getElementById("panel-seller");
+  const panelBuyers = document.getElementById("panel-buyers");
+  const clearBtn = document.getElementById("clear-btn");
+
+  tabs.forEach((btn) => {
+    btn.addEventListener("click", () => {
+      tabs.forEach((t) => t.classList.remove("active"));
+      btn.classList.add("active");
+      const isBuyers = btn.dataset.tab === "buyers";
+      panelSeller.classList.toggle("hidden", isBuyers);
+      panelBuyers.classList.toggle("hidden", !isBuyers);
+      clearBtn.classList.toggle("hidden", isBuyers);
+    });
+  });
+
+  // Alıcı söhbətləri (yalnız baxış)
+  const buyerConvos = {{ buyer_convos | tojson }};
+  const bcMessages = document.getElementById("bc-messages");
+  function renderConvo(key) {
+    if (!bcMessages) return;
+    bcMessages.innerHTML = "";
+    const conv = buyerConvos.find((c) => c.key === key);
+    if (!conv) return;
+    conv.messages.forEach((m) => {
+      const time = (m.created_at || "").slice(0, 16).replace("T", " ");
+      if (m.incoming) {
+        const r = el("div", "chat-row user");
+        const b = el("div", "chat-bubble user");
+        b.append(el("p", "chat-text", m.incoming));
+        if (time) b.append(el("span", "chat-meta", time));
+        r.append(b, el("div", "chat-avatar buyer", "A"));
+        bcMessages.append(r);
+      }
+      if (m.reply) {
+        const r = el("div", "chat-row");
+        const b = el("div", "chat-bubble ai");
+        b.append(el("p", "chat-text", m.reply));
+        r.append(el("div", "chat-avatar ai", "AI"), b);
+        bcMessages.append(r);
+      }
+    });
+    bcMessages.scrollTop = bcMessages.scrollHeight;
+  }
+
+  document.querySelectorAll(".bc-item").forEach((item) => {
+    item.addEventListener("click", () => {
+      document.querySelectorAll(".bc-item").forEach((x) => x.classList.remove("active"));
+      item.classList.add("active");
+      renderConvo(item.dataset.key);
+    });
+  });
+
+  // Satıcı AI çatı
   const box = document.getElementById("chat-messages");
   const form = document.getElementById("chat-form");
   const input = document.getElementById("chat-input");
@@ -200,6 +303,8 @@
     if (text) node.textContent = text;
     return node;
   }
+  if (buyerConvos.length) renderConvo(buyerConvos[0].key);
+
   function addUserMessage(text) {
     const row = el("div", "chat-row user");
     const bubble = el("div", "chat-bubble user");
@@ -219,34 +324,8 @@
     return { text, spinner };
   }
 
-  const attach = document.getElementById("attach-btn");
-  const fileInput = document.getElementById("file-input");
-  attach.addEventListener("click", () => fileInput.click());
-  fileInput.addEventListener("change", async () => {
-    const files = [...fileInput.files];
-    fileInput.value = "";
-    attach.disabled = button.disabled = busy = true;
-    for (const file of files) {
-      hint.textContent = "Yüklənir: " + file.name + " …";
-      const data = new FormData();
-      data.append("file", file);
-      try {
-        const response = await fetch("/chat/upload", { method: "POST", body: data });
-        if (response.status === 401) { location.href = "/login"; return; }
-        if (!response.ok) throw new Error(await response.text());
-        hint.textContent = "✓ " + file.name + " yükləndi. İndi nə vaxt və harada paylaşım yazın.";
-      } catch (error) {
-        hint.textContent = (error.message && error.message.length < 200) ? error.message : "Yüklənmədi.";
-        break;
-      }
-    }
-    attach.disabled = button.disabled = busy = false;
-    input.focus();
-  });
-
-  document.getElementById("clear-btn").addEventListener("click", async (event) => {
+  clearBtn.addEventListener("click", async () => {
     if (busy || !confirm("Bütün söhbət silinsin?")) return;
-    const clearBtn = event.currentTarget;
     clearBtn.disabled = true;
     try {
       const response = await fetch("/chat/clear", { method: "POST" });

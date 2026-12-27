@@ -268,7 +268,8 @@ async def social_webhook(request: Request):
                 message=text,
                 shop_url=shop_url,
                 include_link=include_link,
-                history=[{"message": m["incoming_text"], "answer": m["reply_text"]} for m in chat],
+                platform=platform,
+                sender_id=sender_id,
             )
             if reply_text == OFFTOPIC_MARK:
                 # Başqa mövzu: mağaza linkini göndərib söhbəti bağlayırıq

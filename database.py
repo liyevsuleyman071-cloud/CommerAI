@@ -367,3 +367,169 @@ def admin_set_blocked(user_id: int, blocked: bool):
     client().table("users").update({"is_blocked": blocked}).eq("id", user_id).execute()
     from security import forget_block_cache
     forget_block_cache(str(user_id))
+    
+
+# ---------- Sifarişlər, AI qeydləri və bildirişlər ----------
+def create_order(
+    seller_id: str,
+    platform: str,
+    sender_id: str,
+    customer_name: str,
+    customer_phone: str,
+    delivery_address: str,
+    items_text: str,
+    total_price=None,
+    note: str = "",
+) -> dict | None:
+    row = {
+        "seller_id": str(seller_id),
+        "platform": (platform or "shop").lower(),
+        "sender_id": str(sender_id) if sender_id else None,
+        "customer_name": (customer_name or "").strip() or None,
+        "customer_phone": (customer_phone or "").strip() or None,
+        "delivery_address": (delivery_address or "").strip() or None,
+        "items_text": (items_text or "").strip(),
+        "note": (note or "").strip() or None,
+        "status": "new",
+    }
+    if total_price is not None:
+        row["total_price"] = total_price
+    res = client().table("orders").insert(row).execute()
+    return res.data[0] if res.data else None
+
+
+def get_orders(seller_id: str, limit: int = 100) -> list[dict]:
+    res = (
+        client()
+        .table("orders")
+        .select("*")
+        .eq("seller_id", str(seller_id))
+        .order("created_at", desc=True)
+        .limit(limit)
+        .execute()
+    )
+    return res.data or []
+
+
+def update_order_status(seller_id: str, order_id: int, status: str) -> None:
+    if status not in ("new", "confirmed", "delivered", "cancelled"):
+        return
+    (
+        client()
+        .table("orders")
+        .update({"status": status})
+        .eq("id", int(order_id))
+        .eq("seller_id", str(seller_id))
+        .execute()
+    )
+
+
+def create_seller_notification(
+    seller_id: str,
+    title: str,
+    body: str,
+    kind: str = "order",
+    platform: str | None = None,
+    sender_id: str | None = None,
+    order_id: int | None = None,
+) -> None:
+    row = {
+        "seller_id": str(seller_id),
+        "kind": kind if kind in ("order", "ai_note") else "ai_note",
+        "title": (title or "").strip()[:200],
+        "body": (body or "").strip()[:2000],
+        "platform": (platform or "").lower() or None,
+        "sender_id": str(sender_id) if sender_id else None,
+        "order_id": order_id,
+        "is_read": False,
+    }
+    try:
+        client().table("seller_notifications").insert(row).execute()
+    except Exception as error:
+        print("seller_notifications insert xətası:", type(error).__name__, error)
+
+
+def get_seller_notifications(seller_id: str, limit: int = 100) -> list[dict]:
+    try:
+        res = (
+            client()
+            .table("seller_notifications")
+            .select("*")
+            .eq("seller_id", str(seller_id))
+            .order("created_at", desc=True)
+            .limit(limit)
+            .execute()
+        )
+        return res.data or []
+    except Exception as error:
+        print("seller_notifications oxunmadı:", type(error).__name__, error)
+        return []
+
+
+def count_unread_notifications(seller_id: str) -> int:
+    try:
+        res = (
+            client()
+            .table("seller_notifications")
+            .select("id", count="exact")
+            .eq("seller_id", str(seller_id))
+            .eq("is_read", False)
+            .execute()
+        )
+        return res.count or 0
+    except Exception:
+        return 0
+
+
+def mark_notifications_read(seller_id: str) -> None:
+    try:
+        (
+            client()
+            .table("seller_notifications")
+            .update({"is_read": True})
+            .eq("seller_id", str(seller_id))
+            .eq("is_read", False)
+            .execute()
+        )
+    except Exception as error:
+        print("seller_notifications update xətası:", type(error).__name__, error)
+
+
+def get_buyer_conversations(seller_id: str, limit: int = 300) -> list[dict]:
+    """social_messages cədvəlindən alıcı söhbətlərini (platform, sender_id) üzrə qruplaşdırır."""
+    try:
+        rows = get_social_history(seller_id, limit=limit)
+    except Exception as error:
+        print("Alıcı söhbətləri oxunmadı:", type(error).__name__, error)
+        return []
+
+    grouped: dict[tuple[str, str], dict] = {}
+    for row in rows:
+        if row.get("status") == "skipped":
+            continue
+        platform = (row.get("platform") or "sosial").lower()
+        sender_id = str(row.get("sender_id") or row.get("conversation_id") or "alıcı")
+        key = (platform, sender_id)
+        if key not in grouped:
+            grouped[key] = {
+                "key": f"{platform}:{sender_id}",
+                "platform": platform,
+                "sender_id": sender_id,
+                "last_text": row.get("incoming_text") or "",
+                "last_at": row.get("created_at") or "",
+                "messages": [],
+            }
+        grouped[key]["messages"].append({
+            "event_type": row.get("event_type") or "dm",
+            "incoming": row.get("incoming_text") or "",
+            "reply": row.get("reply_text") or "",
+            "channel": row.get("reply_channel") or "",
+            "created_at": row.get("created_at") or "",
+        })
+
+    conversations = []
+    for conv in grouped.values():
+        conv["messages"].reverse()  # köhnədən yeniyə
+        conv["count"] = len(conv["messages"])
+        conversations.append(conv)
+    return conversations

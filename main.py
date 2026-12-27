@@ -7,7 +7,7 @@ from fastapi.responses import PlainTextResponse
 from fastapi.staticfiles import StaticFiles
 
 from config import COOKIE_SECURE
-from routers import chat, login, pages, products, profile, settings, signup, social, webhook,shop_ai, posts, admin
+from routers import chat, login, pages, products, profile, settings, signup, social, webhook,shop_ai, posts, admin ,notifications
 
 BASE_DIR = Path(__file__).resolve().parent
 
@@ -70,3 +70,4 @@ app.include_router(webhook.router)
 app.include_router(posts.router)
 app.include_router(admin.router)
 app.include_router(shop_ai.router)
+app.include_router(notifications.router)

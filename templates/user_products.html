@@ -1,8 +1,8 @@
 {% extends "base_public.html" %}
-{% block title %}{{ seller.name if seller else 'Mağaza' }} — CommerAI{% endblock %}
+{% block title %}{{ seller.name if seller else 'Mağaza' }} — Gelivy{% endblock %}
 {% block head %}
 {% if seller %}
-<meta property="og:title" content="{{ seller.name }} — CommerAI">
+<meta property="og:title" content="{{ seller.name }} — Gelivy">
 {% if seller.bio %}<meta property="og:description" content="{{ seller.bio[:160] }}">
 {% else %}<meta property="og:description" content="{{ products|length }} məhsul">{% endif %}
 {% if og_image %}<meta property="og:image" content="{{ og_image }}">{% endif %}

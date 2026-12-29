@@ -24,7 +24,7 @@ async def lifespan(app: FastAPI):
 
 
 app = FastAPI(lifespan=lifespan,
-              title="CommerAI")
+              title="Gelivy")
 app.mount("/static", StaticFiles(directory=str(BASE_DIR / "static")), name="static")
 
 

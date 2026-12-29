@@ -9,7 +9,7 @@ from fastapi import Request
 
 from config import ADMIN_IDS, COOKIE_SECURE, SECRET_KEY
 
-COOKIE_NAME = "commerai_user"
+COOKIE_NAME = "gelivy_user"
 SESSION_SECONDS = 86400 * 90  # 3 ay
 
 

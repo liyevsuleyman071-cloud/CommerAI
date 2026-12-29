@@ -10,7 +10,7 @@ uvicorn main:app --reload
 
 
 git init
-git add . && git commit -m "yenileme2"
+git add 
 
 git checkout --
 

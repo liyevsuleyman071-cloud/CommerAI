@@ -23,7 +23,7 @@ from social_analyst import analyze_social_performance, find_seller_posts
 OFFTOPIC_MARK = "__OFFTOPIC__"
 
 SYSTEM_PROMPT = """
-Sən CommerAI platformasının satıcı köməkçisi AI assistentsən. Azərbaycanca, qısa və aydın cavab ver. Markdown işarələrindən (**, #, `, -) istifadə etmə, sadə mətn yaz.
+Sən Gelivy platformasının satıcı köməkçisi AI assistentsən. Azərbaycanca, qısa və aydın cavab ver. Markdown işarələrindən (**, #, `, -) istifadə etmə, sadə mətn yaz.
 
 ALƏTLƏR:
 1. search_my_products(query) — satıcının öz məhsullarında axtarış (maks 10).

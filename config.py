@@ -21,36 +21,38 @@ ADMIN_IDS = {x.strip() for x in os.getenv("ADMIN_IDS", "").split(",") if x.strip
 if len(SECRET_KEY) < 32:
     raise RuntimeError("SECRET_KEY ən azı 32 simvol olmalıdır")
 
-# ---------- AI (provayderdən asılı deyil: groq | gemini | openai | anthropic) ----------
-AI_PROVIDER = os.getenv("AI_PROVIDER", "groq").strip().lower()
-AI_MODEL = (os.getenv("AI_MODEL") or os.getenv("GROQ_MODEL") or "qwen/qwen3.8-27b").strip()
-AI_VISION_MODEL = (
-    os.getenv("AI_VISION_MODEL") or os.getenv("GROQ_VISION_MODEL") or AI_MODEL
-).strip()
-AI_FALLBACK_MODEL = (
-    os.getenv("AI_FALLBACK_MODEL") or os.getenv("GROQ_FALLBACK_MODEL") or ""
-).strip()
+# ---------- AI (provayderdən asılı deyil: openrouter | groq | gemini | openai | anthropic) ----------
+AI_PROVIDER = os.getenv("AI_PROVIDER", "openrouter").strip().lower()
+AI_MODEL = os.getenv("AI_MODEL", "openrouter/free").strip()
+AI_VISION_MODEL = (os.getenv("AI_VISION_MODEL") or AI_MODEL).strip()
+AI_FALLBACK_MODEL = os.getenv("AI_FALLBACK_MODEL", "").strip()
 AI_FALLBACK_MODELS = [
-    m.strip()
-    for m in (os.getenv("AI_FALLBACK_MODELS") or os.getenv("GROQ_FALLBACK_MODELS") or "").split(",")
-    if m.strip()
+    m.strip() for m in os.getenv("AI_FALLBACK_MODELS", "").split(",") if m.strip()
 ]
-# .env-də ehtiyat model yazılmayıbsa, Groq üçün bunlar işlənir
-if AI_PROVIDER == "groq" and not (AI_FALLBACK_MODEL or AI_FALLBACK_MODELS):
-    AI_FALLBACK_MODELS = ["openai/gpt-oss-120b", "openai/gpt-oss-20b"]
+AI_API_KEY = os.getenv("AI_API_KEY", "").strip()
+AI_BASE_URL = os.getenv("AI_BASE_URL", "").strip()
 
-# API açarları
-GROQ_API_KEY = os.getenv("GROQ_API_KEY", "").strip()
-GEMINI_API_KEY = (os.getenv("GEMINI_API_KEY") or os.getenv("GOOGLE_API_KEY") or "").strip()
-OPENAI_API_KEY = os.getenv("OPENAI_API_KEY", "").strip()
-ANTHROPIC_API_KEY = os.getenv("ANTHROPIC_API_KEY", "").strip()
-
-# Köhnə importlarla uyğunluq üçün alias-lar
+# .env-də ayrı provayder açarı yazılıbsa avtomatik götürülür
 MODEL = AI_MODEL
-GROQ_MODEL = AI_MODEL
-GROQ_VISION_MODEL = AI_VISION_MODEL
-GROQ_FALLBACK_MODEL = AI_FALLBACK_MODEL
-GROQ_FALLBACK_MODELS = AI_FALLBACK_MODELS
+
+
+def _resolve_api_key(prov: str) -> str:
+    if AI_API_KEY:
+        return AI_API_KEY
+    env_map = {
+        "openrouter": "OPENROUTER_API_KEY",
+        "groq": "GROQ_API_KEY",
+        "gemini": "GEMINI_API_KEY",
+        "google": "GEMINI_API_KEY",
+        "openai": "OPENAI_API_KEY",
+        "anthropic": "ANTHROPIC_API_KEY",
+    }
+    key_name = env_map.get(prov, "")
+    val = os.getenv(key_name, "").strip() if key_name else ""
+    if not val and prov in ("gemini", "google"):
+        val = os.getenv("GOOGLE_API_KEY", "").strip()
+    return val
+
 
 def ai_model_chain(prefer_fast: bool = False) -> list[str]:
     """Boş dəyərləri təmizləyib unikal model növbəsini qaytarır."""
@@ -70,13 +72,35 @@ def build_llm(
     provider: str | None = None,
 ):
     """Seçilmiş provayderə uyğun LangChain chat modelini qaytarır."""
-    prov = (provider or AI_PROVIDER or "groq").strip().lower()
+    prov = (provider or AI_PROVIDER or "openrouter").strip().lower()
     model = (model_name or AI_MODEL).strip()
+    api_key = _resolve_api_key(prov)
+
+    if prov == "openrouter":
+        try:
+            from langchain_openai import ChatOpenAI
+        except ImportError as exc:
+            raise RuntimeError("OpenRouter üçün: pip install langchain-openai") from exc
+        if not api_key:
+            raise RuntimeError("AI_API_KEY (və ya OPENROUTER_API_KEY) tapılmadı")
+        return ChatOpenAI(
+            model=model,
+            api_key=api_key,
+            base_url=AI_BASE_URL or "https://openrouter.ai/api/v1",
+            temperature=temperature,
+            timeout=timeout,
+            max_retries=max_retries,
+            default_headers={
+                "HTTP-Referer": SITE_BASE_URL or "http://localhost:8000",
+                "X-Title": "Gelivy",
+            },
+        )
 
     if prov == "groq":
         from langchain_groq import ChatGroq
         return ChatGroq(
             model=model,
+            api_key=api_key or None,
             temperature=temperature,
             timeout=timeout,
             max_retries=max_retries,
@@ -92,7 +116,7 @@ def build_llm(
             temperature=temperature,
             timeout=timeout,
             max_retries=max_retries,
-            google_api_key=GEMINI_API_KEY or None,
+            google_api_key=api_key or None,
         )
 
     if prov == "openai":
@@ -105,7 +129,8 @@ def build_llm(
             temperature=temperature,
             timeout=timeout,
             max_retries=max_retries,
-            api_key=OPENAI_API_KEY or None,
+            api_key=api_key or None,
+            base_url=AI_BASE_URL or None,
         )
 
     if prov == "anthropic":
@@ -118,7 +143,7 @@ def build_llm(
             temperature=temperature,
             timeout=timeout,
             max_retries=max_retries,
-            api_key=ANTHROPIC_API_KEY or None,
+            api_key=api_key or None,
         )
 
     raise RuntimeError(f"Naməlum AI_PROVIDER: {prov}")
@@ -139,7 +164,7 @@ def is_retryable_ai_error(err: Exception) -> bool:
     return any(k in msg for k in keywords)
 
 
-# ---------- Zernio / Sosial ----------
+# ---------- Sosial API ----------
 ZERNIO_API_KEY = os.getenv("ZERNIO_API_KEY", "").strip()
 ZERNIO_API_V2 = os.getenv("ZERNIO_API_V2", "https://api.zernio.com/v2").strip().rstrip("/")
 ZERNIO_API_V1 = os.getenv("ZERNIO_API_V1", "https://zernio.com/api/v1").strip().rstrip("/")

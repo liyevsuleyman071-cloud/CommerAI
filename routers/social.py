@@ -7,14 +7,13 @@ import httpx
 from fastapi import APIRouter, Request
 from fastapi.responses import RedirectResponse
 
-from config import ZERNIO_API_KEY, templates
-from database import get_social_history, get_user, update_zernio_connection
 import plans
+from config import ZERNIO_API_KEY, ZERNIO_API_V2, templates
+from database import get_social_history, get_user, update_zernio_connection
 from security import get_user_id, too_many_attempts
 
 router = APIRouter()
 
-ZERNIO_API_URL = "https://api.zernio.com/v2"
 PLATFORMS = ("instagram", "facebook", "tiktok", "youtube")
 
 _METRICS_CACHE: dict[str, tuple[float, dict]] = {}
@@ -36,7 +35,7 @@ ERRORS = {
 def _zernio(method: str, path: str, **kwargs) -> dict:
     """Zernio API v2 sorğusu."""
     headers = {"Authorization": f"Bearer {ZERNIO_API_KEY}", **kwargs.pop("headers", {})}
-    response = httpx.request(method, ZERNIO_API_URL + path, headers=headers, timeout=20, **kwargs)
+    response = httpx.request(method, ZERNIO_API_V2 + path, headers=headers, timeout=20, **kwargs)
     response.raise_for_status()
     return response.json()
 
@@ -89,10 +88,20 @@ def _fmt_num(val) -> str | None:
 def _clear_metrics_cache(platform: str, account_id: str | None = None) -> None:
     if account_id:
         _METRICS_CACHE.pop(f"{platform}:{account_id}", None)
-        return
-    prefix = f"{platform}:"
-    for key in [k for k in _METRICS_CACHE if k.startswith(prefix)]:
-        _METRICS_CACHE.pop(key, None)
+    else:
+        prefix = f"{platform}:"
+        for key in [k for k in _METRICS_CACHE if k.startswith(prefix)]:
+            _METRICS_CACHE.pop(key, None)
+
+    try:
+        from social_analyst import _POSTS_CACHE
+        if account_id:
+            _POSTS_CACHE.pop(f"{platform}:{account_id}", None)
+        else:
+            for key in [k for k in _POSTS_CACHE if k.startswith(f"{platform}:")]:
+                _POSTS_CACHE.pop(key, None)
+    except Exception:
+        pass
 
 
 def _build_metrics(platform: str, account_id: str | None, force: bool = False) -> dict:
@@ -109,10 +118,10 @@ def _build_metrics(platform: str, account_id: str | None, force: bool = False) -
     headers = {"Authorization": f"Bearer {ZERNIO_API_KEY}"}
     metrics = dict(empty)
 
-    # 1. Hesab metrikləri (izləyici və paylaşım sayı) — Zernio API v2
+    # 1. Hesab metrikləri (izləyici və paylaşım sayı)
     try:
         r = httpx.get(
-            f"{ZERNIO_API_URL}/metrics/accounts",
+            f"{ZERNIO_API_V2}/metrics/accounts",
             headers=headers,
             params={"accountId": account_id, "granularity": "total"},
             timeout=10,
@@ -134,10 +143,10 @@ def _build_metrics(platform: str, account_id: str | None, force: bool = False) -
     except Exception as error:
         print("Zernio v2 metrics/accounts xətası:", type(error).__name__)
 
-    # 2. Post metrikləri (əhatə, aktivlik, paylaşım sayı) — Zernio API v2
+    # 2. Post metrikləri (əhatə, aktivlik, paylaşım sayı)
     try:
         r = httpx.get(
-            f"{ZERNIO_API_URL}/metrics/posts",
+            f"{ZERNIO_API_V2}/metrics/posts",
             headers=headers,
             params={"accountId": account_id, "granularity": "total"},
             timeout=10,
@@ -154,7 +163,11 @@ def _build_metrics(platform: str, account_id: str | None, force: bool = False) -
             eng_rates = []
             for p in rows:
                 m = p.get("metrics") or p.get("analytics") or p
-                reach_val = m.get("reach") or m.get("impressions") or m.get("views")
+                reach_val = m.get("reach")
+                if reach_val is None:
+                    reach_val = m.get("impressions")
+                if reach_val is None:
+                    reach_val = m.get("views")
                 if reach_val is not None:
                     total_reach += int(reach_val)
                     has_reach = True
@@ -183,7 +196,7 @@ def _back(platform: str | None, query: str) -> RedirectResponse:
 @router.get("/settings/integrations")
 @router.get("/social")
 def old_social(request: Request):
-    """Köhnə ünvan (Zernio callback-dən sonrakı yönləndirmələr də bura gəlir)."""
+    """Köhnə ünvan (callback yönləndirmələri də bura gəlir)."""
     query = request.url.query
     return RedirectResponse("/settings/social" + (f"?{query}" if query else ""), status_code=303)
 
@@ -208,7 +221,7 @@ def social_dashboard(request: Request):
     )
 
 
-# DİQQƏT: bu route "/social/{platform}"-dan ƏVVƏL olmalıdır, yoxsa "callback" platforma sayılır.
+# DİQQƏT: bu route "/social/{platform}"-dan ƏVVƏL olmalıdır.
 @router.get("/social/callback")
 def social_callback(request: Request):
     user_id = get_user_id(request)
@@ -311,14 +324,14 @@ def disconnect_platform(request: Request, platform: str):
     if ZERNIO_API_KEY:
         try:
             r = httpx.delete(
-                f"{ZERNIO_API_URL}/accounts/{account_id}",
+                f"{ZERNIO_API_V2}/accounts/{account_id}",
                 headers={
                     "Authorization": f"Bearer {ZERNIO_API_KEY}",
                     "Idempotency-Key": str(uuid.uuid4()),
                 },
                 timeout=15,
             )
-            if r.status_code not in (200,202, 204, 404):
+            if r.status_code not in (200, 202, 204, 404):
                 print("Zernio v2 disconnect status:", r.status_code, r.text[:200])
                 return _back(platform, "err=disconnect_failed")
         except Exception as error:

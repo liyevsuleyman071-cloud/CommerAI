@@ -94,7 +94,6 @@ def fetch_seller_posts(platform: str, account_id: str, force: bool = False) -> l
 
     parsed: list[dict] = []
     for p in rows:
-        # Əgər API cavabında accountId varsa, mütləq bu satıcıya aid olduğunu yoxla
         row_acc = p.get("accountId")
         if isinstance(row_acc, dict):
             row_acc = row_acc.get("id") or row_acc.get("_id")
@@ -322,14 +321,11 @@ def analyze_social_performance(
         try:
             llm = build_llm(model_name=model, temperature=0.3, timeout=30, max_retries=0)
             res = llm.invoke([SystemMessage(content=prompt), HumanMessage(content=user_msg)])
-            return {
-                "stats": stats,
-                "analysis": str(res.content).strip(),
-            }
+            clean = re.sub(r"<think>.*?</think>", "", str(res.content), flags=re.S).strip()
+            return {"stats": stats, "analysis": clean}
         except Exception as err:
             if not is_retryable_ai_error(err):
                 break
             print(f"[Analyst] model keçidi ({model}):", type(err).__name__, err)
 
-    # AI limitə düşsə belə dəqiq Python rəqəmləri itmir
     return {"stats": stats, "analysis": ""}

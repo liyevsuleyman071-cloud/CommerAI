@@ -5,9 +5,9 @@ import uuid
 
 import httpx
 
+import plans
 from agent import is_seller_or_product_question
 from config import SITE_BASE_URL, SOCIAL_POLL_INTERVAL, ZERNIO_API_KEY, ZERNIO_API_V2
-import plans
 from database import get_sellers_with_social, save_social_message, social_event_exists
 
 POLL_INTERVAL_SECONDS = SOCIAL_POLL_INTERVAL
@@ -34,7 +34,6 @@ def _poll_account_once(seller: dict, platform: str) -> None:
 
     base_url = SITE_BASE_URL
     if not base_url:
-        # Tam ünvan olmadan şərhə işləməyən link yazılardı
         print("[Poller] SITE_BASE_URL boşdur, YouTube şərhlərinə cavab verilmir.")
         return
     if not plans.has_feature(seller_id, "auto_reply"):
@@ -120,7 +119,6 @@ def _poll_account_once(seller: dict, platform: str) -> None:
 
             reply_text = f"Salam! Sualınızın cavabı və məhsul məlumatları üçün bu linkə keçid edin:\n{shop_url}"
             if not plans.try_use(seller_id, "replies_monthly"):
-                # Yazılmasa, eyni şərh hər 2 dəqiqədən bir AI ilə yenidən yoxlanardı
                 save_social_message({**base_row, "is_relevant": True, "sent_link": False, "status": "skipped"})
                 continue
             cid_enc = _v2_comment_id(account_id, post_id, raw_id)
@@ -131,7 +129,7 @@ def _poll_account_once(seller: dict, platform: str) -> None:
                         **headers,
                         "Idempotency-Key": str(uuid.uuid4()),
                     },
-                    json={"text": reply_text},
+                    json={"accountId": account_id, "text": reply_text},
                     timeout=15,
                 )
                 r.raise_for_status()
@@ -145,6 +143,7 @@ def _poll_account_once(seller: dict, platform: str) -> None:
                 })
                 print(f"[Poller v2] Cavablandı: {platform} comment={plat_comment_id}")
             except Exception as error:
+                plans.give_back(seller_id, "replies_monthly")
                 print(f"[Poller v2] Cavab xətası ({plat_comment_id}):", type(error).__name__, error)
                 save_social_message({**base_row, "is_relevant": True, "sent_link": False, "status": "failed"})
 

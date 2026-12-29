@@ -1,4 +1,4 @@
-"""Zernio webhook (API v2): rəsmi payload formatı, IG/FB üçün DM, TikTok/YouTube üçün yorum altı link."""
+"""Zernio webhook (API v2): IG/FB trigger söz ($0 AI), DM şəkil dəstəyi, TikTok/YouTube yorum altı link."""
 import hashlib
 import hmac
 import json
@@ -22,6 +22,7 @@ from config import (
     is_retryable_ai_error,
 )
 from database import (
+    client,
     create_seller_notification,
     get_dm_chat,
     get_user_by_social_id,
@@ -43,14 +44,12 @@ PUBLIC_REPLY_PLATFORMS = {"tiktok", "youtube"}
 # DM göndəriləndən sonra şərhin altına yazılan mətn
 DM_NOTICE_TEXT = "Salam! Mesajınız DM-dən cavablandı 📩"
 
-
 _PERSON = r"(sahib\w*|satici\w*|operator\w*|menec?er\w*|(canli|real) (insan|adam)\w*|insanla|adamla)"
 _TALK = r"(danis|yaz|elaqe|zeng|baglan|cagir)\w*"
 _OWNER_RE = re.compile(rf"\b{_PERSON}\b.{{0,30}}\b{_TALK}|\b{_TALK}\b.{{0,30}}\b{_PERSON}\b|^\s*operator\W*$")
 
 
 def _wants_owner(text: str) -> bool:
-    """Alıcı satıcının özü ilə danışmaq istəyirmi? (hərflər ə/ı/ş ilə və ya onlarsız yazıla bilər)"""
     plain = text.lower().replace("\u0307", "").translate(str.maketrans("əışçöüğ", "eiscoug"))
     return bool(_OWNER_RE.search(plain))
 
@@ -101,7 +100,6 @@ def _zernio_post(url: str, payload: dict) -> dict:
 
 
 def _notify_under_comment(cid_enc: str, account_id: str) -> None:
-    """Şərhin altına "DM-dən cavablandı" yazır. Alınmasa da DM artıq gedib, ona görə xəta atmır."""
     try:
         _zernio_post(f"{ZERNIO_API_V2}/comments/{cid_enc}/replies", {"accountId": account_id, "text": DM_NOTICE_TEXT})
     except httpx.HTTPStatusError as error:
@@ -123,7 +121,6 @@ def _send_reply(
         raise RuntimeError("ZERNIO_API_KEY yoxdur")
 
     if event_name == "message.received" and conversation_id:
-        # Mövcud DM söhbətinə cavab
         _zernio_post(
             f"{ZERNIO_API_V1}/inbox/conversations/{conversation_id}/messages",
             {"accountId": account_id, "message": text},
@@ -167,19 +164,20 @@ async def social_webhook(request: Request):
     except ValueError:
         return JSONResponse({"error": "invalid_json"}, status_code=400)
 
-    # AI cavabı saniyələrlə çəkir: ayrıca axında işləyir ki, bütün sayt donmasın
     with _lock:
-        if event_id and event_id in _in_progress:
-            return {"ok": True, "skipped": "duplicate"}
-        _in_progress.add(event_id)
+        if event_id:
+            if event_id in _in_progress:
+                return {"ok": True, "skipped": "duplicate"}
+            _in_progress.add(event_id)
     try:
         return await run_in_threadpool(_handle_event, request, event_name, event_id, body)
     finally:
-        _in_progress.discard(event_id)
+        if event_id:
+            _in_progress.discard(event_id)
 
 
 def _extract_image_urls(obj: dict) -> list[str]:
-    """Webhook mesajındakı HTTPS şəkil linklərini çıxarır (maks 3)."""
+    """Webhook mesaj/şərhindəki HTTPS şəkil linklərini çıxarır (maks 3)."""
     urls: list[str] = []
     if not isinstance(obj, dict):
         return urls
@@ -191,6 +189,12 @@ def _extract_image_urls(obj: dict) -> list[str]:
 
     for key in ("imageUrl", "image_url", "mediaUrl", "media_url"):
         _add(obj.get(key))
+
+    # Facebook mətnsiz stiker/GIF/şəkil şərhlərini tək "attachment" obyektində göndərir
+    single = obj.get("attachment")
+    if isinstance(single, dict):
+        payload = single.get("payload") if isinstance(single.get("payload"), dict) else {}
+        _add(single.get("url") or single.get("src") or payload.get("url"))
 
     for list_key in ("attachments", "media"):
         items = obj.get(list_key)
@@ -218,7 +222,6 @@ def _handle_event(request: Request, event_name: str, event_id: str, body: dict):
         account = body.get("account") or {}
         author = comment.get("author") or {}
 
-        # Öz yazdığımız cavaba yenidən cavab verməyək
         if author.get("isOwnAccount") is True or (comment.get("text") or "").strip() == DM_NOTICE_TEXT:
             return {"ok": True, "skipped": "own_account"}
 
@@ -230,6 +233,10 @@ def _handle_event(request: Request, event_name: str, event_id: str, body: dict):
         sender_id = str(author.get("id") or "")
         text = (comment.get("text") or "").strip()
         image_urls = _extract_image_urls(comment)
+
+        # TikTok / YouTube ictimai stiker/GIF şərhlərinə səhv cavab vermə
+        if platform in PUBLIC_REPLY_PLATFORMS and not text:
+            return {"ok": True, "skipped": "empty_public_comment"}
 
     elif event_name == "message.received":
         message = body.get("message") or {}
@@ -276,11 +283,58 @@ def _handle_event(request: Request, event_name: str, event_id: str, body: dict):
         "incoming_text": display_text,
     }
 
+    # Trigger söz yoxlaması (Instagram & Facebook şərhləri) — AI ÇAĞIRILMIR ($0)
+    if event_type == "comment" and platform in PRIVATE_REPLY_PLATFORMS and text and plans.has_feature(seller_id, "comment_trigger"):
+        try:
+            rows = (
+                client()
+                .table("comment_triggers")
+                .select("keyword,reply_text,post_id")
+                .eq("seller_id", seller_id)
+                .eq("platform", platform)
+                .execute()
+                .data
+                or []
+            )
+            low_text = text.lower()
+            matched = next(
+                (
+                    r for r in rows
+                    if (not r.get("post_id") or r.get("post_id") == post_id)
+                    and str(r.get("keyword") or "").strip().lower() in low_text
+                ),
+                None,
+            )
+            if matched and plans.try_use(seller_id, "triggers_monthly"):
+                try:
+                    channel = _send_reply(
+                        event_name=event_name,
+                        platform=platform,
+                        account_id=account_id,
+                        text=matched["reply_text"],
+                        conversation_id=conversation_id,
+                        post_id=post_id,
+                        comment_id=comment_id,
+                    )
+                    save_social_message({
+                        **base_row,
+                        "reply_channel": channel,
+                        "reply_text": matched["reply_text"],
+                        "is_relevant": True,
+                        "sent_link": True,
+                        "status": "replied",
+                    })
+                    return {"ok": True, "event": event_name, "channel": channel, "trigger": matched["keyword"]}
+                except Exception as err:
+                    plans.give_back(seller_id, "triggers_monthly")
+                    print("Trigger göndərilmədi:", type(err).__name__, err)
+        except Exception as err:
+            print("Trigger oxunmadı:", type(err).__name__, err)
+
     if not plans.has_feature(seller_id, "auto_reply"):
         save_social_message({**base_row, "is_relevant": False, "sent_link": False, "status": "skipped"})
         return {"ok": True, "skipped": "feature_off"}
 
-    # Alıcı ilə DM söhbəti davam edirsə, söz yoxlaması edilmir
     chat = []
     if event_type == "dm":
         try:
@@ -318,7 +372,6 @@ def _handle_event(request: Request, event_name: str, event_id: str, body: dict):
 
     try:
         if wants_owner:
-            # Satıcıya yönləndirib AI söhbətini bağlayırıq ki, araya girməsin
             reply_text = _owner_reply(seller, shop_url)
             include_link, is_relevant = shop_url in reply_text, False
         elif is_public_comment:
@@ -338,7 +391,6 @@ def _handle_event(request: Request, event_name: str, event_id: str, body: dict):
                 images=image_urls,
             )
             if reply_text == OFFTOPIC_MARK:
-                # Başqa mövzu: mağaza linkini göndərib söhbəti bağlayırıq
                 reply_text = f"Bu mövzuda kömək edə bilmirəm 😊 Məhsullarımıza buradan baxa bilərsiniz, sualınız olsa yazın:\n{shop_url}"
                 include_link, is_relevant = True, False
 

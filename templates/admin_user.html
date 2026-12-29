@@ -35,6 +35,16 @@
       </select>
     </label>
     {% endfor %}
+
+    <strong>Fərdi limitlər (boş = paketə görə, -1 = limitsiz)</strong>
+    {% for key, info in limit_names.items() %}
+    <label>{{ info[0] }}
+      <input type="number" name="limit_{{ key }}" min="-1" step="1"
+             value="{{ mine.limit_overrides[key] if key in mine.limit_overrides else '' }}"
+             placeholder="Paket: {{ 'limitsiz' if mine.plan.limits.get(key, -1) < 0 else mine.plan.limits.get(key, -1) }}">
+    </label>
+    {% endfor %}
+
     <button class="ad-btn" type="submit">Yadda saxla</button>
   </form>
 

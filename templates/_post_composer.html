@@ -20,6 +20,9 @@
 .pc-msg { font-size: .85rem; color: var(--text-2); min-height: 1.2em; margin: 0; }
 .pc-q { border: 1px solid var(--border); border-radius: 12px; padding: .7rem; display: flex; flex-direction: column; gap: .45rem; font-size: .85rem; }
 .pc-q-top { display: flex; justify-content: space-between; gap: .5rem; font-weight: 600; }
+.pc-trigger-box { display: flex; flex-direction: column; gap: .55rem; padding: .8rem; border-radius: 12px; border: 1px solid var(--border); background: var(--surface-2); }
+.pc-trigger-title { font-size: .86rem; font-weight: 600; color: var(--text); margin: 0; }
+.pc-trigger-hint { font-size: .76rem; color: var(--text-3); margin: 0; }
 .pc [hidden] { display: none !important; }
 </style>
 
@@ -54,6 +57,19 @@
     <textarea id="pcCaption" rows="4" maxlength="2200" placeholder="Paylaşımın mətni"></textarea>
   </label>
   <div class="row"><button type="button" class="pc-chip" id="pcAi">✦ AI mətn yazsın</button></div>
+
+  {% if platform in ["instagram", "facebook"] %}
+  <div class="pc-trigger-box">
+    <p class="pc-trigger-title">Avto DM Trigger söz (ixtiyari)</p>
+    <p class="pc-trigger-hint">Şərhdə bu söz keçərsə, AI yoxlamadan birbaşa DM ilə cavab gedir.</p>
+    <label>Trigger söz
+      <input type="text" id="pcTriggerKeyword" maxlength="60" placeholder="Məsələn: DEMO">
+    </label>
+    <label>Göndəriləcək DM cavabı
+      <textarea id="pcTriggerReply" rows="2" maxlength="1000" placeholder="Salam! Ətraflı məlumat və link: ..."></textarea>
+    </label>
+  </div>
+  {% endif %}
 
   {% if platform == "tiktok" %}
   <label>Kim görsün
@@ -94,10 +110,9 @@
   const base = "/social/" + {{ platform|tojson }};
   const $ = (id) => document.getElementById(id);
   const msg = (text) => { $("pcMsg").textContent = text; };
-  let items = [];   // {file, url, time, fileId}
+  let items = [];
   let busy = false;
 
-  // Bakı vaxtı (UTC+4) — datetime-local formatında
   const baku = (day = 0, hour = null) => {
     const d = new Date(Date.now() + 4 * 3600e3 + day * 86400e3);
     if (hour !== null) d.setUTCHours(hour, 0, 0, 0);
@@ -147,14 +162,12 @@
     if ($("pcTogetherRow")) $("pcTogetherRow").hidden = items.length < 2;
   }
 
-  // Instagram çox enli və ya çox hündür şəkli qəbul etmir: kəsmədən ağ zolaqla uyğunlaşdırırıq
   async function fitForInstagram(file) {
     if (base !== "/social/instagram" || !file.type.startsWith("image")) return file;
     try {
       const image = await createImageBitmap(file);
       const ratio = image.width / image.height;
       if (ratio >= 0.5625 && ratio <= 1.91) return file;
-      // Sərhəddən bir az içəridə qalırıq ki, yuvarlaqlaşdırma xəta verməsin
       const target = ratio > 1.91 ? 1.9 : 0.57;
       const fullWidth = ratio > target ? image.width : image.height * target;
       const scale = Math.min(1, 1920 / Math.max(fullWidth, fullWidth / target));
@@ -166,11 +179,9 @@
       const w = image.width * scale, h = image.height * scale;
       ctx.drawImage(image, (canvas.width - w) / 2, (canvas.height - h) / 2, w, h);
       const blob = await new Promise((resolve) => canvas.toBlob(resolve, "image/jpeg", 0.92));
-      msg("Şəkil Instagram ölçüsünə uyğunlaşdırıldı (ağ zolaq əlavə edildi).");
+      msg("Şəkil Instagram ölçüsünə uyğunlaşdırıldı.");
       return new File([blob], file.name.replace(/\.\w+$/, "") + ".jpg", { type: "image/jpeg" });
-    } catch (error) {
-      return file;  // oxunmasa olduğu kimi göndəririk, server xətanı göstərəcək
-    }
+    } catch { return file; }
   }
 
   $("pcPick").addEventListener("click", () => $("pcFile").click());
@@ -189,7 +200,6 @@
   document.querySelectorAll("[data-hour]").forEach((chip) => chip.addEventListener("click", () => {
     if (!items.length) return msg("Əvvəlcə fayl seçin.");
     const value = baku(+chip.dataset.day, +chip.dataset.hour);
-    // Vaxtı boş olan ilk fayla, hamısı doludursa birinciyə yazılır
     (items.find((x) => !x.time) || items[0]).time = value;
     render();
   }));
@@ -236,17 +246,24 @@
         item.fileId = (await api(base + "/upload", { method: "POST", body: form })).file_id;
       }
       const groups = together() ? [items.slice()] : items.map((x) => [x]);
+      const kw = ($("pcTriggerKeyword")?.value || "").trim();
+      const rp = ($("pcTriggerReply")?.value || "").trim();
       for (const group of groups) {
         msg("Növbəyə qoyulur…");
         await post(base + "/posts", {
-          file_ids: group.map((x) => x.fileId), caption: $("pcCaption").value,
-          publish_at: group[0].time, options: options(),
+          file_ids: group.map((x) => x.fileId),
+          caption: $("pcCaption").value,
+          publish_at: group[0].time,
+          options: options(),
+          trigger_keyword: kw,
+          trigger_reply: rp,
         });
-        // Alınanları siyahıdan çıxarırıq ki, təkrar basanda ikinci dəfə paylaşılmasın
         group.forEach((x) => URL.revokeObjectURL(x.url));
         items = items.filter((x) => !group.includes(x));
         done++;
       }
+      if ($("pcTriggerKeyword")) $("pcTriggerKeyword").value = "";
+      if ($("pcTriggerReply")) $("pcTriggerReply").value = "";
       msg("✓ Növbəyə qoyuldu: " + done);
     } catch (error) {
       msg((done ? done + " paylaşım növbəyə qoyuldu. " : "") + error.message);

@@ -1,4 +1,4 @@
-"""Platforma səhifəsindəki paylaşım bölməsi: fayl yükləmə, növbə, AI mətn."""
+"""Platforma səhifəsindəki paylaşım bölməsi: fayl yükləmə, növbə, AI mətn və IG/FB trigger söz."""
 import os
 
 from fastapi import APIRouter, File, Request, UploadFile
@@ -7,6 +7,7 @@ from pydantic import BaseModel
 
 import plans
 import posting
+from database import client
 from security import check_rate, get_user_id
 
 router = APIRouter()
@@ -17,6 +18,8 @@ class NewPost(BaseModel):
     caption: str = ""
     publish_at: str
     options: dict = {}
+    trigger_keyword: str = ""
+    trigger_reply: str = ""
 
 
 class Reschedule(BaseModel):
@@ -31,8 +34,26 @@ def _fail(message: str, status: int = 400):
     return JSONResponse({"error": message}, status_code=status)
 
 
+def _save_post_trigger(user_id: str, platform: str, post_id: str | None, keyword: str, reply_text: str) -> None:
+    kw = (keyword or "").strip().lower()[:60]
+    rp = (reply_text or "").strip()[:1000]
+    if platform not in ("instagram", "facebook") or not (kw and rp):
+        return
+    if not plans.has_feature(user_id, "comment_trigger"):
+        return
+    try:
+        client().table("comment_triggers").insert({
+            "seller_id": str(user_id),
+            "platform": platform,
+            "post_id": str(post_id) if post_id else None,
+            "keyword": kw,
+            "reply_text": rp,
+        }).execute()
+    except Exception as error:
+        print("Trigger saxlanmadı:", type(error).__name__, error)
+
+
 def _run(request: Request, platform: str, action, limit: tuple[str, int] | None = None):
-    """Ortaq yoxlamalar: giriş, platforma, limit, xətalar."""
     user_id = get_user_id(request)
     if not user_id:
         return _fail("Daxil olmalısınız.", 401)
@@ -74,7 +95,10 @@ def create(request: Request, platform: str, data: NewPost):
     def action(user_id):
         post = posting.create_post(user_id, platform, data.file_ids, data.caption,
                                    data.publish_at, data.options)
-        return {"id": post.get("id")}
+        post_id = post.get("id")
+        if data.trigger_keyword.strip() and data.trigger_reply.strip():
+            _save_post_trigger(user_id, platform, post_id, data.trigger_keyword, data.trigger_reply)
+        return {"id": post_id}
     return _run(request, platform, action, ("post", 50))
 
 

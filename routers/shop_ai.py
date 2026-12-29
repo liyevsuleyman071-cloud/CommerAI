@@ -1,9 +1,10 @@
-"""Public mağaza AI balonu endpoint-i: söhbət tarixçəsini social_messages (platform='shop') cədvəlində saxlayır."""
+"""Public mağaza AI balonu: mətn + şəkil/sənəd dəstəyi və yaddaş."""
+import base64
+import os
 import re
 
 from fastapi import APIRouter, Request
 from fastapi.responses import JSONResponse
-from pydantic import BaseModel, Field
 
 import plans
 from agent import ask_buyer_agent
@@ -14,16 +15,15 @@ from security import too_many_attempts
 router = APIRouter()
 
 _VID_RE = re.compile(r"^[A-Za-z0-9_-]{8,64}$")
+AI_IMAGE_TYPES = {"image/jpeg", "image/png", "image/webp", "image/gif"}
+AI_TEXT_EXTS = {".txt", ".md", ".csv", ".json"}
+MAX_IMG_BYTES = 5 * 1024 * 1024
+MAX_DOC_BYTES = 150 * 1024
 
 
 def _clean_vid(raw: str | None) -> str:
     v = (raw or "").strip()
     return v if _VID_RE.fullmatch(v) else ""
-
-
-class ShopChatBody(BaseModel):
-    message: str = Field(min_length=1, max_length=500)
-    visitor_id: str | None = Field(default=None, max_length=64)
 
 
 @router.get("/api/shop/{slug}/history")
@@ -42,15 +42,16 @@ def shop_chat_history(slug: str, visitor_id: str = ""):
         print("Shop AI tarixçə xətası:", type(error).__name__)
         rows = []
 
-    messages = [
-        {"user": r.get("incoming_text") or "", "ai": r.get("reply_text") or ""}
-        for r in rows
-    ]
-    return {"messages": messages}
+    return {
+        "messages": [
+            {"user": r.get("incoming_text") or "", "ai": r.get("reply_text") or ""}
+            for r in rows
+        ]
+    }
 
 
 @router.post("/api/shop/{slug}/chat")
-def shop_chat(request: Request, slug: str, body: ShopChatBody):
+async def shop_chat(request: Request, slug: str):
     client_ip = request.client.host if request.client else "unknown"
     if too_many_attempts(f"shop_ai:{client_ip}", limit=20, window=300):
         return JSONResponse({"error": "Çox tez-tez sorğu göndərdiniz. Bir az gözləyin."}, status_code=429)
@@ -59,6 +60,40 @@ def shop_chat(request: Request, slug: str, body: ShopChatBody):
     if not seller:
         return JSONResponse({"error": "Mağaza tapılmadı."}, status_code=404)
 
+    ctype = (request.headers.get("content-type") or "").lower()
+    msg = ""
+    vid = ""
+    images: list[str] = []
+    doc_text = ""
+    label = ""
+
+    if "multipart/form-data" in ctype:
+        form = await request.form()
+        msg = str(form.get("message") or "").strip()[:500]
+        vid = _clean_vid(str(form.get("visitor_id") or ""))
+        up = form.get("file")
+        if up is not None and hasattr(up, "read") and getattr(up, "filename", ""):
+            data = await up.read()
+            name = os.path.basename(up.filename)[:60]
+            ext = os.path.splitext(name)[1].lower()
+            fct = (getattr(up, "content_type", "") or "").lower()
+            if fct in AI_IMAGE_TYPES and 0 < len(data) <= MAX_IMG_BYTES:
+                b64 = base64.b64encode(data).decode("ascii")
+                images.append(f"data:{fct};base64,{b64}")
+                label = f"[Şəkil: {name}]"
+            elif ext in AI_TEXT_EXTS and 0 < len(data) <= MAX_DOC_BYTES:
+                txt = data.decode("utf-8", errors="ignore").strip()[:4000]
+                if txt:
+                    doc_text = f"\n[Sənəd: {name}]\n{txt}\n"
+                    label = f"[Sənəd: {name}]"
+    else:
+        body = await request.json()
+        msg = str((body or {}).get("message") or "").strip()[:500]
+        vid = _clean_vid((body or {}).get("visitor_id"))
+
+    if not msg and not images and not doc_text:
+        return JSONResponse({"error": "Mesaj və ya fayl göndərin."}, status_code=400)
+
     seller_id = str(seller["id"])
     if not plans.has_feature(seller_id, "shop_ai") or not plans.try_use(seller_id, "replies_monthly"):
         return JSONResponse(
@@ -66,8 +101,6 @@ def shop_chat(request: Request, slug: str, body: ShopChatBody):
             status_code=403,
         )
 
-    msg = body.message.strip()
-    vid = _clean_vid(body.visitor_id)
     history = []
     if vid:
         try:
@@ -81,15 +114,18 @@ def shop_chat(request: Request, slug: str, body: ShopChatBody):
             print("Shop AI history read xətası:", type(error).__name__)
 
     base_url = str(request.base_url).rstrip("/")
+    prompt_msg = (msg or "Bu şəkildəki məhsul mağazanızda varmı?") + doc_text
+    stored_msg = (msg + (" " + label if label else "")).strip()
+
     try:
-        answer = ask_buyer_agent(seller_id, base_url, msg, history=history)
+        answer = ask_buyer_agent(seller_id, base_url, prompt_msg, history=history, images=images)
         if vid:
             save_social_message({
                 "seller_id": seller_id,
                 "platform": "shop",
                 "event_type": "dm",
                 "sender_id": vid,
-                "incoming_text": msg,
+                "incoming_text": stored_msg,
                 "reply_channel": "dm",
                 "reply_text": answer,
                 "is_relevant": True,

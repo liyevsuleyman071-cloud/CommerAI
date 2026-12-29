@@ -273,14 +273,16 @@ def add_product(
     in_stock: str | None = Form(None),
     image_file: UploadFile | None = File(None),
     image_files: list[UploadFile] = File(default=[]),
+    ajax: str = Form(""),
 ):
+    wants_json = ajax == "1" or "application/json" in (request.headers.get("accept") or "")
     user_id = get_user_id(request)
     if not user_id:
-        return PlainTextResponse("Daxil olmalısınız", status_code=401)
+        return JSONResponse({"error": "Daxil olmalısınız"}, status_code=401) if wants_json else PlainTextResponse("Daxil olmalısınız", status_code=401)
 
     title = title.strip()[:200]
     if len(title) < 2:
-        return PlainTextResponse("Məhsul adı ən azı 2 simvol olmalıdır", status_code=400)
+        return JSONResponse({"error": "Məhsul adı ən azı 2 simvol olmalıdır"}, status_code=400) if wants_json else PlainTextResponse("Məhsul adı ən azı 2 simvol olmalıdır", status_code=400)
 
     description = description.strip()[:2000]
     category = (category.strip() or "Digər")[:50]
@@ -289,35 +291,44 @@ def add_product(
         image_url = ""
 
     if not plans.can_add_product(user_id):
-        return PlainTextResponse("Paketinizin məhsul limiti dolub. Ayarlar → Paket bölməsinə baxın.",
-                                 status_code=403)
+        msg = "Paketinizin məhsul limiti dolub. Ayarlar → Paket bölməsinə baxın."
+        return JSONResponse({"error": msg}, status_code=403) if wants_json else PlainTextResponse(msg, status_code=403)
 
     try:
         saved_url = _save_image(image_file) if image_file else None
-    except ValueError as error:
-        return PlainTextResponse(str(error), status_code=400)
-
-    try:
         saved_extras = _save_images(image_files or [], max_count=MAX_IMAGES_TOTAL)
     except ValueError as error:
-        return PlainTextResponse(str(error), status_code=400)
+        return JSONResponse({"error": str(error)}, status_code=400) if wants_json else PlainTextResponse(str(error), status_code=400)
 
     extra_urls = _collect_extra_urls(image_urls)
-
     main_image = saved_url or image_url
-    all_images = _combine_images(main_image, extra_urls, saved_extras)
-    all_images = _process_image_urls(all_images)  # ← xarici URL-ləri Storage-a
+    all_images = _process_image_urls(_combine_images(main_image, extra_urls, saved_extras))
     final_image = all_images[0] if all_images else ""
-
     in_stock_bool = in_stock == "1" if in_stock is not None else True
+    parsed_price = _parse_price(price)
 
     try:
-        create_product(user_id, title, description, _parse_price(price),
-                       final_image, category, in_stock_bool, images=all_images)
+        created = create_product(
+            user_id, title, description, parsed_price,
+            final_image, category, in_stock_bool, images=all_images,
+        )
     except Exception as error:
         print("Məhsul saxlanmadı:", type(error).__name__)
-        return PlainTextResponse("Məhsul saxlanmadı, yenidən yoxlayın", status_code=500)
+        msg = "Məhsul saxlanmadı, yenidən yoxlayın"
+        return JSONResponse({"error": msg}, status_code=500) if wants_json else PlainTextResponse(msg, status_code=500)
 
+    if wants_json:
+        return JSONResponse({
+            "ok": True,
+            "product": {
+                "id": created.get("id") if isinstance(created, dict) else None,
+                "title": title,
+                "price": parsed_price,
+                "category": category,
+                "in_stock": in_stock_bool,
+                "image_url": final_image,
+            },
+        })
     return RedirectResponse("/products", status_code=303)
 
 

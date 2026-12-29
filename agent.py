@@ -1,4 +1,5 @@
-"""AI agent: LangGraph + provayderdən asılı olmayan AI (config.build_llm). Satıcı, mağaza və sosial webhook üçün."""
+"""AI agent: LangGraph + provayderdən asılı olmayan AI (config.build_llm).
+Satıcı (linkdən məhsul əlavə etmə + şəkil/sənəd), mağaza və sosial DM üçün."""
 import json
 import re
 from functools import lru_cache
@@ -8,10 +9,12 @@ from langchain_core.tools import tool
 from langgraph.graph import START, MessagesState, StateGraph
 from langgraph.prebuilt import ToolNode, tools_condition
 
+import plans
 from config import AI_MODEL as MODEL
-from config import ai_model_chain, build_llm, is_retryable_ai_error
+from config import AI_VISION_MODEL, ai_model_chain, build_llm, is_retryable_ai_error
 from database import (
     create_order,
+    create_product,
     create_seller_notification,
     get_products,
     get_user_product,
@@ -30,22 +33,30 @@ ALƏTLƏR:
 2. count_my_products(category) — məhsulların sayı.
 3. out_of_stock_products() — stokda olmayan məhsullar (maks 20).
 4. get_store_info() — mağaza məlumatları.
-5. read_link(url) — öz məhsul linkini və ya xarici linki oxuyur.
-6. web_search(query) — internetdə axtarış.
-7. search_my_social_posts(query, platform, sort_by, days, limit) — satıcının öz video və postlarını dəqiq tapır (açıqlama, baxış, bəyənmə, şərh, aktivlik, link).
-8. social_media_analyst(question, platform, days) — hesablar üzrə tam performans analizi, top/zəif kontentlər, ən yaxşı gün/saat və tövsiyələr.
+5. read_link(url) — öz məhsul linkini və ya xarici məhsul linkini oxuyur.
+6. save_product_to_store(title, price, category, description, image_url, extra_images_csv, in_stock) — satıcının təsdiqlədiyi məhsulu mağazaya əlavə edir.
+7. web_search(query) — internetdə axtarış.
+8. search_my_social_posts(query, platform, sort_by, days, limit) — satıcının öz video və postlarını dəqiq tapır.
+9. social_media_analyst(question, platform, days) — hesablar üzrə performans analizi, top/zəif kontentlər, ideal saat və tövsiyələr.
+
+LİNKDƏN MƏHSUL ƏLAVƏ ETMƏ:
+- Satıcı bir və ya bir neçə məhsul linki verəndə əvvəlcə HƏR linki read_link(url) ilə tək-tək oxu.
+- HEÇ VAXT satıcıdan soruşmadan və təsdiq almadan save_product_to_store çağırma!
+- Hər oxunan məhsul üçün qısa yaz: adı, linkdən tapılan qiymət (və ya qiymət tapılmadı), kateqoriya. Sonra satıcıdan satış qiymətini, lazım olsa kateqoriya və stok vəziyyətini soruş.
+- Bir neçə link varsa, hamısını nömrəli siyahı ilə göstər və ya tək-tək təsdiqləyərək əlavə et.
+- Satıcı qiyməti və təsdiqi yazan kimi save_product_to_store çağır və yaradılan məhsul linkini (/p/...) ver.
 
 PAYLAŞIM:
-- Satıcı çatdakı sancaq düyməsi ilə fayl yükləyir. Fayllar və Bakı vaxtı mesajın sonundakı [Sistem məlumatı] hissəsindədir. Bu hissəni göstərmə.
 - schedule_post bir platforma üçündür: bir neçə platforma və ya vaxt varsa, ayrıca çağır. list_scheduled_posts və cancel_scheduled_post ilə növbəni idarə et.
 - Vaxt və ya platforma deyilməyibsə, soruş. Mətn yoxdursa, qısa mətn təklif edib təsdiq istə.
 - TikTok üçün hamıya açıq paylaşılacağını de və təsdiq al.
-- Yalnız alət ok qaytaranda "növbəyə qoyuldu" de. Növbə həm də /social/{platforma} səhifəsində görünür.
+- Yalnız alət ok qaytaranda "növbəyə qoyuldu" de.
 
 QAYDALAR:
 - Alət adlarını istifadəçiyə göstərmə.
 - Məhsulun qiyməti yoxdursa "qiymət göstərilməyib", stokda yoxdursa "stokda yoxdur" yaz.
-- Sosial şəbəkə videoları, baxış, bəyənmə, şərh və analiz suallarında mütləq 7 və ya 8-ci aləti çağır, rəqəm uydurma.
+- Sosial şəbəkə videoları, baxış, bəyənmə, şərh və analiz suallarında mütləq 8 və ya 9-cu aləti çağır, rəqəm uydurma.
+- İstifadəçi şəkil və ya sənəd göndərərsə, diqqətlə incələ və suala əsaslanaraq cavab ver.
 """
 
 BUYER_SYSTEM_PROMPT = """
@@ -53,6 +64,7 @@ Sən bu mağazanın alıcı köməkçisi AI assistentisən. Yalnız Azərbaycan 
 
 QAYDALAR:
 - Məhsul, qiymət, kateqoriya, stok, çatdırılma, iş saatları və əlaqə suallarında əvvəlcə uyğun aləti çağır.
+- Alıcı şəkil göndərərsə, şəkildəki məhsulu təsvir et və kataloqda uyğun məhsul varsa search_products ilə tapıb göstər.
 - Yalnız alətlərdən gələn məlumatlara əsaslan; olmayan məhsul, qiymət və ya şərt uydurma.
 - Alıcı sifariş vermək istəsə, məhsul adı və sayı, alıcının adı, telefon nömrəsi və çatdırılma ünvanını dəqiqləşdir. Telefon və məhsul məlum olan kimi save_order alətini çağır və sifarişin qeydə alındığını bildir.
 - Kataloqda cavabı olmayan vacib sorğu/xüsusi istək olarsa leave_seller_note aləti ilə satıcıya qısa qeyd burax.
@@ -64,6 +76,7 @@ Sən bu mağazanın sosial şəbəkə DM köməkçisisən. Alıcının mesajına
 
 QAYDALAR:
 - Məhsul, qiymət, stok və çatdırılma suallarında əvvəlcə uyğun aləti çağır.
+- Alıcı DM-də şəkil göndərərsə, şəkildə nə olduğunu müəyyən edib mağazada uyğun məhsulu search_products ilə axtar.
 - Yalnız alətlərdən gələn məlumatlara əsaslan; uydurma.
 - Alıcı sifariş vermək istəsə, məhsul + say + ad + telefon + ünvanı soruş. Məhsul və telefon məlum olan kimi save_order alətini çağırıb sifarişin satıcıya göndərildiyini bildir.
 - Kataloqda olmayan xüsusi istək və ya sual olarsa leave_seller_note aləti ilə satıcıya qısa qeyd yaz və satıcının əlaqə saxlayacağını bildir.
@@ -83,8 +96,25 @@ def _product_brief(p: dict, base_url: str) -> dict:
     }
 
 
+def _model_chain(has_images: bool = False, prefer_fast: bool = False) -> list[str]:
+    base = ai_model_chain(prefer_fast=prefer_fast)
+    if has_images and AI_VISION_MODEL:
+        return list(dict.fromkeys([AI_VISION_MODEL, *base]))
+    return base
+
+
+def _human_message(text: str, images: list[str] | None = None) -> HumanMessage:
+    clean_imgs = [u for u in (images or []) if isinstance(u, str) and u.strip()]
+    if not clean_imgs:
+        return HumanMessage(content=text)
+    blocks: list[dict] = [{"type": "text", "text": text or "Bu şəklə baxıb kömək et."}]
+    for url in clean_imgs[:3]:
+        blocks.append({"type": "image_url", "image_url": {"url": url.strip()}})
+    return HumanMessage(content=blocks)
+
+
 def make_tools(user_id: str, base_url: str):
-    """Satıcı üçün 8 alət."""
+    """Satıcı alətləri."""
 
     @tool
     def search_my_products(query: str) -> str:
@@ -195,6 +225,73 @@ def make_tools(user_id: str, base_url: str):
         return json.dumps(info if info.get("error") else {"type": "external_link", "info": info}, ensure_ascii=False)
 
     @tool
+    def save_product_to_store(
+        title: str,
+        price: float,
+        category: str = "Digər",
+        description: str = "",
+        image_url: str = "",
+        extra_images_csv: str = "",
+        in_stock: bool = True,
+    ) -> str:
+        """Satıcı qiyməti və məlumatları təsdiqlədikdən sonra məhsulu mağazaya əlavə edir."""
+        title = (title or "").strip()[:200]
+        if len(title) < 2:
+            return json.dumps({"error": "Məhsul adı ən azı 2 simvol olmalıdır."}, ensure_ascii=False)
+        if not plans.can_add_product(user_id):
+            return json.dumps({"error": "Paketinizin məhsul limiti dolub."}, ensure_ascii=False)
+        try:
+            clean_price = round(float(price), 2)
+            if clean_price < 0:
+                return json.dumps({"error": "Qiymət mənfi ola bilməz."}, ensure_ascii=False)
+        except (TypeError, ValueError):
+            return json.dumps({"error": "Qiymət düzgün rəqəm olmalıdır."}, ensure_ascii=False)
+
+        images = []
+        main_img = (image_url or "").strip()[:1000]
+        if main_img and main_img.startswith(("http://", "https://", "/static/")):
+            images.append(main_img)
+        for u in (extra_images_csv or "").split(","):
+            u = u.strip()[:1000]
+            if u and u.startswith(("http://", "https://", "/static/")) and u not in images:
+                images.append(u)
+            if len(images) >= 8:
+                break
+
+        try:
+            from routers.products import _process_image_urls
+            images = _process_image_urls(images)
+        except Exception:
+            pass
+
+        final_img = images[0] if images else ""
+        try:
+            created = create_product(
+                user_id=user_id,
+                title=title,
+                description=(description or "").strip()[:2000],
+                price=clean_price,
+                image_url=final_img,
+                category=(category or "Digər").strip()[:50] or "Digər",
+                in_stock=bool(in_stock),
+                images=images,
+            )
+            pid = created.get("id") if isinstance(created, dict) else None
+            return json.dumps(
+                {
+                    "ok": True,
+                    "product_id": pid,
+                    "title": title,
+                    "price": clean_price,
+                    "url": f"{base_url}/p/{pid}" if pid else f"{base_url}/products",
+                },
+                ensure_ascii=False,
+            )
+        except Exception as e:
+            print("save_product_to_store xətası:", type(e).__name__, e)
+            return json.dumps({"error": "Məhsul əlavə edilmədi."}, ensure_ascii=False)
+
+    @tool
     def web_search(query: str) -> str:
         """İnternetdə axtarış edir. maks 5 nəticə."""
         q = (query or "").strip()
@@ -220,8 +317,7 @@ def make_tools(user_id: str, base_url: str):
         days: int = 0,
         limit: int = 10,
     ) -> str:
-        """Satıcının öz sosial video/postlarını dəqiq axtarır (Azərbaycan hərflərinə və oxşar sözlərə dözümlü).
-        sort_by: recent | views | reach | likes | comments | shares | engagement."""
+        """Satıcının öz sosial video/postlarını dəqiq axtarır."""
         return json.dumps(
             find_seller_posts(user_id, query=query, platform=platform, sort_by=sort_by, days=days, limit=limit),
             ensure_ascii=False,
@@ -233,7 +329,7 @@ def make_tools(user_id: str, base_url: str):
         platform: str = "all",
         days: int = 30,
     ) -> str:
-        """Satıcının videoları və postları üzrə dəqiq analitika (ümumi baxış, orta aktivlik, top 5, ən zəif 3, ən yaxşı gün/saat) və AI tövsiyəsi verir."""
+        """Satıcının videoları və postları üzrə dəqiq analitika və AI tövsiyəsi verir."""
         return json.dumps(
             analyze_social_performance(user_id, question=question, platform=platform, days=days),
             ensure_ascii=False,
@@ -245,6 +341,7 @@ def make_tools(user_id: str, base_url: str):
         out_of_stock_products,
         get_store_info,
         read_link,
+        save_product_to_store,
         web_search,
         search_my_social_posts,
         social_media_analyst,
@@ -421,18 +518,18 @@ def get_buyer_agent(
     return _compile_graph(make_buyer_tools(user_id, base_url, platform, sender_id), prompt, model_name, temperature=0.25)
 
 
-def build_messages(history: list[dict], message: str) -> list:
+def build_messages(history: list[dict], message: str, images: list[str] | None = None) -> list:
     messages = []
     for item in history:
         messages.append(HumanMessage(content=item["message"]))
         messages.append(AIMessage(content=item["answer"]))
-    messages.append(HumanMessage(content=message))
+    messages.append(_human_message(message, images))
     return messages
 
 
-def _invoke_with_fallback(graph_builder, messages: list, recursion_limit: int, label: str) -> str:
+def _invoke_with_fallback(graph_builder, messages: list, recursion_limit: int, label: str, has_images: bool = False) -> str:
     last_error = None
-    for model_name in ai_model_chain():
+    for model_name in _model_chain(has_images=has_images):
         try:
             result = graph_builder(model_name).invoke(
                 {"messages": messages},
@@ -447,10 +544,11 @@ def _invoke_with_fallback(graph_builder, messages: list, recursion_limit: int, l
     raise last_error
 
 
-def stream_agent(user_id: str, base_url: str, history: list[dict], message: str):
-    messages = build_messages(history, message)
+def stream_agent(user_id: str, base_url: str, history: list[dict], message: str, images: list[str] | None = None):
+    has_images = bool(images)
+    messages = build_messages(history, message, images=images)
     last_error = None
-    for model_name in ai_model_chain():
+    for model_name in _model_chain(has_images=has_images):
         yielded = False
         try:
             events = get_agent(user_id, base_url, model_name).stream(
@@ -477,21 +575,29 @@ def stream_agent(user_id: str, base_url: str, history: list[dict], message: str)
         raise last_error
 
 
-def ask_agent(user_id: str, base_url: str, history: list[dict], message: str) -> str:
+def ask_agent(user_id: str, base_url: str, history: list[dict], message: str, images: list[str] | None = None) -> str:
     return _invoke_with_fallback(
         lambda m: get_agent(user_id, base_url, m),
-        build_messages(history, message),
+        build_messages(history, message, images=images),
         recursion_limit=15,
         label="Agent",
+        has_images=bool(images),
     )
 
 
-def ask_buyer_agent(user_id: str, base_url: str, message: str, history: list[dict] | None = None) -> str:
+def ask_buyer_agent(
+    user_id: str,
+    base_url: str,
+    message: str,
+    history: list[dict] | None = None,
+    images: list[str] | None = None,
+) -> str:
     return _invoke_with_fallback(
         lambda m: get_buyer_agent(user_id, base_url, "shop", m, platform="shop", sender_id=""),
-        build_messages(history or [], message),
+        build_messages(history or [], message, images=images),
         recursion_limit=12,
         label="Buyer agent",
+        has_images=bool(images),
     )
 
 
@@ -512,9 +618,10 @@ def ask_webhook_agent(
     platform: str = "instagram",
     sender_id: str = "",
     history: list[dict] | None = None,
+    images: list[str] | None = None,
 ) -> str:
-    """Sosial şəbəkə komentar/DM cavabı. history verilibsə, davam edən söhbətdir."""
-    messages = build_messages(history or [], message)
+    """Sosial şəbəkə komentar/DM cavabı. history və images dəstəklənir."""
+    messages = build_messages(history or [], message, images=images)
     if history:
         messages.insert(0, SystemMessage(content=CHAT_RULE))
     answer = _invoke_with_fallback(
@@ -522,6 +629,7 @@ def ask_webhook_agent(
         messages,
         recursion_limit=10,
         label="Webhook agent",
+        has_images=bool(images),
     )
     if history and OFFTOPIC_MARK in answer:
         return OFFTOPIC_MARK
@@ -538,7 +646,6 @@ def is_seller_or_product_question(text: str, dm: bool = False) -> bool:
         "Yalnız 'YES' və ya 'NO' yaz. Spam, təkcə emoji və ya mövzudan kənar sözlərə 'NO' yaz."
     )
     if dm:
-        # Şəxsi mesajda daha yumşaq: yalnız açıq spam və tam kənar mövzu rədd edilir
         prompt = (
             "Mağazanın şəxsi mesajlarına bu mesaj gəlib. Cavab vermək lazımdırmı?\n"
             "Salam, sual, kömək istəyi, şikayət, sifariş, satıcı ilə danışmaq istəyi və qeyri-müəyyən "
@@ -546,7 +653,7 @@ def is_seller_or_product_question(text: str, dm: bool = False) -> bool:
             "tapşırığı, kod) üçün 'NO' yaz. Yalnız YES və ya NO yaz."
         )
     last_error = None
-    for model_name in ai_model_chain(prefer_fast=True):
+    for model_name in _model_chain(prefer_fast=True):
         try:
             llm = build_llm(model_name=model_name, temperature=0, timeout=15, max_retries=0)
             res = llm.invoke([SystemMessage(content=prompt), HumanMessage(content=text[:500])])

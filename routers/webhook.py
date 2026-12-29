@@ -178,9 +178,39 @@ async def social_webhook(request: Request):
         _in_progress.discard(event_id)
 
 
+def _extract_image_urls(obj: dict) -> list[str]:
+    """Webhook mesajındakı HTTPS şəkil linklərini çıxarır (maks 3)."""
+    urls: list[str] = []
+    if not isinstance(obj, dict):
+        return urls
+
+    def _add(val):
+        u = str(val or "").strip()
+        if u.startswith("https://") and u not in urls:
+            urls.append(u)
+
+    for key in ("imageUrl", "image_url", "mediaUrl", "media_url"):
+        _add(obj.get(key))
+
+    for list_key in ("attachments", "media"):
+        items = obj.get(list_key)
+        if isinstance(items, list):
+            for it in items:
+                if isinstance(it, str):
+                    _add(it)
+                elif isinstance(it, dict):
+                    kind = str(it.get("type") or it.get("mimeType") or "").lower()
+                    if not kind or "image" in kind or "photo" in kind:
+                        payload = it.get("payload") if isinstance(it.get("payload"), dict) else {}
+                        _add(it.get("url") or it.get("src") or payload.get("url"))
+    return urls[:3]
+
+
 def _handle_event(request: Request, event_name: str, event_id: str, body: dict):
     if event_id and social_event_exists(event_id):
         return {"ok": True, "skipped": "duplicate"}
+
+    image_urls: list[str] = []
 
     if event_name == "comment.received":
         comment = body.get("comment") or {}
@@ -199,6 +229,7 @@ def _handle_event(request: Request, event_name: str, event_id: str, body: dict):
         comment_id = str(comment.get("id") or "")
         sender_id = str(author.get("id") or "")
         text = (comment.get("text") or "").strip()
+        image_urls = _extract_image_urls(comment)
 
     elif event_name == "message.received":
         message = body.get("message") or {}
@@ -216,11 +247,12 @@ def _handle_event(request: Request, event_name: str, event_id: str, body: dict):
         comment_id = None
         sender_id = str(sender.get("id") or conversation_id or "")
         text = (message.get("text") or "").strip()
+        image_urls = _extract_image_urls(message)
 
     else:
         return {"ok": True, "skipped": "ignored_event"}
 
-    if not (platform and account_id and text):
+    if not (platform and account_id and (text or image_urls)):
         return {"ok": True, "skipped": "missing_fields"}
 
     seller = get_user_by_social_id(platform, account_id)
@@ -229,6 +261,7 @@ def _handle_event(request: Request, event_name: str, event_id: str, body: dict):
 
     seller_id = str(seller["id"])
     event_type = "dm" if event_name == "message.received" else "comment"
+    display_text = text or "[Şəkil göndərildi]"
 
     base_row = {
         "event_id": event_id or None,
@@ -240,7 +273,7 @@ def _handle_event(request: Request, event_name: str, event_id: str, body: dict):
         "post_id": post_id,
         "comment_id": comment_id,
         "sender_id": sender_id,
-        "incoming_text": text,
+        "incoming_text": display_text,
     }
 
     if not plans.has_feature(seller_id, "auto_reply"):
@@ -255,10 +288,15 @@ def _handle_event(request: Request, event_name: str, event_id: str, body: dict):
         except Exception as error:
             print("DM tarixçəsi oxunmadı:", type(error).__name__)
 
-    wants_owner = _wants_owner(text) and (event_type == "dm" or platform in PRIVATE_REPLY_PLATFORMS)
+    wants_owner = bool(text) and _wants_owner(text) and (event_type == "dm" or platform in PRIVATE_REPLY_PLATFORMS)
 
     try:
-        relevant = bool(chat) or wants_owner or is_seller_or_product_question(text, dm=event_type == "dm")
+        relevant = (
+            bool(chat)
+            or bool(image_urls)
+            or wants_owner
+            or is_seller_or_product_question(text, dm=event_type == "dm")
+        )
     except Exception as error:
         print("AI yoxlaması alınmadı:", type(error).__name__)
         return JSONResponse({"ok": False, "error": "ai_unavailable"}, status_code=503)
@@ -291,12 +329,13 @@ def _handle_event(request: Request, event_name: str, event_id: str, body: dict):
             reply_text = ask_webhook_agent(
                 user_id=seller_id,
                 base_url=base_url,
-                message=text,
+                message=text or "Alıcı bu şəkli göndərdi. Şəklə baxıb mağazada uyğun məhsul varsa göstər.",
                 shop_url=shop_url,
                 include_link=include_link,
                 platform=platform,
                 sender_id=sender_id,
                 history=[{"message": m["incoming_text"], "answer": m["reply_text"]} for m in chat],
+                images=image_urls,
             )
             if reply_text == OFFTOPIC_MARK:
                 # Başqa mövzu: mağaza linkini göndərib söhbəti bağlayırıq
@@ -322,8 +361,12 @@ def _handle_event(request: Request, event_name: str, event_id: str, body: dict):
         })
         if wants_owner:
             create_seller_notification(
-                seller_id=seller_id, kind="ai_note", platform=platform, sender_id=sender_id,
-                title=f"Alıcı sizinlə danışmaq istəyir ({platform.upper()})", body=text,
+                seller_id=seller_id,
+                kind="ai_note",
+                platform=platform,
+                sender_id=sender_id,
+                title=f"Alıcı sizinlə danışmaq istəyir ({platform.upper()})",
+                body=display_text,
             )
     except Exception as error:
         plans.give_back(seller_id, "replies_monthly")

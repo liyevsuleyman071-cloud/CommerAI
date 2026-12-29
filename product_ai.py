@@ -645,7 +645,7 @@ def _extract_context(html: str, base_url: str) -> str:
     text = re.sub(r"\s+", " ", soup.get_text(" ", strip=True))
     parts.append("page_text: " + text[:1500])
 
-    return "\n".join(parts)[:12000]
+    return "\n".join(parts)[:6000]
 
 
 # ---------- AI ----------
@@ -716,13 +716,15 @@ def _normalize_ai_data(data: dict, base_url: str) -> dict:
 
 def _invoke_model(messages: list):
     last_error = None
-    for model_name in ai_model_chain():
+    # Link oxumada sürətli cavab üçün maksimum 2 model yoxla və timeout-u qısa tut
+    for model_name in ai_model_chain(prefer_fast=True)[:2]:
         try:
-            return build_llm(model_name=model_name, temperature=0, timeout=30).invoke(messages)
+            print(f"AI link çağırılır: {model_name}")
+            return build_llm(model_name=model_name, temperature=0, timeout=15, max_retries=0).invoke(messages)
         except Exception as error:
+            print("AI model keçidi:", model_name, type(error).__name__, str(error)[:120])
             if not is_retryable_ai_error(error):
                 raise
-            print("AI model keçidi:", model_name, type(error).__name__)
             last_error = error
     raise last_error
 
@@ -826,7 +828,10 @@ def read_product_link(url: str) -> dict:
     context = _extract_context(html, final_url)
     ai_data = _llm_extract(context, final_url)
     merged = _merge(ai_data, fallback)
-
+    if merged.get("image_url"):
+        merged["images"] = [merged["image_url"]]
+    else:
+        merged["images"] = []
     if not any([
         merged["title"], merged["description"],
         merged["price"] is not None, merged["image_url"], merged["category"],

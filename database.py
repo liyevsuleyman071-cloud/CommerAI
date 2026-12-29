@@ -281,6 +281,24 @@ def social_event_exists(event_id: str) -> bool:
     return bool(res.data)
 
 
+def comment_answered(seller_id: str, platform: str, comment_id: str) -> bool:
+    """Bu şərhə artıq cavab verilibmi (webhook və ya poller tərəfindən)?"""
+    if not comment_id:
+        return False
+    res = (
+        client()
+        .table("social_messages")
+        .select("id")
+        .eq("seller_id", str(seller_id))
+        .eq("platform", platform)
+        .eq("comment_id", str(comment_id))
+        .eq("status", "replied")
+        .limit(1)
+        .execute()
+    )
+    return bool(res.data)
+
+
 def has_sent_store_link(seller_id: str, platform: str, sender_id: str) -> bool:
     """Bu alıcıya həmin platformada mağaza linki əvvəl göndərilibmi?"""
     res = (

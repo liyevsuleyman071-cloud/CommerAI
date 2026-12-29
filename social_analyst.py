@@ -81,7 +81,7 @@ def fetch_seller_posts(platform: str, account_id: str, force: bool = False) -> l
         r = httpx.get(
             f"{ZERNIO_API_V2}/metrics/posts",
             headers=headers,
-            params={"accountId": account_id, "granularity": "total"},
+            params={"accountId": account_id, "granularity": "total", "include": "post", "limit": 100},
             timeout=15,
         )
         if r.status_code == 200:
@@ -101,8 +101,9 @@ def fetch_seller_posts(platform: str, account_id: str, force: bool = False) -> l
             continue
 
         m = p.get("metrics") or p.get("analytics") or p
-        raw_title = str(p.get("title") or "").strip()
-        raw_caption = str(p.get("content") or p.get("caption") or p.get("description") or "").strip()
+        post = p.get("post") or {}
+        raw_title = str(post.get("title") or p.get("title") or "").strip()
+        raw_caption = str(post.get("content") or p.get("content") or p.get("caption") or p.get("description") or "").strip()
         full_text = f"{raw_title} {raw_caption}".strip()
 
         dt = _parse_dt(p.get("publishedAt") or p.get("createdAt"))
@@ -111,7 +112,7 @@ def fetch_seller_posts(platform: str, account_id: str, force: bool = False) -> l
             views = m.get("reach") if m.get("reach") is not None else m.get("impressions")
 
         parsed.append({
-            "id": str(p.get("id") or p.get("platformPostId") or ""),
+            "id": str(p.get("postId") or p.get("id") or p.get("platformPostId") or ""),
             "platform": platform,
             "title": raw_title[:120],
             "caption": raw_caption[:180],
@@ -127,7 +128,7 @@ def fetch_seller_posts(platform: str, account_id: str, force: bool = False) -> l
             "weekday": WEEKDAYS_AZ[dt.weekday()] if dt else "",
             "hour": dt.hour if dt else None,
             "ts": dt.timestamp() if dt else 0.0,
-            "url": str(p.get("permalink") or p.get("url") or ""),
+            "url": str(p.get("platformPostUrl") or p.get("permalink") or p.get("url") or ""),
         })
 
     _POSTS_CACHE[cache_key] = (time.time(), parsed)

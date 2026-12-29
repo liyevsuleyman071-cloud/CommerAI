@@ -131,7 +131,7 @@ def _build_metrics(platform: str, account_id: str | None, force: bool = False) -
                 followers = m.get("followers") if m.get("followers") is not None else m.get("currentFollowers")
                 if followers is not None:
                     metrics["followers"] = _fmt_num(followers)
-                posts_count = m.get("posts") if m.get("posts") is not None else m.get("totalPosts")
+                posts_count = m.get("postsCount") if m.get("postsCount") is not None else m.get("postCount")
                 if posts_count is not None:
                     metrics["posts"] = _fmt_num(posts_count)
     except Exception as error:

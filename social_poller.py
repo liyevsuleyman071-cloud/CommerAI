@@ -8,7 +8,7 @@ import httpx
 import plans
 from agent import is_seller_or_product_question
 from config import SITE_BASE_URL, SOCIAL_POLL_INTERVAL, ZERNIO_API_KEY, ZERNIO_API_V2
-from database import get_sellers_with_social, save_social_message, social_event_exists
+from database import comment_answered, get_sellers_with_social, save_social_message, social_event_exists
 
 POLL_INTERVAL_SECONDS = SOCIAL_POLL_INTERVAL
 POLL_PLATFORMS = ("youtube",)
@@ -93,7 +93,7 @@ def _poll_account_once(seller: dict, platform: str) -> None:
                 continue
 
             event_id = f"poll:{platform}:{plat_comment_id}"
-            if social_event_exists(event_id):
+            if social_event_exists(event_id) or comment_answered(seller_id, platform, plat_comment_id):
                 continue
 
             base_row = {
@@ -129,7 +129,7 @@ def _poll_account_once(seller: dict, platform: str) -> None:
                         **headers,
                         "Idempotency-Key": str(uuid.uuid4()),
                     },
-                    json={"accountId": account_id, "text": reply_text},
+                    json={"text": reply_text},
                     timeout=15,
                 )
                 r.raise_for_status()

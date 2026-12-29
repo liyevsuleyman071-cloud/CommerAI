@@ -1,7 +1,10 @@
-"""Public mağaza AI balonu: mətn + şəkil/sənəd dəstəyi və yaddaş."""
+"""Public mağaza AI balonu: mətn + şəkil/sənəd dəstəyi və keçici (TTL) yaddaş."""
 import base64
 import os
 import re
+import threading
+import time
+from collections import OrderedDict
 
 from fastapi import APIRouter, Request
 from fastapi.responses import JSONResponse
@@ -9,7 +12,7 @@ from fastapi.responses import JSONResponse
 import plans
 from agent import ask_buyer_agent
 from config import is_retryable_ai_error
-from database import get_dm_chat, get_user_by_slug, save_social_message
+from database import get_user_by_slug
 from security import too_many_attempts
 
 router = APIRouter()
@@ -20,10 +23,51 @@ AI_TEXT_EXTS = {".txt", ".md", ".csv", ".json"}
 MAX_IMG_BYTES = 5 * 1024 * 1024
 MAX_DOC_BYTES = 150 * 1024
 
+# Keçici yaddaş: (seller_id, visitor_id) -> [(timestamp, {"message": ..., "answer": ...}), ...]
+_SHOP_MEMORY: OrderedDict[tuple[str, str], list[tuple[float, dict]]] = OrderedDict()
+_MEM_LOCK = threading.Lock()
+_MEMORY_TTL = 2 * 60 * 60  # 2 saat
+_MEMORY_MAX_MSGS = 12
+_MEMORY_MAX_VISITORS = 5000
+
 
 def _clean_vid(raw: str | None) -> str:
     v = (raw or "").strip()
     return v if _VID_RE.fullmatch(v) else ""
+
+
+def _mem_get(seller_id: str, vid: str, limit: int = 6) -> list[dict]:
+    if not vid:
+        return []
+    key = (seller_id, vid)
+    now = time.time()
+    with _MEM_LOCK:
+        raw = _SHOP_MEMORY.get(key)
+        if not raw:
+            return []
+        items = [(ts, m) for ts, m in raw if now - ts < _MEMORY_TTL]
+        if items:
+            _SHOP_MEMORY[key] = items[-_MEMORY_MAX_MSGS:]
+            _SHOP_MEMORY.move_to_end(key)
+        else:
+            _SHOP_MEMORY.pop(key, None)
+        return [m for _, m in items[-limit:]]
+
+
+def _mem_add(seller_id: str, vid: str, user_msg: str, answer: str) -> None:
+    if not vid or (not user_msg and not answer):
+        return
+    key = (seller_id, vid)
+    now = time.time()
+    with _MEM_LOCK:
+        raw = _SHOP_MEMORY.get(key, [])
+        items = [(ts, m) for ts, m in raw if now - ts < _MEMORY_TTL]
+        items.append((now, {"message": user_msg, "answer": answer}))
+        _SHOP_MEMORY[key] = items[-_MEMORY_MAX_MSGS:]
+        _SHOP_MEMORY.move_to_end(key)
+
+        while len(_SHOP_MEMORY) > _MEMORY_MAX_VISITORS:
+            _SHOP_MEMORY.popitem(last=False)
 
 
 @router.get("/api/shop/{slug}/history")
@@ -36,15 +80,10 @@ def shop_chat_history(slug: str, visitor_id: str = ""):
     if not seller:
         return JSONResponse({"error": "Mağaza tapılmadı."}, status_code=404)
 
-    try:
-        rows = get_dm_chat(str(seller["id"]), "shop", vid, limit=12)
-    except Exception as error:
-        print("Shop AI tarixçə xətası:", type(error).__name__)
-        rows = []
-
+    rows = _mem_get(str(seller["id"]), vid, limit=_MEMORY_MAX_MSGS)
     return {
         "messages": [
-            {"user": r.get("incoming_text") or "", "ai": r.get("reply_text") or ""}
+            {"user": r.get("message") or "", "ai": r.get("answer") or ""}
             for r in rows
         ]
     }
@@ -101,18 +140,7 @@ async def shop_chat(request: Request, slug: str):
             status_code=403,
         )
 
-    history = []
-    if vid:
-        try:
-            rows = get_dm_chat(seller_id, "shop", vid, limit=6)
-            history = [
-                {"message": r["incoming_text"], "answer": r["reply_text"]}
-                for r in rows
-                if r.get("incoming_text") and r.get("reply_text")
-            ]
-        except Exception as error:
-            print("Shop AI history read xətası:", type(error).__name__)
-
+    history = _mem_get(seller_id, vid, limit=6)
     base_url = str(request.base_url).rstrip("/")
     prompt_msg = (msg or "Bu şəkildəki məhsul mağazanızda varmı?") + doc_text
     stored_msg = (msg + (" " + label if label else "")).strip()
@@ -120,18 +148,7 @@ async def shop_chat(request: Request, slug: str):
     try:
         answer = ask_buyer_agent(seller_id, base_url, prompt_msg, history=history, images=images)
         if vid:
-            save_social_message({
-                "seller_id": seller_id,
-                "platform": "shop",
-                "event_type": "dm",
-                "sender_id": vid,
-                "incoming_text": stored_msg,
-                "reply_channel": "dm",
-                "reply_text": answer,
-                "is_relevant": True,
-                "sent_link": True,
-                "status": "replied",
-            })
+            _mem_add(seller_id, vid, stored_msg, answer)
         return {"answer": answer}
     except Exception as error:
         if is_retryable_ai_error(error):

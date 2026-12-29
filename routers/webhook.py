@@ -21,6 +21,7 @@ from config import (
     is_retryable_ai_error,
 )
 from database import (
+    comment_answered,
     client,
     create_seller_notification,
     get_dm_chat,
@@ -160,13 +161,15 @@ async def social_webhook(request: Request):
     event_name = request.headers.get("X-Zernio-Event") or request.headers.get("X-Late-Event") or ""
     event_id = request.headers.get("X-Zernio-Event-Id") or request.headers.get("X-Late-Event-Id") or ""
 
-    if event_name == "webhook.test":
-        return {"ok": True, "event": "webhook.test"}
-
     try:
         body = json.loads(raw_body)
     except ValueError:
         return JSONResponse({"error": "invalid_json"}, status_code=400)
+
+    event_name = event_name or str(body.get("event") or "")
+    event_id = event_id or str(body.get("id") or "")
+    if event_name == "webhook.test":
+        return {"ok": True, "event": "webhook.test"}
 
     with _lock:
         if event_id:
@@ -289,6 +292,8 @@ def _handle_event(request: Request, event_name: str, event_id: str, body: dict):
 
     seller_id = str(seller["id"])
     event_type = "dm" if event_name == "message.received" else "comment"
+    if event_type == "comment" and comment_answered(seller_id, platform, comment_id):
+        return {"ok": True, "skipped": "duplicate"}
     display_text = text or "[Şəkil göndərildi]"
 
     base_row = {

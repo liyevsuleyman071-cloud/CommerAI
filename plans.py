@@ -1,4 +1,5 @@
 """Paketlər, limitlər və funksiya açarları. Qiymət, xüsusiyyət və limitlər admin panelindən idarə olunur."""
+import copy
 from datetime import datetime, timedelta, timezone
 
 from database import client
@@ -31,6 +32,7 @@ LIMITS = {
 }
 
 ALL_ON = {key: True for key in FEATURES}
+ALL_OFF = {key: False for key in FEATURES}
 
 DEFAULTS = {
     "free": {
@@ -63,7 +65,7 @@ DEFAULTS = {
 
 
 def all_plans() -> dict[str, dict]:
-    plans = {key: {**DEFAULTS[key], "key": key} for key in PLAN_KEYS}
+    plans = {key: {**copy.deepcopy(DEFAULTS[key]), "key": key} for key in PLAN_KEYS}
     try:
         rows = client().table("plans").select("*").execute().data or []
     except Exception as error:
@@ -99,20 +101,37 @@ def set_user_plan(user_id: str, plan: str, overrides: dict, limit_overrides: dic
 
 
 def access(user_id) -> dict:
-    """İstifadəçinin paketi, açıq funksiyaları, limitləri və fərdi istisnaları."""
+    """İstifadəçinin paketi, açıq funksiyaları, limitləri və fərdi istisnaları.
+    Baza xətası olduqda fail-closed (funksiyalar bağlı, limitlər 0) qaytarır."""
     try:
-        rows = client().table("users").select("plan,feature_overrides,limit_overrides").eq("id", user_id).limit(1).execute().data
+        rows = (
+            client()
+            .table("users")
+            .select("plan,feature_overrides,limit_overrides")
+            .eq("id", user_id)
+            .limit(1)
+            .execute()
+            .data
+        )
         row = rows[0] if rows else {}
     except Exception:
         try:
-            rows = client().table("users").select("plan,feature_overrides").eq("id", user_id).limit(1).execute().data
+            rows = (
+                client()
+                .table("users")
+                .select("plan,feature_overrides")
+                .eq("id", user_id)
+                .limit(1)
+                .execute()
+                .data
+            )
             row = rows[0] if rows else {}
         except Exception as error:
             print("Paket yoxlanmadı:", type(error).__name__)
             return {
                 "plan": {"key": "?", "name": "?", "price": 0},
-                "features": dict(ALL_ON),
-                "limits": {k: -1 for k in LIMITS},
+                "features": dict(ALL_OFF),
+                "limits": {k: 0 for k in LIMITS},
                 "overrides": {},
                 "limit_overrides": {},
             }
@@ -145,7 +164,9 @@ def _period(kind: str) -> str:
 
 
 def try_use(user_id, kind: str) -> bool:
-    limit = int(access(user_id)["limits"].get(kind, -1))
+    limit = int(access(user_id)["limits"].get(kind, 0))
+    if limit == 0:
+        return False
     try:
         return bool(client().rpc("try_use", {
             "p_user": str(user_id), "p_kind": kind,
@@ -153,25 +174,34 @@ def try_use(user_id, kind: str) -> bool:
         }).execute().data)
     except Exception as error:
         print("Limit yazılmadı:", type(error).__name__)
-        return limit != 0
+        return False  # fail-closed
 
 
-def give_back(user_id, kind: str):
+def give_back(user_id, kind: str, period: str | None = None):
     try:
         client().rpc("give_back", {
-            "p_user": str(user_id), "p_kind": kind, "p_period": _period(kind),
+            "p_user": str(user_id), "p_kind": kind, "p_period": period or _period(kind),
         }).execute()
     except Exception as error:
         print("Limit geri qaytarılmadı:", type(error).__name__)
 
 
-def _social_count(user_id) -> int:
+def _social_count(user_id) -> int | None:
     try:
-        rows = client().table("users").select("instagram_id,facebook_id,tiktok_id,youtube_id").eq("id", user_id).limit(1).execute().data
+        rows = (
+            client()
+            .table("users")
+            .select("instagram_id,facebook_id,tiktok_id,youtube_id")
+            .eq("id", user_id)
+            .limit(1)
+            .execute()
+            .data
+        )
         u = rows[0] if rows else {}
         return sum(1 for p in ("instagram_id", "facebook_id", "tiktok_id", "youtube_id") if u.get(p))
-    except Exception:
-        return 0
+    except Exception as error:
+        print("Sosial hesab sayı oxunmadı:", type(error).__name__)
+        return None
 
 
 def usage(user_id) -> list[dict]:
@@ -183,30 +213,47 @@ def usage(user_id) -> list[dict]:
             if period == "total":
                 used = client().table("products").select("id", count="exact").eq("user_id", user_id).limit(1).execute().count or 0
             elif period == "total_social":
-                used = _social_count(user_id)
+                used = _social_count(user_id) or 0
             else:
-                rows = client().table("usage_counters").select("count").eq("user_id", str(user_id)).eq("kind", kind).eq("period", _period(kind)).limit(1).execute().data
+                rows = (
+                    client()
+                    .table("usage_counters")
+                    .select("count")
+                    .eq("user_id", str(user_id))
+                    .eq("kind", kind)
+                    .eq("period", _period(kind))
+                    .limit(1)
+                    .execute()
+                    .data
+                )
                 used = rows[0]["count"] if rows else 0
         except Exception as error:
             print("İstifadə oxunmadı:", type(error).__name__)
-        result.append({"label": label, "used": used, "limit": limits.get(kind, -1)})
+        result.append({"label": label, "used": used, "limit": limits.get(kind, 0)})
     return result
 
 
 def can_add_product(user_id) -> bool:
-    limit = int(access(user_id)["limits"].get("products", -1))
+    limit = int(access(user_id)["limits"].get("products", 0))
+    if limit == 0:
+        return False
     if limit < 0:
         return True
     try:
         count = client().table("products").select("id", count="exact").eq("user_id", user_id).limit(1).execute().count or 0
     except Exception as error:
         print("Məhsul sayı oxunmadı:", type(error).__name__)
-        return True
+        return False  # fail-closed
     return count < limit
 
 
 def can_connect_social(user_id) -> bool:
-    limit = int(access(user_id)["limits"].get("social_accounts", -1))
+    limit = int(access(user_id)["limits"].get("social_accounts", 0))
+    if limit == 0:
+        return False
     if limit < 0:
         return True
-    return _social_count(user_id) < limit
+    count = _social_count(user_id)
+    if count is None:
+        return False  # fail-closed
+    return count < limit

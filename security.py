@@ -2,6 +2,7 @@
 import hashlib
 import hmac
 import re
+import threading
 import time
 
 import bcrypt
@@ -11,12 +12,17 @@ from config import ADMIN_IDS, COOKIE_SECURE, SECRET_KEY
 
 COOKIE_NAME = "gelivy_user"
 SESSION_SECONDS = 86400 * 90  # 3 ay
+_MAX_CACHE_KEYS = 10000
+_BLOCK_CACHE_TTL = 30
 
 
 # ---------- Şifrə ----------
 def hash_password(password: str) -> str:
     """Şifrəni geri qaytarılması mümkün olmayan hash-ə çevirir."""
-    return bcrypt.hashpw(password.encode(), bcrypt.gensalt()).decode()
+    data = password.encode("utf-8")
+    if len(data) > 72:  # bcrypt 72 baytdan uzun şifrəni qəbul etmir
+        raise ValueError("Şifrə 72 baytdan uzun ola bilməz.")
+    return bcrypt.hashpw(data, bcrypt.gensalt()).decode("utf-8")
 
 
 # İstifadəçi tapılmayanda da eyni qədər vaxt sərf etmək üçün saxta hash
@@ -28,11 +34,11 @@ def verify_password(password: str, password_hash: str | None) -> bool:
     Şifrəni yoxlayır. bcrypt hər dəfə fərqli hash yaratdığı üçün
     iki hash-i == ilə müqayisə etmək olmaz, checkpw istifadə olunmalıdır.
     """
-    data = password.encode()
-    if len(data) > 72:  # bcrypt 72 baytdan uzun şifrəni qəbul etmir
+    data = password.encode("utf-8")
+    if len(data) > 72:
         return False
     try:
-        matches = bcrypt.checkpw(data, (password_hash or _DUMMY_HASH).encode())
+        matches = bcrypt.checkpw(data, (password_hash or _DUMMY_HASH).encode("utf-8"))
     except ValueError:  # bazadakı hash pozuqdursa
         return False
     return matches and password_hash is not None
@@ -48,7 +54,7 @@ def clean_phone(phone: str) -> str | None:
 # ---------- Sessiya cookie-si ----------
 def _sign(text: str) -> str:
     """Mətnin imzasını hesablayır. SECRET_KEY-i bilməyən bunu saxtalaşdıra bilməz."""
-    return hmac.new(SECRET_KEY.encode(), text.encode(), hashlib.sha256).hexdigest()
+    return hmac.new(SECRET_KEY.encode("utf-8"), text.encode("utf-8"), hashlib.sha256).hexdigest()
 
 
 def login_user(response, user_id):
@@ -66,6 +72,7 @@ def login_user(response, user_id):
 
 # ---------- Admin və blok ----------
 _blocked: dict[str, tuple[float, bool]] = {}  # user_id -> (yoxlanma vaxtı, bloklanıb?)
+_blocked_lock = threading.Lock()
 
 
 def is_admin(user_id) -> bool:
@@ -73,27 +80,53 @@ def is_admin(user_id) -> bool:
 
 
 def forget_block_cache(user_id: str):
-    _blocked.pop(user_id, None)
+    with _blocked_lock:
+        _blocked.pop(user_id, None)
+
+
+def _prune_blocked(now: float) -> None:
+    if len(_blocked) <= _MAX_CACHE_KEYS:
+        return
+    expired = [k for k, (checked, _) in _blocked.items() if now - checked > _BLOCK_CACHE_TTL]
+    for k in expired:
+        _blocked.pop(k, None)
+    if len(_blocked) > _MAX_CACHE_KEYS:
+        for k in list(_blocked.keys())[: len(_blocked) - _MAX_CACHE_KEYS]:
+            _blocked.pop(k, None)
 
 
 def _is_blocked(user_id: str) -> bool:
-    """Hər sorğuda bazaya getməmək üçün nəticə 30 saniyə yadda qalır."""
-    checked, blocked = _blocked.get(user_id, (0, False))
-    if time.time() - checked > 30:
-        try:
-            from database import is_user_blocked
-            blocked = is_user_blocked(user_id)
-        except Exception as error:
-            print("Blok yoxlanmadı:", type(error).__name__)
+    """Hər sorğuda bazaya getməmək üçün nəticə 30 saniyə yadda qalır.
+    Baza xətası olduqda səhvən 'False' keşlənmir."""
+    now = time.time()
+    with _blocked_lock:
+        entry = _blocked.get(user_id)
+        if entry and now - entry[0] <= _BLOCK_CACHE_TTL:
+            return entry[1]
+        previous_blocked = entry[1] if entry else False
+
+    try:
+        from database import is_user_blocked
+        blocked = bool(is_user_blocked(user_id))
+    except Exception as error:
+        print("Blok yoxlanmadı:", type(error).__name__)
+        # Fail-safe: köhnə keş dəyərini saxla, False kimi 30 san. keşləmə
+        return previous_blocked
+
+    with _blocked_lock:
         _blocked[user_id] = (time.time(), blocked)
+        _prune_blocked(time.time())
     return blocked
 
 
 def get_user_id(request: Request) -> str | None:
     """Cookie düzgün və vaxtı keçməyibsə istifadəçi id-sini, əks halda None qaytarır."""
+    raw = request.cookies.get(COOKIE_NAME, "")
+    if not raw:
+        return None
     try:
-        user_id, expires, signature = request.cookies.get(COOKIE_NAME, "").split(".")
-        if not hmac.compare_digest(signature.encode(), _sign(f"{user_id}.{expires}").encode()):
+        user_id, expires, signature = raw.rsplit(".", 2)
+        if not hmac.compare_digest(signature.encode("utf-8"), _sign(f"{user_id}.{expires}").encode("utf-8")):
             return None
         if int(expires) <= time.time() or _is_blocked(user_id):
             return None
@@ -104,41 +137,63 @@ def get_user_id(request: Request) -> str | None:
 
 # ---------- Cəhd limiti ----------
 _attempts: dict[str, list[float]] = {}
+_attempts_lock = threading.Lock()
+
+
+def _prune_attempts(now: float) -> None:
+    if len(_attempts) <= _MAX_CACHE_KEYS:
+        return
+    stale = [k for k, vals in _attempts.items() if not vals or now - max(vals) > 86400]
+    for k in stale:
+        _attempts.pop(k, None)
+    if len(_attempts) > _MAX_CACHE_KEYS:
+        for k in list(_attempts.keys())[: len(_attempts) - _MAX_CACHE_KEYS]:
+            _attempts.pop(k, None)
 
 
 def too_many_attempts(key: str, limit: int = 5, window: int = 300) -> bool:
     """Eyni açar üçün 'window' saniyədə 'limit'-dən çox cəhd olubsa True."""
     now = time.time()
-    recent = [t for t in _attempts.get(key, []) if now - t < window]
-    limited = len(recent) >= limit
-    if not limited:
-        recent.append(now)
-    _attempts[key] = recent
-    return limited
+    with _attempts_lock:
+        recent = [t for t in _attempts.get(key, []) if now - t < window]
+        limited = len(recent) >= limit
+        if not limited:
+            recent.append(now)
+        if recent:
+            _attempts[key] = recent
+        else:
+            _attempts.pop(key, None)
+        _prune_attempts(now)
+        return limited
 
 
 def check_rate(key: str, limits: list[tuple[int, int]]) -> tuple[bool, str]:
     """Çoxpilləli rate limit."""
     now = time.time()
-    buckets = []
-    for limit, window in limits:
-        k = f"{key}:{window}"
-        recent = [t for t in _attempts.get(k, []) if now - t < window]
-        buckets.append((k, recent, limit, window))
-    for k, recent, _, _ in buckets:
-        _attempts[k] = recent
-    for k, recent, limit, window in buckets:
-        if len(recent) >= limit:
-            if window <= 60:
-                reason = "minute"
-            elif window <= 3600:
-                reason = "hour"
-            elif window <= 86400:
-                reason = "day"
+    with _attempts_lock:
+        buckets = []
+        for limit, window in limits:
+            k = f"{key}:{window}"
+            recent = [t for t in _attempts.get(k, []) if now - t < window]
+            buckets.append((k, recent, limit, window))
+        for k, recent, _, _ in buckets:
+            if recent:
+                _attempts[k] = recent
             else:
-                reason = "other"
-            return True, reason
-    for k, recent, _, _ in buckets:
-        recent.append(now)
-        _attempts[k] = recent
-    return False, ""
+                _attempts.pop(k, None)
+        for k, recent, limit, window in buckets:
+            if len(recent) >= limit:
+                if window <= 60:
+                    reason = "minute"
+                elif window <= 3600:
+                    reason = "hour"
+                elif window <= 86400:
+                    reason = "day"
+                else:
+                    reason = "other"
+                return True, reason
+        for k, recent, _, _ in buckets:
+            recent.append(now)
+            _attempts[k] = recent
+        _prune_attempts(now)
+        return False, ""

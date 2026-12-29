@@ -1,4 +1,6 @@
 """FastAPI tətbiqinin əsas faylı: router-ləri qoşur və təhlükəsizlik başlıqları əlavə edir."""
+import asyncio
+from contextlib import asynccontextmanager
 from pathlib import Path
 from urllib.parse import urlparse
 
@@ -7,41 +9,62 @@ from fastapi.responses import PlainTextResponse
 from fastapi.staticfiles import StaticFiles
 
 from config import COOKIE_SECURE
-from routers import chat, login, pages, products, profile, settings, signup, social, webhook,shop_ai, posts, admin ,notifications
+from routers import (
+    admin,
+    chat,
+    login,
+    notifications,
+    pages,
+    posts,
+    products,
+    profile,
+    settings,
+    shop_ai,
+    signup,
+    social,
+    webhook,
+)
+from social_poller import start_social_poller
 
 BASE_DIR = Path(__file__).resolve().parent
-
-import asyncio
-from contextlib import asynccontextmanager
-from social_poller import start_social_poller
+_STATE_CHANGING_METHODS = {"POST", "PUT", "PATCH", "DELETE"}
+_CSRF_EXEMPT_PATHS = {"/webhook", "/webhook/social"}
 
 
 @asynccontextmanager
 async def lifespan(app: FastAPI):
     task = asyncio.create_task(start_social_poller())
-    yield
-    task.cancel()
+    try:
+        yield
+    finally:
+        task.cancel()
+        try:
+            await task
+        except asyncio.CancelledError:
+            pass
 
 
-app = FastAPI(lifespan=lifespan,
-              title="Gelivy")
+app = FastAPI(lifespan=lifespan, title="Gelivy")
 app.mount("/static", StaticFiles(directory=str(BASE_DIR / "static")), name="static")
 
 
 def _same_host(url_or_host: str, request: Request) -> bool:
     """Sorğunun Origin/Referer başlığının öz domenimizdən gəldiyini yoxlayır."""
-    if not url_or_host:
+    raw = (url_or_host or "").strip()
+    if not raw or raw.lower() == "null":
         return False
-    parsed = urlparse(url_or_host)
-    origin_host = (parsed.hostname or url_or_host).lower()
+    parsed = urlparse(raw)
+    if parsed.scheme not in ("http", "https"):
+        return False
+    origin_host = (parsed.hostname or "").lower()
     req_host = (request.url.hostname or "").lower()
     return bool(origin_host and req_host and origin_host == req_host)
 
 
 @app.middleware("http")
 async def security_and_csrf_headers(request: Request, call_next):
-    """POST sorğularında sayt daxili mənbəni yoxlayır və təhlükəsizlik başlıqları qoyur."""
-    if request.method == "POST" and request.url.path != "/webhook":
+    """Dövlət dəyişən sorğularda sayt daxili mənbəni yoxlayır və təhlükəsizlik başlıqları qoyur."""
+    if request.method in _STATE_CHANGING_METHODS and request.url.path not in _CSRF_EXEMPT_PATHS:
         origin = request.headers.get("origin", "")
         referer = request.headers.get("referer", "")
         if origin and not _same_host(origin, request):

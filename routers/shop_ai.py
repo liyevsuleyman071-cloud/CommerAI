@@ -65,7 +65,6 @@ def _mem_add(seller_id: str, vid: str, user_msg: str, answer: str) -> None:
         items.append((now, {"message": user_msg, "answer": answer}))
         _SHOP_MEMORY[key] = items[-_MEMORY_MAX_MSGS:]
         _SHOP_MEMORY.move_to_end(key)
-
         while len(_SHOP_MEMORY) > _MEMORY_MAX_VISITORS:
             _SHOP_MEMORY.popitem(last=False)
 

@@ -10,20 +10,14 @@ from agent import is_seller_or_product_question
 from config import SITE_BASE_URL, SOCIAL_POLL_INTERVAL, ZERNIO_API_KEY, ZERNIO_API_V2
 from database import comment_answered, get_sellers_with_social, save_social_message, social_event_exists
 
-POLL_INTERVAL_SECONDS = SOCIAL_POLL_INTERVAL
+POLL_INTERVAL_SECONDS = max(10, int(SOCIAL_POLL_INTERVAL or 120))
 POLL_PLATFORMS = ("youtube",)
 
 
 def _v2_comment_id(account_id: str, post_id: str, raw_comment_id: str) -> str:
-    """v2 üçün composite commentId: əgər artıq ':' varsa olduğu kimi kodlayır."""
-    if ":" in raw_comment_id:
-        return urllib.parse.quote(raw_comment_id, safe="")
-    composite = ":".join([
-        urllib.parse.quote(account_id, safe=""),
-        urllib.parse.quote(post_id, safe=""),
-        urllib.parse.quote(raw_comment_id, safe=""),
-    ])
-    return urllib.parse.quote(composite, safe="")
+    """v2 üçün composite commentId: ikiqat encoding olmadan təhlükəsiz kodlayır."""
+    raw = raw_comment_id if ":" in raw_comment_id else f"{account_id}:{post_id}:{raw_comment_id}"
+    return urllib.parse.quote(raw, safe="")
 
 
 def _poll_account_once(seller: dict, platform: str) -> None:
@@ -32,7 +26,7 @@ def _poll_account_once(seller: dict, platform: str) -> None:
     if not (account_id and seller_id and ZERNIO_API_KEY):
         return
 
-    base_url = SITE_BASE_URL
+    base_url = (SITE_BASE_URL or "").rstrip("/")
     if not base_url:
         print("[Poller] SITE_BASE_URL boşdur, YouTube şərhlərinə cavab verilmir.")
         return
@@ -93,7 +87,7 @@ def _poll_account_once(seller: dict, platform: str) -> None:
                 continue
 
             event_id = f"poll:{platform}:{plat_comment_id}"
-            if social_event_exists(event_id) or comment_answered(seller_id, platform, plat_comment_id):
+            if social_event_exists(event_id) or (plat_comment_id and comment_answered(seller_id, platform, plat_comment_id)):
                 continue
 
             base_row = {
@@ -112,7 +106,7 @@ def _poll_account_once(seller: dict, platform: str) -> None:
                 relevant = is_seller_or_product_question(text)
             except Exception as error:
                 print("[Poller] AI yoxlaması alınmadı:", type(error).__name__)
-                return
+                continue
             if not relevant:
                 save_social_message({**base_row, "is_relevant": False, "sent_link": False, "status": "skipped"})
                 continue
@@ -145,7 +139,14 @@ def _poll_account_once(seller: dict, platform: str) -> None:
             except Exception as error:
                 plans.give_back(seller_id, "replies_monthly")
                 print(f"[Poller v2] Cavab xətası ({plat_comment_id}):", type(error).__name__, error)
-                save_social_message({**base_row, "is_relevant": True, "sent_link": False, "status": "failed"})
+                # Keçici xətada sonrakı dövrdə təkrar cəhd edə bilmək üçün event_id=None yazılır
+                save_social_message({
+                    **base_row,
+                    "event_id": None,
+                    "is_relevant": True,
+                    "sent_link": False,
+                    "status": "failed",
+                })
 
 
 def run_poll_cycle() -> None:
@@ -158,7 +159,10 @@ def run_poll_cycle() -> None:
             print(f"[Poller] {platform} satıcılar oxunmadı:", type(error).__name__, error)
             continue
         for seller in sellers:
-            _poll_account_once(seller, platform)
+            try:
+                _poll_account_once(seller, platform)
+            except Exception as error:
+                print(f"[Poller] {platform} satıcı ({seller.get('id')}) xətası:", type(error).__name__, error)
     print("[Poller] yoxlama bitdi.")
 
 

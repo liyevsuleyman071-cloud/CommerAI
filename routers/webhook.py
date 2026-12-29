@@ -1,6 +1,7 @@
 """Zernio webhook (API v1): IG/FB trigger söz ($0 AI) → DM + şərh altına bildiriş, TikTok/YouTube public link."""
 import hashlib
 import hmac
+import ipaddress
 import json
 import re
 import threading
@@ -15,14 +16,15 @@ from fastapi.responses import JSONResponse
 import plans
 from agent import OFFTOPIC_MARK, ask_webhook_agent, is_seller_or_product_question
 from config import (
+    SITE_BASE_URL,
     ZERNIO_API_KEY,
     ZERNIO_API_V1,
     ZERNIO_WEBHOOK_SECRET,
     is_retryable_ai_error,
 )
 from database import (
-    comment_answered,
     client,
+    comment_answered,
     create_seller_notification,
     get_dm_chat,
     get_user_by_social_id,
@@ -34,7 +36,7 @@ from database import (
 router = APIRouter()
 
 if not ZERNIO_WEBHOOK_SECRET:
-    print("XƏBƏRDARLIQ: ZERNIO_WEBHOOK_SECRET boşdur, webhook-a istənilən adam saxta mesaj göndərə bilər.")
+    print("XƏBƏRDARLIQ: ZERNIO_WEBHOOK_SECRET boşdur; təhlükəsizlik üçün webhook sorğuları rədd ediləcək.")
 _in_progress: set[str] = set()
 _lock = threading.Lock()
 
@@ -62,9 +64,8 @@ def _owner_reply(seller: dict, shop_url: str) -> str:
 
 
 def _verify_signature(raw_body: bytes, signature: str | None) -> bool:
-    if not ZERNIO_WEBHOOK_SECRET:
-        return True
-    if not signature:
+    # Fail-closed: secret təyin olunmayıbsa saxta webhook-ları qəbul etmirik
+    if not ZERNIO_WEBHOOK_SECRET or not signature:
         return False
     expected = hmac.new(
         ZERNIO_WEBHOOK_SECRET.encode("utf-8"),
@@ -72,6 +73,22 @@ def _verify_signature(raw_body: bytes, signature: str | None) -> bool:
         hashlib.sha256,
     ).hexdigest()
     return hmac.compare_digest(expected, signature.strip().lower())
+
+
+def _is_safe_https_url(url: str) -> bool:
+    if not url.startswith("https://"):
+        return False
+    parsed = urllib.parse.urlparse(url)
+    host = (parsed.hostname or "").strip().lower()
+    if not host or host in ("localhost", "localhost.localdomain"):
+        return False
+    try:
+        ip = ipaddress.ip_address(host)
+        if ip.is_private or ip.is_loopback or ip.is_link_local or ip.is_reserved or ip.is_multicast:
+            return False
+    except ValueError:
+        pass
+    return True
 
 
 def _zernio_post(url: str, payload: dict) -> dict:
@@ -123,8 +140,9 @@ def _send_reply(
 
     # DM mesajı → birbaşa conversation-a göndərilir
     if event_name == "message.received" and conversation_id:
+        conv_enc = urllib.parse.quote(str(conversation_id), safe="")
         _zernio_post(
-            f"{ZERNIO_API_V1}/inbox/conversations/{conversation_id}/messages",
+            f"{ZERNIO_API_V1}/inbox/conversations/{conv_enc}/messages",
             {"accountId": account_id, "message": text},
         )
         return "dm"
@@ -180,18 +198,19 @@ async def social_webhook(request: Request):
         return await run_in_threadpool(_handle_event, request, event_name, event_id, body)
     finally:
         if event_id:
-            _in_progress.discard(event_id)
+            with _lock:
+                _in_progress.discard(event_id)
 
 
 def _extract_image_urls(obj: dict) -> list[str]:
-    """Webhook mesaj/şərhindəki HTTPS şəkil linklərini çıxarır (maks 3)."""
+    """Webhook mesaj/şərhindəki təhlükəsiz HTTPS şəkil linklərini çıxarır (maks 3)."""
     urls: list[str] = []
     if not isinstance(obj, dict):
         return urls
 
     def _add(val):
         u = str(val or "").strip()
-        if u.startswith("https://") and u not in urls:
+        if _is_safe_https_url(u) and u not in urls:
             urls.append(u)
 
     for key in ("imageUrl", "image_url", "mediaUrl", "media_url"):
@@ -221,8 +240,8 @@ def _handle_event(request: Request, event_name: str, event_id: str, body: dict):
         return {"ok": True, "skipped": "duplicate"}
 
     image_urls: list[str] = []
-    post_ref_ids: set[str] = set()  # trigger post_id müqayisəsi üçün bütün mümkün ID-lər
-    mention = ""                    # public reply/notice üçün '@username ' prefiksi
+    post_ref_ids: set[str] = set()
+    mention = ""
 
     if event_name == "comment.received":
         comment = body.get("comment") or {}
@@ -238,7 +257,6 @@ def _handle_event(request: Request, event_name: str, event_id: str, body: dict):
         conversation_id = None
         post_id = str(comment.get("platformPostId") or post.get("platformPostId") or "")
 
-        # Trigger uyğunluğu üçün bütün mümkün post identifikatorları
         for val in (
             comment.get("platformPostId"),
             post.get("platformPostId"),
@@ -254,7 +272,6 @@ def _handle_event(request: Request, event_name: str, event_id: str, body: dict):
         text = (comment.get("text") or "").strip()
         image_urls = _extract_image_urls(comment)
 
-        # @username prefiksi (public reply və bildiriş üçün)
         author_username = (author.get("username") or author.get("name") or "").strip()
         if author_username:
             mention = f"@{author_username} "
@@ -292,7 +309,7 @@ def _handle_event(request: Request, event_name: str, event_id: str, body: dict):
 
     seller_id = str(seller["id"])
     event_type = "dm" if event_name == "message.received" else "comment"
-    if event_type == "comment" and comment_answered(seller_id, platform, comment_id):
+    if event_type == "comment" and comment_id and comment_answered(seller_id, platform, comment_id):
         return {"ok": True, "skipped": "duplicate"}
     display_text = text or "[Şəkil göndərildi]"
 
@@ -311,8 +328,6 @@ def _handle_event(request: Request, event_name: str, event_id: str, body: dict):
 
     # ──────────────────────────────────────────────────────────────
     # TRIGGER YOXLAMASI (Instagram & Facebook şərhləri)
-    # AI çağırılmır — sadə keyword uyğunluğu, $0
-    # Cavab DM (private reply) ilə gedir, şərhin altına @username + bildiriş yazılır.
     # ──────────────────────────────────────────────────────────────
     if event_type == "comment" and platform in PRIVATE_REPLY_PLATFORMS and text and plans.has_feature(seller_id, "comment_trigger"):
         try:
@@ -371,7 +386,7 @@ def _handle_event(request: Request, event_name: str, event_id: str, body: dict):
             print("Trigger oxunmadı:", type(err).__name__, err)
 
     # ──────────────────────────────────────────────────────────────
-    # AI MƏNTİQİ (yalnız trigger uyğunluq tapılmadıqda buraya çatır)
+    # AI MƏNTİQİ
     # ──────────────────────────────────────────────────────────────
     if not plans.has_feature(seller_id, "auto_reply"):
         save_social_message({**base_row, "is_relevant": False, "sent_link": False, "status": "skipped"})
@@ -401,7 +416,7 @@ def _handle_event(request: Request, event_name: str, event_id: str, body: dict):
         save_social_message({**base_row, "is_relevant": False, "sent_link": False, "status": "skipped"})
         return {"ok": True, "skipped": "not_relevant"}
 
-    base_url = str(request.base_url).rstrip("/")
+    base_url = (SITE_BASE_URL or str(request.base_url)).rstrip("/")
     slug = seller.get("shop_slug") or seller_id
     shop_url = f"{base_url}/shop/{slug}"
 

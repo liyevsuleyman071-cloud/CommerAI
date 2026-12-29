@@ -11,6 +11,7 @@ from bs4 import BeautifulSoup
 from curl_cffi import requests as curl_requests
 from langchain_core.messages import HumanMessage, SystemMessage
 
+from categories import category_prompt_list, normalize_category
 from config import ai_model_chain, build_llm, is_retryable_ai_error
 
 HEADERS = {
@@ -44,7 +45,7 @@ PROMPT = (
     "'url_price_hint_raw:' sətrinə bax. Məsələn, raw=1207 və hint=12.07 varsa, "
     "12.07 götür. Yalnız rəqəm (nöqtə ilə). Valyuta 'url_currency_hint:' varsa onu yaz.\n"
     "6. ŞƏKİL: 'image_candidate_1:' ən yaxşısıdır. Tam URL (https://...) qaytar.\n"
-    "7. KATEQORİYA: qısa, ümumi ad (məs. 'Ağıllı saat', 'Ayaqqabı', 'Geyim').\n"
+    "7. KATEQORİYA: YALNIZ bu siyahıdan ən uyğun birini seç (özündən ad uydurma):\n" + category_prompt_list() + "\n"
     "8. Tapılmayan sahəni boş qoy, amma title və description 3-4-cü qaydalara görə həmişə dolu olsun."
 )
 
@@ -689,7 +690,7 @@ def _normalize_ai_data(data: dict, base_url: str) -> dict:
     out["title"] = str(out["title"] or "").strip()[:200]
     out["description"] = str(out["description"] or "").strip()[:2000]
     out["currency"] = str(out["currency"] or "").strip()[:10]
-    out["category"] = str(out["category"] or "").strip()[:50]
+    out["category"] = normalize_category(str(out["category"] or ""))
 
     image_raw = out["image_url"]
     image = ""

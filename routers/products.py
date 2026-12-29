@@ -9,7 +9,7 @@ from fastapi import APIRouter, File, Form, Request, UploadFile
 from fastapi.responses import JSONResponse, PlainTextResponse, RedirectResponse
 
 import plans
-from categories import CATEGORY_TREE
+from categories import CATEGORY_TREE, normalize_category
 from config import templates
 from database import (
     create_product,
@@ -232,6 +232,8 @@ def products_page(request: Request):
         products = []
         shop_slug = user_id
 
+    for p in products:
+        p["category"] = normalize_category(p.get("category") or "")
     categories = sorted({(p.get("category") or "Digər") for p in products})
     response = templates.TemplateResponse(
         request=request,
@@ -541,6 +543,8 @@ def _render_public_shop(request: Request, shop_key: str):
             status_code=404,
         )
 
+    for p in products:
+        p["category"] = normalize_category(p.get("category") or "")
     categories = sorted({(p.get("category") or "Digər") for p in products})
     whatsapp = _whatsapp_digits(seller.get("phone") or "")
     base = str(request.base_url).rstrip("/")

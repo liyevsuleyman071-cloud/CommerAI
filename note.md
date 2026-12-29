@@ -20,9 +20,9 @@ git branch -M main
 git add .
 git status
 
-git commit -m "CommerAI yeniləməsi"
+git commit -m "Gelivy yeniləməsi"
 git push -u origin main
 
 
-git remote add origin https://github.com/liyevsuleyman071-cloud/CommerAI.git
+git remote add origin https://github.com/liyevsuleyman071-cloud/Gelivy.git
 git push --force-with-lease origin main

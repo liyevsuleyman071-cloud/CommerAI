@@ -75,6 +75,8 @@
 .chat-bubble.user .chat-text { color: #fff; }
 .chat-bubble.ai .chat-text { color: var(--text); }
 .chat-meta { font-size: .68rem; color: var(--text-3); margin-top: .25rem; }
+.chat-bubble-imgs { display: flex; flex-wrap: wrap; gap: .4rem; margin-bottom: .4rem; }
+.chat-bubble-img { max-width: 180px; max-height: 180px; border-radius: 10px; object-fit: cover; display: block; }
 
 .chat-spinner {
   width: 1rem; height: 1rem; border: 2px solid var(--border-2); border-top-color: var(--primary);
@@ -85,11 +87,32 @@
 .chat-input-area { padding: .8rem 1rem; border-top: 1px solid var(--border); background: var(--surface); flex-shrink: 0; }
 @media (min-width: 640px) { .chat-input-area { padding: .9rem 1.2rem; } }
 
+.attach-chips { display: flex; flex-wrap: wrap; gap: .4rem; margin-bottom: .5rem; }
+.attach-chip {
+  display: inline-flex; align-items: center; gap: .4rem;
+  padding: .28rem .55rem .28rem .35rem; border-radius: 10px;
+  background: var(--surface-2); border: 1px solid var(--border);
+  font-size: .78rem; color: var(--text); max-width: 220px;
+}
+.attach-chip img { width: 26px; height: 26px; border-radius: 6px; object-fit: cover; }
+.attach-chip-name { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.attach-chip-rm { background: none; border: none; color: var(--text-3); cursor: pointer; font-size: 1rem; line-height: 1; padding: 0; }
+
 .chat-form {
   display: flex; align-items: flex-end; gap: .45rem; padding: .35rem;
   background: var(--bg); border: 1px solid var(--border); border-radius: 12px;
 }
 .chat-form:focus-within { border-color: var(--primary); }
+
+.chat-attach-btn {
+  display: inline-flex; align-items: center; justify-content: center;
+  min-width: 2.35rem; min-height: 2.35rem; border-radius: 9px;
+  border: 1px solid var(--border); background: var(--surface); color: var(--text-2);
+  cursor: pointer; flex-shrink: 0;
+}
+.chat-attach-btn:hover { background: var(--hover-bg); color: var(--text); }
+.chat-attach-btn svg { width: 1.05rem; height: 1.05rem; }
+.chat-file-input { display: none; }
 
 .chat-textarea {
   flex: 1; width: 100%; padding: .5rem .65rem; background: transparent; border: none;
@@ -109,7 +132,6 @@
 .chat-send-btn svg { width: 1.1rem; height: 1.1rem; }
 .chat-hint { font-size: .72rem; color: var(--text-3); margin: .45rem 0 0; text-align: center; }
 
-/* Alıcı söhbətləri (yalnız baxış) */
 .bc-layout { flex: 1; display: grid; grid-template-columns: 1fr; min-height: 0; }
 @media (min-width: 720px) { .bc-layout { grid-template-columns: 19rem 1fr; } }
 
@@ -163,7 +185,7 @@
       <div id="greeting" class="chat-row">
         <div class="chat-avatar ai">AI</div>
         <div class="chat-bubble ai">
-          <p class="chat-text">Salam! Məhsullarınız haqqında sual verin və ya link yapışdırın.</p>
+          <p class="chat-text">Salam! Məhsullarınız haqqında sual verin, link yapışdırın və ya şəkil/sənəd göndərin.</p>
         </div>
       </div>
 
@@ -175,8 +197,15 @@
     </div>
 
     <div class="chat-input-area">
+      <div id="attach-chips" class="attach-chips hidden"></div>
       <form id="chat-form" class="chat-form">
-        <textarea id="chat-input" name="message" rows="1" class="chat-textarea" placeholder="Mesajınızı yazın..." required maxlength="2000"></textarea>
+        <label for="chat-file" class="chat-attach-btn" title="Şəkil və ya sənəd seç (Ctrl+V ilə də yapışdıra bilərsiniz)">
+          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+            <path d="M21.44 11.05l-9.19 9.19a6 6 0 0 1-8.49-8.49l9.19-9.19a4 4 0 0 1 5.66 5.66l-9.2 9.19a2 2 0 0 1-2.83-2.83l8.49-8.48"/>
+          </svg>
+        </label>
+        <input id="chat-file" type="file" class="chat-file-input" multiple accept="image/jpeg,image/png,image/webp,image/gif,.txt,.md,.csv,.json">
+        <textarea id="chat-input" name="message" rows="1" class="chat-textarea" placeholder="Mesajınızı yazın..." maxlength="2000"></textarea>
         <button id="send-btn" type="submit" class="chat-send-btn" aria-label="Göndər">
           <svg fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" viewBox="0 0 24 24">
             <line x1="12" y1="19" x2="12" y2="5"/><polyline points="5 12 12 5 19 12"/>
@@ -233,7 +262,13 @@
     });
   });
 
-  // Alıcı söhbətləri (yalnız baxış)
+  function el(tag, className, text) {
+    const node = document.createElement(tag);
+    node.className = className;
+    if (text) node.textContent = text;
+    return node;
+  }
+
   const buyerConvos = {{ buyer_convos | tojson }};
   const bcMessages = document.getElementById("bc-messages");
   function renderConvo(key) {
@@ -269,17 +304,20 @@
       renderConvo(item.dataset.key);
     });
   });
+  if (buyerConvos.length) renderConvo(buyerConvos[0].key);
 
-  // Satıcı AI çatı
   const box = document.getElementById("chat-messages");
   const form = document.getElementById("chat-form");
   const input = document.getElementById("chat-input");
+  const fileInput = document.getElementById("chat-file");
+  const chipsWrap = document.getElementById("attach-chips");
   const button = document.getElementById("send-btn");
   const hint = document.getElementById("input-hint");
   let busy = false;
+  let attachedFiles = [];
 
   const isTouch = window.matchMedia("(pointer: coarse)").matches;
-  hint.textContent = isTouch ? "Göndər: sağdakı düymə" : "Shift+Enter: yeni sətir · Enter: göndər";
+  hint.textContent = isTouch ? "Göndər: sağdakı düymə · Sancaq: şəkil/sənəd" : "Shift+Enter: yeni sətir · Enter: göndər · Ctrl+V: şəkil yapışdır";
 
   const scrollDown = () => { box.scrollTop = box.scrollHeight; };
   scrollDown();
@@ -291,27 +329,81 @@
   input.addEventListener("input", autoGrow);
   autoGrow();
 
+  function renderChips() {
+    chipsWrap.innerHTML = "";
+    chipsWrap.classList.toggle("hidden", attachedFiles.length === 0);
+    attachedFiles.forEach((f, idx) => {
+      const chip = el("div", "attach-chip");
+      if (f.type && f.type.startsWith("image/")) {
+        const img = document.createElement("img");
+        img.src = URL.createObjectURL(f);
+        img.alt = f.name;
+        chip.append(img);
+      }
+      chip.append(el("span", "attach-chip-name", f.name));
+      const rm = el("button", "attach-chip-rm", "×");
+      rm.type = "button";
+      rm.addEventListener("click", () => {
+        attachedFiles.splice(idx, 1);
+        renderChips();
+      });
+      chip.append(rm);
+      chipsWrap.append(chip);
+    });
+  }
+
+  function addFiles(fileList) {
+    for (const f of Array.from(fileList || [])) {
+      if (attachedFiles.length >= 4) break;
+      attachedFiles.push(f);
+    }
+    renderChips();
+  }
+
+  fileInput.addEventListener("change", () => {
+    addFiles(fileInput.files);
+    fileInput.value = "";
+  });
+
+  document.addEventListener("paste", (e) => {
+    if (panelSeller.classList.contains("hidden")) return;
+    const imgs = [];
+    for (const item of (e.clipboardData?.items || [])) {
+      if (item.type && item.type.startsWith("image/")) {
+        const f = item.getAsFile();
+        if (f) imgs.push(f);
+      }
+    }
+    if (imgs.length) { e.preventDefault(); addFiles(imgs); }
+  });
+
   input.addEventListener("keydown", function (e) {
     if (e.isComposing || e.key !== "Enter" || isTouch || e.shiftKey) return;
     e.preventDefault();
     if (!busy) form.requestSubmit();
   });
 
-  function el(tag, className, text) {
-    const node = document.createElement(tag);
-    node.className = className;
-    if (text) node.textContent = text;
-    return node;
-  }
-  if (buyerConvos.length) renderConvo(buyerConvos[0].key);
-
-  function addUserMessage(text) {
+  function addUserMessage(text, files) {
     const row = el("div", "chat-row user");
     const bubble = el("div", "chat-bubble user");
-    bubble.append(el("p", "chat-text", text));
+    const imgs = (files || []).filter((f) => f.type && f.type.startsWith("image/"));
+    if (imgs.length) {
+      const wrap = el("div", "chat-bubble-imgs");
+      imgs.forEach((f) => {
+        const im = document.createElement("img");
+        im.className = "chat-bubble-img";
+        im.src = URL.createObjectURL(f);
+        im.alt = f.name;
+        wrap.append(im);
+      });
+      bubble.append(wrap);
+    }
+    const label = text || (files.length ? files.map((f) => f.name).join(", ") : "");
+    if (label) bubble.append(el("p", "chat-text", label));
     row.append(bubble, el("div", "chat-avatar user", "Siz"));
     box.append(row); scrollDown();
   }
+
   function addAiMessage() {
     const row = el("div", "chat-row");
     const bubble = el("div", "chat-bubble ai");
@@ -339,18 +431,21 @@
   form.addEventListener("submit", async (event) => {
     event.preventDefault();
     const message = input.value.trim();
-    if (!message || busy) return;
+    if ((!message && attachedFiles.length === 0) || busy) return;
 
+    const filesToSend = attachedFiles.slice();
     busy = true; button.disabled = true; input.value = ""; autoGrow();
-    addUserMessage(message);
+    attachedFiles = []; renderChips();
+
+    addUserMessage(message, filesToSend);
     const ai = addAiMessage();
 
     try {
-      const response = await fetch("/send", {
-        method: "POST",
-        headers: { "Content-Type": "application/x-www-form-urlencoded" },
-        body: new URLSearchParams({ message }),
-      });
+      const fd = new FormData();
+      fd.append("message", message);
+      filesToSend.forEach((f) => fd.append("files", f, f.name || "file"));
+
+      const response = await fetch("/send", { method: "POST", body: fd });
       if (response.status === 401) { location.href = "/login"; return; }
       if (!response.ok || !response.body) throw new Error(await response.text());
 

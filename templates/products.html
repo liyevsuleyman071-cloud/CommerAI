@@ -20,10 +20,11 @@
   background: var(--surface); color: var(--text); cursor: pointer; text-decoration: none; white-space: nowrap;
   transition: background .15s, border-color .15s;
 }
-.btn:hover { background: var(--hover-bg); }
+.btn:hover:not(:disabled) { background: var(--hover-bg); }
+.btn:disabled { opacity: .55; cursor: not-allowed; }
 .btn svg { width: 15px; height: 15px; }
 .btn-primary { background: var(--primary); color: #fff; border-color: var(--primary); }
-.btn-primary:hover { background: var(--primary-dark); border-color: var(--primary-dark); }
+.btn-primary:hover:not(:disabled) { background: var(--primary-dark); border-color: var(--primary-dark); }
 .btn-sm { min-height: 32px; padding: .3rem .65rem; font-size: .78rem; border-radius: 8px; }
 
 .filter-bar { background: var(--surface); border: 1px solid var(--border); border-radius: 14px; padding: .65rem; }
@@ -70,34 +71,16 @@
 .product-card.out-of-stock { opacity: .72; }
 
 .product-image {
-  position: relative;
-  display: flex;
-  align-items: center;
-  justify-content: center;
-  aspect-ratio: 1 / 1;
-  padding: 0;
-  background: var(--surface-2);
-  overflow: hidden;
-  text-decoration: none;
+  position: relative; display: flex; align-items: center; justify-content: center;
+  aspect-ratio: 1 / 1; padding: 0; background: var(--surface-2); overflow: hidden; text-decoration: none;
 }
-.product-image img {
-  width: 100%;
-  height: 100%;
-  object-fit: cover;
-  display: block;
-}
+.product-image img { width: 100%; height: 100%; object-fit: cover; display: block; }
 .product-image.grayscale { filter: grayscale(1); }
 .product-image .placeholder { color: var(--text-3); font-size: .78rem; }
 
 .product-footer {
-  margin-top: auto;
-  padding-top: .65rem;
-  border-top: 1px solid var(--border);
-  display: flex;
-  flex-wrap: wrap;
-  align-items: center;
-  gap: .55rem .7rem;
-  font-size: .78rem;
+  margin-top: auto; padding-top: .65rem; border-top: 1px solid var(--border);
+  display: flex; flex-wrap: wrap; align-items: center; gap: .55rem .7rem; font-size: .78rem;
 }
 .img-count-badge {
   position: absolute; top: .45rem; right: .45rem;
@@ -106,7 +89,6 @@
   background: rgba(15, 23, 42, .8); color: #fff;
   font-size: .66rem; font-weight: 600; pointer-events: none;
 }
-.img-count-badge svg { width: 11px; height: 11px; }
 
 .product-body { display: flex; flex-direction: column; flex: 1; gap: .38rem; padding: .8rem .85rem .85rem; }
 .product-title-row { display: flex; align-items: flex-start; justify-content: space-between; gap: .4rem; }
@@ -138,13 +120,36 @@
 .modal { position: fixed; inset: 0; z-index: 60; display: flex; align-items: flex-start; justify-content: center; padding: 1rem; overflow-y: auto; }
 .modal-backdrop { position: fixed; inset: 0; background: rgba(2, 6, 23, .5); }
 .modal-content {
-  position: relative; margin: .5rem auto; width: 100%; max-width: 42rem; max-height: calc(100vh - 2rem); overflow-y: auto;
+  position: relative; margin: .5rem auto; width: 100%; max-width: 44rem; max-height: calc(100vh - 2rem); overflow-y: auto;
   background: var(--surface); border: 1px solid var(--border); border-radius: 16px; padding: 1.15rem;
 }
-@media (min-width: 640px) { .modal-content { padding: 1.4rem; margin: 1.5rem auto; } }
-.modal-header { display: flex; align-items: center; justify-content: space-between; margin-bottom: 1rem; }
+@media (min-width: 640px) { .modal-content { padding: 1.4rem; margin: 1.2rem auto; } }
+.modal-header { display: flex; align-items: center; justify-content: space-between; margin-bottom: .8rem; }
 .modal-header h2 { font-size: 1.12rem; font-weight: 700; margin: 0; }
 .modal-close { font-size: 1.45rem; line-height: 1; padding: 0 .45rem; background: none; border: none; cursor: pointer; color: var(--text-3); }
+
+/* Yan-yana məhsul tabları */
+.queue-bar {
+  display: flex; align-items: center; gap: .4rem; overflow-x: auto;
+  padding: .45rem; margin-bottom: .9rem; border-radius: 12px;
+  background: var(--bg); border: 1px solid var(--border);
+}
+.queue-tab {
+  display: inline-flex; align-items: center; gap: .4rem; flex-shrink: 0;
+  padding: .4rem .7rem; border-radius: 8px; border: 1px solid var(--border);
+  background: var(--surface); color: var(--text-2); font: 500 .8rem var(--font-sans); cursor: pointer;
+}
+.queue-tab.active { background: var(--primary-soft); color: var(--primary); border-color: var(--primary); font-weight: 600; }
+.queue-tab.saved { background: #dcfce7; color: #166534; border-color: #86efac; }
+.queue-tab-rm { background: none; border: none; color: inherit; opacity: .7; cursor: pointer; font-size: .95rem; line-height: 1; padding: 0; }
+.queue-add-btn {
+  display: inline-flex; align-items: center; flex-shrink: 0;
+  padding: .4rem .75rem; border-radius: 8px; border: 1px dashed var(--primary);
+  background: var(--surface); color: var(--primary); font: 600 .8rem var(--font-sans); cursor: pointer;
+}
+.queue-add-btn:hover { background: var(--primary-soft); }
+.queue-msg { font-size: .8rem; color: #166534; background: #dcfce7; border: 1px solid #86efac; padding: .5rem .75rem; border-radius: 10px; margin-bottom: .8rem; }
+.queue-msg.err { color: #991b1b; background: #fee2e2; border-color: #fca5a5; }
 
 .tabs { display: flex; gap: .3rem; padding: .28rem; background: var(--surface-2); border-radius: 10px; margin-bottom: .9rem; }
 .tab { flex: 1; padding: .5rem .8rem; font: 500 .84rem var(--font-sans); background: none; border: none; border-radius: 8px; cursor: pointer; color: var(--text-2); }
@@ -182,7 +187,7 @@
 @media (min-width: 640px) { .form-row { grid-template-columns: 1fr 1fr; } }
 .form-check { display: flex; align-items: center; gap: .5rem; font-size: .85rem; padding: .55rem .75rem; border-radius: 10px; background: var(--bg); border: 1px solid var(--border); cursor: pointer; }
 .form-check input { accent-color: var(--primary); width: 1rem; height: 1rem; }
-.form-actions { display: flex; justify-content: flex-end; gap: .5rem; padding-top: .75rem; border-top: 1px solid var(--border); margin-top: .8rem; }
+.form-actions { display: flex; flex-wrap: wrap; justify-content: flex-end; gap: .5rem; padding-top: .75rem; border-top: 1px solid var(--border); margin-top: .8rem; }
 .preview-wrap { margin-top: .5rem; padding: .7rem; border-radius: 10px; background: var(--bg); border: 1px solid var(--border); display: flex; justify-content: center; }
 .preview-img { height: 7.5rem; border-radius: 8px; object-fit: contain; max-width: 100%; }
 </style>
@@ -289,6 +294,12 @@
       <button type="button" id="close-add" class="modal-close" aria-label="Bağla">×</button>
     </div>
 
+    <div id="queue-bar" class="queue-bar">
+      <div id="queue-tabs" style="display:flex;gap:.4rem;"></div>
+      <button type="button" id="queue-add" class="queue-add-btn">+ Yeni məhsul</button>
+    </div>
+    <div id="queue-msg" class="queue-msg hidden"></div>
+
     <div class="tabs">
       <button type="button" id="tab-link" class="tab active">Link ilə</button>
       <button type="button" id="tab-image" class="tab">Şəkillə</button>
@@ -363,7 +374,7 @@
       <div id="p-preview-wrap" class="preview-wrap hidden"><img id="p-preview" class="preview-img" alt="Ön izləmə"></div>
       <div class="form-group">
         <label class="form-label" for="p-image-urls">Əlavə şəkil linkləri</label>
-        <textarea id="p-image-urls" name="image_urls" rows="3" maxlength="3000" placeholder="Hər sətirdə bir link" class="form-textarea"></textarea>
+        <textarea id="p-image-urls" name="image_urls" rows="2" maxlength="3000" placeholder="Hər sətirdə bir link" class="form-textarea"></textarea>
       </div>
       <div class="form-group">
         <label class="form-label" for="p-image-files">Əlavə şəkillər</label>
@@ -374,8 +385,9 @@
         <span>Stokda var</span>
       </label>
       <div class="form-actions">
-        <button type="button" id="cancel-add" class="btn">Ləğv et</button>
-        <button type="submit" class="btn btn-primary">Yadda saxla</button>
+        <button type="button" id="cancel-add" class="btn">Bağla</button>
+        <button type="button" id="save-and-next" class="btn">Yadda saxla və +1</button>
+        <button type="submit" id="save-main" class="btn btn-primary">Yadda saxla</button>
       </div>
     </form>
   </div>
@@ -467,6 +479,7 @@
   const categoryInput = document.getElementById('p-category');
   const descInput = document.getElementById('p-description');
   const inStockInput = document.getElementById('p-in-stock');
+  const aiUrlInput = document.getElementById('ai-url');
   const aiStatus = document.getElementById('ai-status');
   const aiImageStatus = document.getElementById('ai-image-status');
   const cropStatus = document.getElementById('crop-status');
@@ -483,6 +496,12 @@
   const cropAiBtn = document.getElementById('crop-ai');
   const cropFullBtn = document.getElementById('crop-full');
   const aiScreenshotInput = document.getElementById('ai-screenshot');
+  const queueBar = document.getElementById('queue-bar');
+  const queueTabs = document.getElementById('queue-tabs');
+  const queueAddBtn = document.getElementById('queue-add');
+  const queueMsg = document.getElementById('queue-msg');
+  const saveNextBtn = document.getElementById('save-and-next');
+  const saveMainBtn = document.getElementById('save-main');
 
   let PRODUCTS_MAP = {};
   try {
@@ -490,17 +509,90 @@
     if (raw) JSON.parse(raw.textContent || '[]').forEach(function (p) { PRODUCTS_MAP[String(p.id)] = p; });
   } catch (e) {}
 
+  let mode = 'add'; // 'add' | 'edit'
+  let drafts = [];
+  let activeIdx = 0;
+  let savedAny = false;
   let cropImage = null, aiBboxPct = null, currentBboxPct = null, isDragging = false, dragStart = null, useCropFile = false, submitting = false;
 
+  function blankDraft() {
+    return { title: '', price: '', category: '', description: '', image_url: '', image_urls: '', in_stock: true, ai_url: '', saved: false, image_file: null };
+  }
+  function saveCurrentToDraft() {
+    if (mode !== 'add' || !drafts[activeIdx]) return;
+    const d = drafts[activeIdx];
+    d.title = titleInput.value;
+    d.price = priceInput.value;
+    d.category = categoryInput.value;
+    d.description = descInput.value;
+    d.image_url = imageUrlInput.value;
+    d.image_urls = imageUrlsTextarea.value;
+    d.in_stock = inStockInput.checked;
+    d.ai_url = aiUrlInput.value;
+    d.image_file = (imageFileInput.files && imageFileInput.files[0]) || d.image_file || null;
+  }
+  function loadDraftIntoForm(idx) {
+    activeIdx = idx;
+    const d = drafts[idx];
+    titleInput.value = d.title || '';
+    priceInput.value = d.price || '';
+    categoryInput.value = d.category || '';
+    descInput.value = d.description || '';
+    imageUrlInput.value = d.image_url || '';
+    imageUrlsTextarea.value = d.image_urls || '';
+    inStockInput.checked = d.in_stock !== false;
+    aiUrlInput.value = d.ai_url || '';
+    imageFileInput.value = '';
+    if (d.image_file) {
+      const dt = new DataTransfer(); dt.items.add(d.image_file); imageFileInput.files = dt.files;
+      showPreview(URL.createObjectURL(d.image_file));
+    } else {
+      showPreview(d.image_url || '');
+    }
+    aiStatus.textContent = ''; aiImageStatus.textContent = ''; cropStatus.textContent = '';
+    cropEditor.classList.add('hidden'); cropImage = null; useCropFile = false;
+    renderQueueTabs();
+  }
+  function renderQueueTabs() {
+    queueTabs.innerHTML = '';
+    drafts.forEach((d, idx) => {
+      const btn = document.createElement('button');
+      btn.type = 'button';
+      btn.className = 'queue-tab' + (idx === activeIdx ? ' active' : '') + (d.saved ? ' saved' : '');
+      const label = (d.title || '').trim().slice(0, 14) || ('Məhsul ' + (idx + 1));
+      btn.textContent = (d.saved ? '✓ ' : '') + label;
+      btn.addEventListener('click', () => { saveCurrentToDraft(); loadDraftIntoForm(idx); });
+      if (drafts.length > 1) {
+        const rm = document.createElement('span');
+        rm.className = 'queue-tab-rm'; rm.textContent = ' ×';
+        rm.addEventListener('click', (e) => {
+          e.stopPropagation();
+          drafts.splice(idx, 1);
+          loadDraftIntoForm(Math.max(0, Math.min(activeIdx, drafts.length - 1)));
+        });
+        btn.appendChild(rm);
+      }
+      queueTabs.appendChild(btn);
+    });
+  }
+  function showQueueMsg(text, isErr) {
+    queueMsg.textContent = text;
+    queueMsg.classList.toggle('err', !!isErr);
+    queueMsg.classList.toggle('hidden', !text);
+  }
+
   const openModal = () => modal.classList.remove('hidden');
-  const closeModal = () => modal.classList.add('hidden');
+  function closeModal() {
+    modal.classList.add('hidden');
+    if (savedAny) { location.reload(); }
+  }
   function showPreview(src) {
     if (!src) { previewWrap.classList.add('hidden'); previewImg.removeAttribute('src'); return; }
     previewImg.src = src; previewWrap.classList.remove('hidden');
   }
   function resetModalState() {
     aiStatus.textContent = ''; aiImageStatus.textContent = ''; cropStatus.textContent = '';
-    document.getElementById('ai-url').value = ''; aiScreenshotInput.value = '';
+    aiUrlInput.value = ''; aiScreenshotInput.value = ''; showQueueMsg('', false);
     cropEditor.classList.add('hidden'); cropImage = null; aiBboxPct = null; currentBboxPct = null;
     useCropFile = false; submitting = false; cropSource.removeAttribute('src');
     if (imageUrlsTextarea) imageUrlsTextarea.value = '';
@@ -515,18 +607,37 @@
   }
   document.getElementById('tab-link').addEventListener('click', () => showTab('link'));
   document.getElementById('tab-image').addEventListener('click', () => showTab('image'));
+
   document.getElementById('open-add').addEventListener('click', function () {
+    mode = 'add'; savedAny = false;
+    drafts = [blankDraft()]; activeIdx = 0;
     addForm.reset(); addForm.action = '/products'; modalTitle.textContent = 'Məhsul əlavə et';
-    productIdInput.value = ''; inStockInput.checked = true; resetModalState(); showPreview(''); showTab('link'); openModal();
+    queueBar.classList.remove('hidden'); saveNextBtn.classList.remove('hidden');
+    productIdInput.value = ''; inStockInput.checked = true;
+    resetModalState(); showPreview(''); showTab('link'); renderQueueTabs(); openModal();
   });
+  queueAddBtn.addEventListener('click', () => {
+    saveCurrentToDraft();
+    drafts.push(blankDraft());
+    loadDraftIntoForm(drafts.length - 1);
+    showQueueMsg('', false);
+    aiUrlInput.focus();
+  });
+  titleInput.addEventListener('input', () => {
+    if (mode === 'add' && drafts[activeIdx]) { drafts[activeIdx].title = titleInput.value; renderQueueTabs(); }
+  });
+
   document.getElementById('close-add').addEventListener('click', closeModal);
   document.getElementById('cancel-add').addEventListener('click', closeModal);
   document.getElementById('modal-backdrop').addEventListener('click', closeModal);
+
   document.querySelectorAll('.edit-product').forEach(function (btn) {
     btn.addEventListener('click', function () {
       const p = PRODUCTS_MAP[String(btn.dataset.editId)];
       if (!p) return;
+      mode = 'edit'; savedAny = false;
       addForm.reset(); addForm.action = '/products/update'; modalTitle.textContent = 'Məhsulu redaktə et';
+      queueBar.classList.add('hidden'); saveNextBtn.classList.add('hidden');
       productIdInput.value = p.id || ''; titleInput.value = p.title || '';
       priceInput.value = (p.price !== null && p.price !== undefined) ? p.price : '';
       categoryInput.value = p.category || ''; descInput.value = p.description || '';
@@ -537,6 +648,42 @@
       showTab('link'); openModal();
     });
   });
+
+  async function saveCurrentAjax(addNewAfter) {
+    const title = titleInput.value.trim();
+    if (title.length < 2) { showQueueMsg('Məhsul adı ən azı 2 simvol olmalıdır.', true); titleInput.focus(); return; }
+    saveNextBtn.disabled = true; saveMainBtn.disabled = true;
+    showQueueMsg('Saxlanılır...', false);
+    try {
+      if (useCropFile && cropImage && currentBboxPct) {
+        const res = await generateCropFile();
+        const dt = new DataTransfer(); dt.items.add(new File([res.blob], 'crop.jpg', { type: 'image/jpeg' }));
+        imageFileInput.files = dt.files;
+      }
+      const fd = new FormData(addForm);
+      fd.set('ajax', '1');
+      if (!inStockInput.checked) fd.set('in_stock', '0');
+      const r = await fetch('/products', { method: 'POST', body: fd, headers: { 'Accept': 'application/json' } });
+      if (r.status === 401) { location.href = '/login'; return; }
+      const data = await r.json();
+      if (!r.ok || data.error) { showQueueMsg(data.error || 'Məhsul saxlanmadı.', true); return; }
+      savedAny = true;
+      drafts[activeIdx].saved = true;
+      renderQueueTabs();
+      showQueueMsg('Saxlanıldı: ' + title + (addNewAfter ? ' — növbəti məhsulu doldurun.' : ''), false);
+      if (addNewAfter) {
+        drafts.push(blankDraft());
+        loadDraftIntoForm(drafts.length - 1);
+        aiUrlInput.focus();
+      }
+    } catch (e) {
+      showQueueMsg('Xəta baş verdi. Yenidən yoxlayın.', true);
+    } finally {
+      saveNextBtn.disabled = false; saveMainBtn.disabled = false;
+    }
+  }
+
+  saveNextBtn.addEventListener('click', () => saveCurrentAjax(true));
 
   function renderCropBox() {
     if (!currentBboxPct) { cropBox.style.display = 'none'; return; }
@@ -611,19 +758,15 @@
     if (data.description) { descInput.value = data.description; filled++; }
     if (data.price !== null && data.price !== undefined && data.price !== '') { priceInput.value = data.price; filled++; }
     if (data.category) { categoryInput.value = data.category; filled++; }
-    const aiImages = Array.isArray(data.images) ? data.images.filter(Boolean) : [];
-    const mainFromAi = data.image_url || aiImages[0] || '';
+    const mainFromAi = data.image_url || (Array.isArray(data.images) && data.images[0]) || '';
     if (mainFromAi) { imageUrlInput.value = mainFromAi; showPreview(mainFromAi); filled++; }
-    if (aiImages.length > 1 && imageUrlsTextarea) {
-      const extras = aiImages.filter(u => u !== mainFromAi);
-      if (extras.length) imageUrlsTextarea.value = extras.join('\n');
-    }
+    if (mode === 'add' && drafts[activeIdx]) { saveCurrentToDraft(); renderQueueTabs(); }
     return filled;
   }
 
   const aiBtn = document.getElementById('ai-read');
   aiBtn.addEventListener('click', async function () {
-    const url = document.getElementById('ai-url').value.trim();
+    const url = aiUrlInput.value.trim();
     if (!url) { aiStatus.textContent = 'Link yazın.'; return; }
     aiBtn.disabled = true; aiStatus.textContent = 'Oxunur...';
     try {
@@ -665,6 +808,11 @@
     }
   });
   addForm.addEventListener('submit', event => {
+    if (mode === 'add' && drafts.length > 1) {
+      event.preventDefault();
+      saveCurrentAjax(false);
+      return;
+    }
     if (submitting || !useCropFile || !cropImage || !currentBboxPct) return;
     event.preventDefault(); submitting = true;
     generateCropFile().then(res => {

@@ -26,7 +26,7 @@
   bottom: 1rem;
   z-index: 66;
   width: min(360px, calc(100vw - 2rem));
-  height: min(500px, calc(100dvh - 5rem));
+  height: min(520px, calc(100dvh - 5rem));
   display: flex;
   flex-direction: column;
   background: var(--surface);
@@ -92,19 +92,78 @@
   color: #fff;
   border-bottom-right-radius: 4px;
 }
+.sai-msg-img {
+  display: block;
+  max-width: 100%;
+  max-height: 160px;
+  border-radius: 8px;
+  margin-bottom: .35rem;
+  object-fit: cover;
+}
+
+.sai-preview {
+  display: flex;
+  align-items: center;
+  gap: .45rem;
+  padding: .45rem .65rem;
+  border-top: 1px solid var(--border);
+  background: var(--surface-2);
+  font-size: .78rem;
+  color: var(--text);
+}
+.sai-preview.hidden { display: none !important; }
+.sai-preview-img {
+  width: 34px;
+  height: 34px;
+  border-radius: 6px;
+  object-fit: cover;
+  border: 1px solid var(--border);
+}
+.sai-preview-name {
+  flex: 1;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.sai-preview-rm {
+  background: none;
+  border: none;
+  color: var(--text-3);
+  font-size: 1.1rem;
+  cursor: pointer;
+  line-height: 1;
+  padding: 0 .25rem;
+}
 
 .sai-form {
   display: flex;
-  gap: .4rem;
-  padding: .65rem;
+  align-items: center;
+  gap: .35rem;
+  padding: .6rem;
   border-top: 1px solid var(--border);
   background: var(--surface);
 }
+.sai-attach {
+  width: 38px;
+  height: 38px;
+  border-radius: 10px;
+  border: 1px solid var(--border);
+  background: var(--bg);
+  color: var(--text-2);
+  display: grid;
+  place-items: center;
+  cursor: pointer;
+  flex-shrink: 0;
+}
+.sai-attach:hover { background: var(--hover-bg); color: var(--text); }
+.sai-attach svg { width: 18px; height: 18px; }
+.sai-file-input { display: none; }
+
 .sai-input {
   flex: 1;
   min-width: 0;
-  min-height: 40px;
-  padding: 0 .75rem;
+  min-height: 38px;
+  padding: 0 .7rem;
   border-radius: 10px;
   border: 1px solid var(--border);
   background: var(--bg);
@@ -113,14 +172,15 @@
 }
 .sai-input:focus { outline: none; border-color: var(--primary); }
 .sai-send {
-  min-height: 40px;
-  padding: 0 .9rem;
+  min-height: 38px;
+  padding: 0 .85rem;
   border-radius: 10px;
   border: none;
   background: var(--primary);
   color: #fff;
-  font: 600 .84rem var(--font-sans);
+  font: 600 .82rem var(--font-sans);
   cursor: pointer;
+  flex-shrink: 0;
 }
 .sai-send:disabled { opacity: .5; cursor: not-allowed; }
 </style>
@@ -135,7 +195,7 @@
   <div class="sai-head">
     <div>
       <p class="sai-title">{{ seller.name }} — AI</p>
-      <p class="sai-sub">Məhsullar haqqında soruşun</p>
+      <p class="sai-sub">Sual yazın və ya məhsul şəkli göndərin</p>
     </div>
     <button type="button" id="sai-close" class="sai-close" aria-label="Bağla">×</button>
   </div>
@@ -144,8 +204,20 @@
     <div class="sai-msg ai">Salam! {{ seller.name }} mağazasının məhsulları haqqında nə bilmək istəyirsiniz?</div>
   </div>
 
+  <div id="sai-preview" class="sai-preview hidden">
+    <img id="sai-preview-img" class="sai-preview-img hidden" alt="">
+    <span id="sai-preview-name" class="sai-preview-name"></span>
+    <button type="button" id="sai-preview-rm" class="sai-preview-rm" aria-label="Faylı sil">×</button>
+  </div>
+
   <form id="sai-form" class="sai-form">
-    <input id="sai-input" type="text" class="sai-input" maxlength="500" placeholder="Sualınızı yazın..." required>
+    <label for="sai-file" class="sai-attach" title="Şəkil və ya sənəd seç">
+      <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+        <path d="M21.44 11.05l-9.19 9.19a6 6 0 0 1-8.49-8.49l9.19-9.19a4 4 0 0 1 5.66 5.66l-9.2 9.19a2 2 0 0 1-2.83-2.83l8.49-8.48"/>
+      </svg>
+    </label>
+    <input id="sai-file" type="file" class="sai-file-input" accept="image/jpeg,image/png,image/webp,image/gif,.txt,.md,.csv,.json">
+    <input id="sai-input" type="text" class="sai-input" maxlength="500" placeholder="Sualınızı yazın...">
     <button id="sai-send" type="submit" class="sai-send">Göndər</button>
   </form>
 </section>
@@ -157,12 +229,19 @@
   const closeBtn = document.getElementById("sai-close");
   const form = document.getElementById("sai-form");
   const input = document.getElementById("sai-input");
+  const fileInput = document.getElementById("sai-file");
+  const preview = document.getElementById("sai-preview");
+  const previewImg = document.getElementById("sai-preview-img");
+  const previewName = document.getElementById("sai-preview-name");
+  const previewRm = document.getElementById("sai-preview-rm");
   const sendBtn = document.getElementById("sai-send");
   const msgs = document.getElementById("sai-msgs");
   const slug = "{{ seller.shop_slug or seller.id }}";
   const vidKey = "gelivy_vid_" + slug;
   let busy = false;
   let loaded = false;
+  let selectedFile = null;
+  let previewUrl = "";
 
   function getVisitorId() {
     try {
@@ -178,10 +257,49 @@
   }
   const visitorId = getVisitorId();
 
-  function addMsg(role, text) {
+  function clearFile() {
+    selectedFile = null;
+    fileInput.value = "";
+    if (previewUrl) { URL.revokeObjectURL(previewUrl); previewUrl = ""; }
+    preview.classList.add("hidden");
+    previewImg.classList.add("hidden");
+    previewImg.removeAttribute("src");
+    previewName.textContent = "";
+  }
+
+  fileInput.addEventListener("change", () => {
+    const f = fileInput.files && fileInput.files[0];
+    if (!f) { clearFile(); return; }
+    selectedFile = f;
+    previewName.textContent = f.name;
+    preview.classList.remove("hidden");
+    if (f.type && f.type.startsWith("image/")) {
+      if (previewUrl) URL.revokeObjectURL(previewUrl);
+      previewUrl = URL.createObjectURL(f);
+      previewImg.src = previewUrl;
+      previewImg.classList.remove("hidden");
+    } else {
+      previewImg.classList.add("hidden");
+      previewImg.removeAttribute("src");
+    }
+  });
+  previewRm.addEventListener("click", clearFile);
+
+  function addMsg(role, text, imgSrc) {
     const el = document.createElement("div");
     el.className = "sai-msg " + role;
-    el.textContent = text;
+    if (imgSrc) {
+      const img = document.createElement("img");
+      img.className = "sai-msg-img";
+      img.src = imgSrc;
+      img.alt = "Göndərilən şəkil";
+      el.appendChild(img);
+    }
+    if (text) {
+      const span = document.createElement("span");
+      span.textContent = text;
+      el.appendChild(span);
+    }
     msgs.appendChild(el);
     msgs.scrollTop = msgs.scrollHeight;
     return el;
@@ -219,19 +337,34 @@
   form.addEventListener("submit", async (e) => {
     e.preventDefault();
     const message = input.value.trim();
-    if (!message || busy) return;
+    if ((!message && !selectedFile) || busy) return;
+
     busy = true;
     sendBtn.disabled = true;
     input.value = "";
-    addMsg("user", message);
+
+    const attached = selectedFile;
+    const bubbleImg = (attached && attached.type && attached.type.startsWith("image/")) ? URL.createObjectURL(attached) : "";
+    const shownText = message || (attached ? attached.name : "");
+    addMsg("user", shownText, bubbleImg);
     const aiEl = addMsg("ai", "...");
 
     try {
-      const res = await fetch("/api/shop/" + encodeURIComponent(slug) + "/chat", {
-        method: "POST",
-        headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ message, visitor_id: visitorId }),
-      });
+      let res;
+      if (attached) {
+        const fd = new FormData();
+        fd.append("message", message);
+        fd.append("visitor_id", visitorId);
+        fd.append("file", attached);
+        res = await fetch("/api/shop/" + encodeURIComponent(slug) + "/chat", { method: "POST", body: fd });
+      } else {
+        res = await fetch("/api/shop/" + encodeURIComponent(slug) + "/chat", {
+          method: "POST",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify({ message, visitor_id: visitorId }),
+        });
+      }
+      clearFile();
       const data = await res.json();
       aiEl.textContent = data.answer || data.error || "Cavab alına bilmədi.";
     } catch {

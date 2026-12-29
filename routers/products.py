@@ -1,8 +1,11 @@
 """Məhsullar: satıcının öz məhsulları, AI ilə link/şəkil oxuma, kateqoriyalar, limitlər və public mağaza."""
+import ipaddress
+import math
 import re
+import socket
 from concurrent.futures import ThreadPoolExecutor, as_completed
 from pathlib import Path
-from urllib.parse import quote, urlsplit
+from urllib.parse import quote, urljoin, urlsplit
 
 import httpx
 from fastapi import APIRouter, File, Form, Request, UploadFile
@@ -10,7 +13,7 @@ from fastapi.responses import JSONResponse, PlainTextResponse, RedirectResponse
 
 import plans
 from categories import CATEGORY_TREE, normalize_category
-from config import templates
+from config import SITE_BASE_URL, templates
 from database import (
     create_product,
     delete_product,
@@ -46,7 +49,30 @@ def _parse_price(raw: str):
         number = float(value)
     except ValueError:
         return None
-    return round(number, 2) if number >= 0 else None
+    if not math.isfinite(number) or number < 0:
+        return None
+    return round(number, 2)
+
+
+def _is_safe_public_url(url: str) -> bool:
+    """SSRF qoruması: yalnız açıq (public) HTTP/HTTPS ünvanlara icazə verir."""
+    try:
+        parsed = urlsplit(url)
+        if parsed.scheme not in ("http", "https"):
+            return False
+        host = (parsed.hostname or "").strip().lower()
+        if not host or host in ("localhost", "localhost.localdomain"):
+            return False
+        infos = socket.getaddrinfo(host, None)
+        if not infos:
+            return False
+        for info in infos:
+            ip = ipaddress.ip_address(info[4][0])
+            if ip.is_private or ip.is_loopback or ip.is_link_local or ip.is_reserved or ip.is_multicast:
+                return False
+        return True
+    except Exception:
+        return False
 
 
 def _save_image(file: UploadFile) -> str | None:
@@ -72,40 +98,59 @@ def _download_and_upload_image(url: str) -> str:
         return ""
     if "/storage/v1/object/public/products/" in url or url.startswith("/static/"):
         return url
+    headers = {
+        "User-Agent": (
+            "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 "
+            "(KHTML, like Gecko) Chrome/124.0 Safari/537.36"
+        ),
+        "Accept": "image/*,*/*;q=0.8",
+    }
     try:
-        r = httpx.get(url, timeout=10, follow_redirects=True, headers={
-            "User-Agent": (
-                "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 "
-                "(KHTML, like Gecko) Chrome/124.0 Safari/537.36"
-            ),
-            "Accept": "image/*,*/*;q=0.8",
-        })
-        if r.status_code != 200:
-            return url
-        ct = (r.headers.get("content-type") or "").lower()
-        if ct and not ct.startswith("image/"):
-            return url
-        data = r.content
-        if not data or len(data) > MAX_IMAGE_BYTES:
-            return url
+        current = url
+        with httpx.Client(timeout=10, follow_redirects=False, headers=headers) as client:
+            for _ in range(4):
+                if not _is_safe_public_url(current):
+                    return url
+                with client.stream("GET", current) as r:
+                    if r.status_code in (301, 302, 303, 307, 308):
+                        loc = r.headers.get("location")
+                        if not loc:
+                            return url
+                        current = urljoin(current, loc)
+                        continue
+                    if r.status_code != 200:
+                        return url
+                    ct = (r.headers.get("content-type") or "").lower()
+                    if ct and not ct.startswith("image/"):
+                        return url
+                    chunks = []
+                    total = 0
+                    for chunk in r.iter_bytes(65536):
+                        total += len(chunk)
+                        if total > MAX_IMAGE_BYTES:
+                            return url
+                        chunks.append(chunk)
+                    data = b"".join(chunks)
+                    if not data:
+                        return url
 
-        ext = "jpg"
-        if "png" in ct:
-            ext = "png"
-        elif "webp" in ct:
-            ext = "webp"
-        elif "gif" in ct:
-            ext = "gif"
-        elif "jpeg" in ct or "jpg" in ct:
-            ext = "jpg"
-        else:
-            path = urlsplit(url).path.lower()
-            for e in ("png", "webp", "gif", "jpeg", "jpg"):
-                if path.endswith("." + e):
-                    ext = "jpg" if e == "jpeg" else e
-                    break
-
-        return upload_product_image(data, ext)
+                    ext = "jpg"
+                    if "png" in ct:
+                        ext = "png"
+                    elif "webp" in ct:
+                        ext = "webp"
+                    elif "gif" in ct:
+                        ext = "gif"
+                    elif "jpeg" in ct or "jpg" in ct:
+                        ext = "jpg"
+                    else:
+                        path = urlsplit(current).path.lower()
+                        for e in ("png", "webp", "gif", "jpeg", "jpg"):
+                            if path.endswith("." + e):
+                                ext = "jpg" if e == "jpeg" else e
+                                break
+                    return upload_product_image(data, ext)
+        return url
     except Exception as error:
         print("Image download xətası:", type(error).__name__, url[:60])
         return url
@@ -268,6 +313,10 @@ def add_product(
     if not user_id:
         return JSONResponse({"error": "Daxil olmalısınız"}, status_code=401) if wants_json else PlainTextResponse("Daxil olmalısınız", status_code=401)
 
+    if too_many_attempts(f"prod_add:{user_id}", limit=20, window=60):
+        msg = "Çox tez-tez məhsul əlavə edirsiniz. Bir az gözləyin."
+        return JSONResponse({"error": msg}, status_code=429) if wants_json else PlainTextResponse(msg, status_code=429)
+
     title = title.strip()[:200]
     if len(title) < 2:
         msg = "Məhsul adı ən azı 2 simvol olmalıdır"
@@ -338,6 +387,8 @@ def update_product_view(
     user_id = get_user_id(request)
     if not user_id:
         return PlainTextResponse("Daxil olmalısınız", status_code=401)
+    if too_many_attempts(f"prod_upd:{user_id}", limit=30, window=60):
+        return PlainTextResponse("Çox tez-tez yeniləmə edirsiniz. Bir az gözləyin.", status_code=429)
     try:
         pid = int(product_id)
     except ValueError:
@@ -450,7 +501,7 @@ def product_detail(request: Request, product_id: int):
     except Exception as error:
         print("Satıcı oxunmadı:", type(error).__name__)
 
-    base = str(request.base_url).rstrip("/")
+    base = (SITE_BASE_URL or str(request.base_url)).rstrip("/")
     product_url = f"{base}/p/{product['id']}"
     og_image = (product.get("image_url") or "").strip()
     if og_image and not og_image.startswith(("http://", "https://")):
@@ -492,8 +543,8 @@ def ai_link(request: Request, url: str = Form()):
         return JSONResponse({"error": "Çox tez-tez sorğu göndərirsiniz. Bir az gözləyin."}, status_code=429)
 
     url = url.strip()
-    if not url:
-        return JSONResponse({"error": "Link boşdur"}, status_code=400)
+    if not url or not _is_safe_public_url(url):
+        return JSONResponse({"error": "Yanlış və ya icazəsiz link"}, status_code=400)
     if not plans.try_use(user_id, "ai_imports_monthly"):
         return JSONResponse({"error": "Bu ayın AI link/şəkil oxuma limiti dolub."}, status_code=429)
     try:
@@ -517,7 +568,7 @@ async def ai_image(request: Request, screenshot: UploadFile = File(...)):
     if too_many_attempts(f"aiimg:{user_id}", limit=10, window=60):
         return JSONResponse({"error": "Çox tez-tez sorğu göndərirsiniz. Bir az gözləyin."}, status_code=429)
 
-    data = await screenshot.read()
+    data = await screenshot.read(MAX_SCREENSHOT_BYTES + 1)
     if not data:
         return JSONResponse({"error": "Şəkil boşdur"}, status_code=400)
     if len(data) > MAX_SCREENSHOT_BYTES:
@@ -560,7 +611,7 @@ def _render_public_shop(request: Request, shop_key: str):
         p["category"] = normalize_category(p.get("category") or "")
     categories = sorted({(p.get("category") or "Digər") for p in products})
     whatsapp = _whatsapp_digits(seller.get("phone") or "")
-    base = str(request.base_url).rstrip("/")
+    base = (SITE_BASE_URL or str(request.base_url)).rstrip("/")
     slug = seller.get("shop_slug") or seller["id"]
     shop_url_full = f"{base}/shop/{slug}"
 

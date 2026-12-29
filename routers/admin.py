@@ -1,4 +1,5 @@
 """Admin paneli (/admin). Yalnız .env-də ADMIN_IDS siyahısında olan istifadəçilər görür."""
+import math
 from uuid import UUID
 
 from fastapi import APIRouter, HTTPException, Request
@@ -46,10 +47,11 @@ async def admin_save_plan(request: Request, key: str):
     form = await request.form()
     try:
         name = str(form["name"]).strip()[:40] or key
-        price = round(float(form["price"]), 2)
-        limits = {k: max(-1, int(form[f"limit_{k}"])) for k in plans.LIMITS}
-        if price < 0:
+        price = float(form["price"])
+        if not math.isfinite(price) or price < 0:
             raise ValueError
+        price = round(price, 2)
+        limits = {k: max(-1, int(form[f"limit_{k}"])) for k in plans.LIMITS}
         plans.save_plan(key, name, price, {k: f"feature_{k}" in form for k in plans.FEATURES}, limits)
     except Exception as error:
         print("Paket saxlanmadı:", type(error).__name__)
@@ -61,6 +63,9 @@ async def admin_save_plan(request: Request, key: str):
 @router.post("/admin/users/{target_id}/plan")
 async def admin_user_plan(request: Request, target_id: UUID):
     admin_id = require_admin(request)
+    if not db.admin_get_user(str(target_id)):
+        raise HTTPException(status_code=404)
+
     form = await request.form()
     plan = str(form.get("plan", ""))
     if plan not in plans.PLAN_KEYS:
@@ -141,6 +146,8 @@ def admin_user(request: Request, target_id: UUID):
 @router.post("/admin/users/{target_id}/block/{state}")
 def admin_block(request: Request, target_id: UUID, state: int):
     admin_id = require_admin(request)
+    if state not in (0, 1):
+        raise HTTPException(status_code=400)
     if not is_admin(str(target_id)):
         db.admin_set_blocked(str(target_id), bool(state))
         print(f"ADMIN {admin_id}: istifadəçi {target_id} blok={bool(state)}")
@@ -150,6 +157,9 @@ def admin_block(request: Request, target_id: UUID, state: int):
 @router.post("/admin/users/{target_id}/products/{product_id}/delete")
 def admin_delete_product(request: Request, target_id: UUID, product_id: int):
     admin_id = require_admin(request)
-    db.delete_product(str(target_id), product_id)
-    print(f"ADMIN {admin_id}: {target_id} istifadəçisinin {product_id} məhsulu silindi")
+    try:
+        db.delete_product(str(target_id), product_id)
+        print(f"ADMIN {admin_id}: {target_id} istifadəçisinin {product_id} məhsulu silindi")
+    except Exception as error:
+        print("Admin məhsul silinmədi:", type(error).__name__)
     return RedirectResponse(f"/admin/users/{target_id}", status_code=303)

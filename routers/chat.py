@@ -7,7 +7,7 @@ from fastapi.responses import JSONResponse, PlainTextResponse, RedirectResponse,
 
 import plans
 from agent import stream_agent
-from config import templates
+from config import SITE_BASE_URL, templates
 from database import clear_history, get_buyer_conversations, get_history, save_message
 from posting import FILE_TYPES, MAX_BYTES, context_for_agent, upload_file
 from security import check_rate, get_user_id
@@ -66,7 +66,12 @@ def chat_page(request: Request):
         print("Tarixçə oxunmadı:", type(error).__name__)
         history = []
 
-    buyer_convos = get_buyer_conversations(user_id)
+    try:
+        buyer_convos = get_buyer_conversations(user_id)
+    except Exception as error:
+        print("Alıcı söhbətləri oxunmadı:", type(error).__name__)
+        buyer_convos = []
+
     response = templates.TemplateResponse(
         request=request,
         name="chat.html",
@@ -87,21 +92,22 @@ def send_message(
     if not user_id:
         return PlainTextResponse("Daxil olmalısınız", status_code=401)
 
-    message = (message or "").strip()[:2000]
-    images, doc_text, labels = _extract_attachments(files)
-    if not message and not images and not doc_text:
-        return PlainTextResponse("")
-
     limited, reason = check_rate(f"send:{user_id}", SEND_LIMITS)
     if limited:
         return PlainTextResponse(LIMIT_MESSAGES.get(reason, "Çox mesaj göndərdiniz."), status_code=429)
 
     if not plans.has_feature(user_id, "chat"):
         return PlainTextResponse("Sizin paketdə AI köməkçi bağlıdır.", status_code=403)
+
+    message = (message or "").strip()[:2000]
+    images, doc_text, labels = _extract_attachments(files)
+    if not message and not images and not doc_text:
+        return PlainTextResponse("")
+
     if not plans.try_use(user_id, "chat_daily"):
         return PlainTextResponse("Bugünkü AI mesaj limitiniz dolub. Ayarlar → Paket bölməsinə baxın.", status_code=429)
 
-    base_url = str(request.base_url).rstrip("/")
+    base_url = (SITE_BASE_URL or str(request.base_url)).rstrip("/")
     display_msg = (message + (" " + " ".join(labels) if labels else "")).strip()
 
     def generate():
@@ -139,15 +145,15 @@ def upload(request: Request, file: UploadFile = File()):
     user_id = get_user_id(request)
     if not user_id:
         return PlainTextResponse("Daxil olmalısınız", status_code=401)
+    limited, _ = check_rate(f"upload:{user_id}", [(20, 3600)])
+    if limited:
+        return PlainTextResponse("Çox fayl yüklədiniz, bir az gözləyin", status_code=429)
     if file.content_type not in FILE_TYPES:
         return PlainTextResponse("Yalnız JPG, PNG, WEBP, MP4, MOV, WEBM", status_code=400)
     size = file.file.seek(0, os.SEEK_END)
     file.file.seek(0)
     if not 0 < size <= MAX_BYTES:
         return PlainTextResponse("Fayl boşdur və ya 200 MB-dan böyükdür", status_code=400)
-    limited, _ = check_rate(f"upload:{user_id}", [(20, 3600)])
-    if limited:
-        return PlainTextResponse("Çox fayl yüklədiniz, bir az gözləyin", status_code=429)
     name = os.path.basename(file.filename or "fayl")[:80].replace("[", "(").replace("]", ")")
     try:
         item = upload_file(user_id, name, file.content_type, file.file, size)

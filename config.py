@@ -1,4 +1,5 @@
 import os
+import threading
 from pathlib import Path
 
 from dotenv import load_dotenv
@@ -12,6 +13,9 @@ SUPABASE_URL = os.getenv("SUPABASE_URL", "").strip()
 SUPABASE_PUB_KEY = os.getenv("SUPABASE_PUB_KEY", "").strip()
 SUPABASE_KEY = os.getenv("SUPABASE_KEY", "").strip()
 SUPABASE_JWKS_URL = os.getenv("SUPABASE_JWKS_URL", "").strip()
+
+if not SUPABASE_URL or not SUPABASE_KEY:
+    print("XƏBƏRDARLIQ: SUPABASE_URL və ya SUPABASE_KEY boşdur.")
 
 # ---------- Təhlükəsizlik / Admin ----------
 SECRET_KEY = os.getenv("SECRET_KEY", "").strip()
@@ -97,7 +101,10 @@ def build_llm(
         )
 
     if prov == "groq":
-        from langchain_groq import ChatGroq
+        try:
+            from langchain_groq import ChatGroq
+        except ImportError as exc:
+            raise RuntimeError("Groq üçün: pip install langchain-groq") from exc
         return ChatGroq(
             model=model,
             api_key=api_key or None,
@@ -152,7 +159,7 @@ def build_llm(
 def is_retryable_ai_error(err: Exception) -> bool:
     """Limit, kvota, timeout və müvəqqəti server xətalarını bütün provayderlərdə tutur."""
     status = getattr(err, "status_code", None)
-    if status in (404, 429, 500, 502, 503, 504):
+    if status in (429, 500, 502, 503, 504):
         return True
     msg = str(err).lower()
     keywords = (
@@ -172,7 +179,10 @@ ZERNIO_WEBHOOK_SECRET = os.getenv("ZERNIO_WEBHOOK_SECRET", "").strip()
 
 # ---------- Sayt / Poller ----------
 SITE_BASE_URL = os.getenv("SITE_BASE_URL", "").strip().rstrip("/")
-SOCIAL_POLL_INTERVAL = int(os.getenv("SOCIAL_POLL_INTERVAL", "120"))
+try:
+    SOCIAL_POLL_INTERVAL = max(10, int(os.getenv("SOCIAL_POLL_INTERVAL", "120")))
+except ValueError:
+    SOCIAL_POLL_INTERVAL = 120
 
 # ---------- Köhnə Meta dəyişənləri ----------
 VERIFY_TOKEN = os.getenv("META_VERIFY_TOKEN", "").strip()
@@ -180,12 +190,15 @@ APP_SECRET = os.getenv("META_APP_SECRET", "").strip()
 
 
 # ---------- Şablon konteksti və ad keşi ----------
-_names: dict[str, tuple] = {}
+_names: dict[str, tuple[str, str]] = {}
+_names_lock = threading.Lock()
+_NAMES_MAX = 5000
 
 
 def invalidate_name(user_id: str):
     """Ad dəyişəndə keşi təmizləyirik ki, yeni ad dərhal görünsün."""
-    _names.pop(user_id, None)
+    with _names_lock:
+        _names.pop(user_id, None)
 
 
 def auth_context(request):
@@ -197,10 +210,18 @@ def auth_context(request):
     if not user_id:
         return {"logged_in": False, "user_name": None, "shop_name": None, "unread_count": 0}
 
-    if user_id not in _names:
+    with _names_lock:
+        cached = _names.get(user_id)
+
+    if cached is None:
         try:
             name, shop = get_header_info(user_id)
-            _names[user_id] = (name or "İstifadəçi", shop or "")
+            cached = (name or "İstifadəçi", shop or "")
+            with _names_lock:
+                _names[user_id] = cached
+                if len(_names) > _NAMES_MAX:
+                    for k in list(_names.keys())[: len(_names) - _NAMES_MAX]:
+                        _names.pop(k, None)
         except Exception as error:
             print("Ad oxunmadı:", type(error).__name__)
             return {"logged_in": True, "user_name": "İstifadəçi", "shop_name": "", "unread_count": 0}
@@ -211,7 +232,7 @@ def auth_context(request):
     except Exception:
         unread = 0
 
-    name, shop = _names[user_id]
+    name, shop = cached
     return {"logged_in": True, "user_name": name, "shop_name": shop, "unread_count": unread}
 
 

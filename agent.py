@@ -1,6 +1,7 @@
 """AI agent: LangGraph + provayderdən asılı olmayan AI (config.build_llm).
 Satıcı (linkdən məhsul əlavə etmə + şəkil/sənəd), mağaza və sosial DM üçün."""
 import json
+import math
 import re
 from functools import lru_cache
 
@@ -180,8 +181,10 @@ def make_tools(user_id: str, base_url: str):
             return json.dumps({"error": "Mağaza məlumatı tapılmadı."}, ensure_ascii=False)
         try:
             products = get_products(user_id, limit=1000)
-        except Exception:
-            products = []
+            products_count = len(products)
+        except Exception as e:
+            print("get_store_info məhsul sayı xətası:", type(e).__name__)
+            products_count = None
         slug = user.get("shop_slug") or user_id
         return json.dumps(
             {
@@ -194,7 +197,7 @@ def make_tools(user_id: str, base_url: str):
                 "delivery_info": user.get("delivery_info") or "",
                 "work_hours": user.get("work_hours") or "",
                 "telegram_url": user.get("telegram_url") or "",
-                "products_count": len(products),
+                "products_count": products_count,
             },
             ensure_ascii=False,
         )
@@ -249,9 +252,10 @@ def make_tools(user_id: str, base_url: str):
         if not plans.can_add_product(user_id):
             return json.dumps({"error": "Paketinizin məhsul limiti dolub."}, ensure_ascii=False)
         try:
-            clean_price = round(float(price), 2)
-            if clean_price < 0:
-                return json.dumps({"error": "Qiymət mənfi ola bilməz."}, ensure_ascii=False)
+            raw_price = float(price)
+            if not math.isfinite(raw_price) or raw_price < 0:
+                return json.dumps({"error": "Qiymət düzgün və mənfi olmayan rəqəm olmalıdır."}, ensure_ascii=False)
+            clean_price = round(raw_price, 2)
         except (TypeError, ValueError):
             return json.dumps({"error": "Qiymət düzgün rəqəm olmalıdır."}, ensure_ascii=False)
 
@@ -269,8 +273,8 @@ def make_tools(user_id: str, base_url: str):
         try:
             from routers.products import _process_image_urls
             images = _process_image_urls(images)
-        except Exception:
-            pass
+        except Exception as e:
+            print("save_product_to_store şəkil emalı xətası:", type(e).__name__)
 
         final_img = images[0] if images else ""
         clean_cat = normalize_category(category)[:120]
@@ -447,8 +451,11 @@ def make_buyer_tools(user_id: str, base_url: str, platform: str = "shop", sender
                 ensure_ascii=False,
             )
         items_text = (items_text or "").strip()
+        customer_phone = (customer_phone or "").strip()
         if not items_text:
             return json.dumps({"error": "Məhsul qeyd olunmayıb."}, ensure_ascii=False)
+        if not customer_phone:
+            return json.dumps({"error": "Əlaqə telefon nömrəsi tələb olunur."}, ensure_ascii=False)
         try:
             order = create_order(
                 seller_id=user_id,
@@ -490,7 +497,7 @@ def make_buyer_tools(user_id: str, base_url: str, platform: str = "shop", sender
         note = (note or "").strip()
         if not note:
             return json.dumps({"error": "Qeyd boşdur."}, ensure_ascii=False)
-        create_seller_notification(
+        ok = create_seller_notification(
             seller_id=user_id,
             kind="ai_note",
             title=f"AI qeydi ({platform.upper()})",
@@ -498,7 +505,7 @@ def make_buyer_tools(user_id: str, base_url: str, platform: str = "shop", sender
             platform=platform,
             sender_id=sender_id,
         )
-        return json.dumps({"ok": True}, ensure_ascii=False)
+        return json.dumps({"ok": bool(ok)}, ensure_ascii=False)
 
     return [search_products, get_product_detail, list_categories, get_store_info, save_order, leave_seller_note]
 
@@ -528,7 +535,7 @@ def get_agent(user_id: str, base_url: str, model_name: str = MODEL):
     return _compile_graph(make_tools(user_id, base_url), SYSTEM_PROMPT, model_name, temperature=0.5)
 
 
-@lru_cache(maxsize=400)
+@lru_cache(maxsize=200)
 def get_buyer_agent(
     user_id: str,
     base_url: str,
@@ -564,7 +571,7 @@ def _invoke_with_fallback(graph_builder, messages: list, recursion_limit: int, l
                 raise
             print(f"{label} model keçidi ({model_name}): {type(e).__name__}: {e}")
             last_error = e
-    raise last_error
+    raise last_error or RuntimeError("Uyğun AI modeli tapılmadı.")
 
 
 def stream_agent(user_id: str, base_url: str, history: list[dict], message: str, images: list[str] | None = None):
@@ -614,9 +621,10 @@ def ask_buyer_agent(
     message: str,
     history: list[dict] | None = None,
     images: list[str] | None = None,
+    sender_id: str = "",
 ) -> str:
     return _invoke_with_fallback(
-        lambda m: get_buyer_agent(user_id, base_url, "shop", m, platform="shop", sender_id=""),
+        lambda m: get_buyer_agent(user_id, base_url, "shop", m, platform="shop", sender_id=sender_id),
         build_messages(history or [], message, images=images),
         recursion_limit=12,
         label="Buyer agent",
@@ -687,4 +695,4 @@ def is_seller_or_product_question(text: str, dm: bool = False) -> bool:
                 raise
             print(f"Filter model keçidi ({model_name}): {type(e).__name__}: {e}")
             last_error = e
-    raise last_error
+    raise last_error or RuntimeError("Uyğun AI modeli tapılmadı.")

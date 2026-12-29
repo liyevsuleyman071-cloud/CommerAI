@@ -1,6 +1,8 @@
 """Sosial şəbəkə inteqrasiyaları (Zernio API v2): panel, göstəricilər, bağlama, ayırma, callback və hesab sayı limiti."""
 import re
+import threading
 import time
+import urllib.parse
 import uuid
 
 import httpx
@@ -8,16 +10,19 @@ from fastapi import APIRouter, Request
 from fastapi.responses import RedirectResponse
 
 import plans
-from config import ZERNIO_API_KEY, ZERNIO_API_V2, templates
+from config import SITE_BASE_URL, ZERNIO_API_KEY, ZERNIO_API_V2, templates
 from database import get_social_history, get_user, update_zernio_connection
 from security import get_user_id, too_many_attempts
 
 router = APIRouter()
 
 PLATFORMS = ("instagram", "facebook", "tiktok", "youtube")
+NO_STORE = {"Cache-Control": "no-store"}
 
 _METRICS_CACHE: dict[str, tuple[float, dict]] = {}
+_METRICS_LOCK = threading.Lock()
 _METRICS_TTL = 300  # 5 dəqiqə
+_METRICS_MAX = 2000
 
 ERRORS = {
     "plan": "Sizin paketdə sosial hesab qoşmaq bağlıdır.",
@@ -85,11 +90,12 @@ def _fmt_num(val) -> str | None:
 
 
 def _clear_metrics_cache(platform: str, account_id: str | None = None) -> None:
-    if account_id:
-        _METRICS_CACHE.pop(f"{platform}:{account_id}", None)
-    else:
-        for key in [k for k in _METRICS_CACHE if k.startswith(f"{platform}:")]:
-            _METRICS_CACHE.pop(key, None)
+    with _METRICS_LOCK:
+        if account_id:
+            _METRICS_CACHE.pop(f"{platform}:{account_id}", None)
+        else:
+            for key in [k for k in _METRICS_CACHE if k.startswith(f"{platform}:")]:
+                _METRICS_CACHE.pop(key, None)
 
     try:
         from social_analyst import _POSTS_CACHE
@@ -109,9 +115,10 @@ def _build_metrics(platform: str, account_id: str | None, force: bool = False) -
 
     cache_key = f"{platform}:{account_id}"
     if not force:
-        cached = _METRICS_CACHE.get(cache_key)
-        if cached and (time.time() - cached[0]) < _METRICS_TTL:
-            return cached[1]
+        with _METRICS_LOCK:
+            cached = _METRICS_CACHE.get(cache_key)
+            if cached and (time.time() - cached[0]) < _METRICS_TTL:
+                return cached[1]
 
     headers = {"Authorization": f"Bearer {ZERNIO_API_KEY}"}
     metrics = dict(empty)
@@ -172,7 +179,11 @@ def _build_metrics(platform: str, account_id: str | None, force: bool = False) -
     except Exception as error:
         print("Zernio v2 metrics/posts xətası:", type(error).__name__)
 
-    _METRICS_CACHE[cache_key] = (time.time(), metrics)
+    with _METRICS_LOCK:
+        _METRICS_CACHE[cache_key] = (time.time(), metrics)
+        if len(_METRICS_CACHE) > _METRICS_MAX:
+            for k in list(_METRICS_CACHE.keys())[: len(_METRICS_CACHE) - _METRICS_MAX]:
+                _METRICS_CACHE.pop(k, None)
     return metrics
 
 
@@ -198,6 +209,7 @@ def social_dashboard(request: Request):
     return templates.TemplateResponse(
         request=request,
         name="social.html",
+        headers=NO_STORE,
         context={
             "platforms": connected,
             "connected_count": sum(1 for v in connected.values() if v),
@@ -261,8 +273,13 @@ def connect_platform(request: Request, platform: str):
     if not plans.has_feature(user_id, "social"):
         return _back(platform, "err=plan")
 
-    # Yeni sosial hesab qoşarkən paket/istifadəçi sayı limitini yoxla
-    if not _load_user(user_id).get(f"{platform}_id") and not plans.can_connect_social(user_id):
+    try:
+        user = get_user(user_id) or {}
+    except Exception as error:
+        print("İstifadəçi oxunmadı:", type(error).__name__)
+        return _back(platform, "err=connect_failed")
+
+    if not user.get(f"{platform}_id") and not plans.can_connect_social(user_id):
         return _back(platform, "err=limit")
 
     if not ZERNIO_API_KEY:
@@ -270,11 +287,12 @@ def connect_platform(request: Request, platform: str):
     if too_many_attempts(f"social:{user_id}", limit=10, window=300):
         return _back(platform, "err=too_many")
 
+    base_url = (SITE_BASE_URL or str(request.base_url)).rstrip("/")
     try:
         body = {
             "platform": platform,
             "profileId": _get_or_create_profile_id(user_id),
-            "redirectUrl": f"{str(request.base_url).rstrip('/')}/social/callback",
+            "redirectUrl": f"{base_url}/social/callback",
         }
         if platform == "facebook":
             body["hostedSelection"] = True
@@ -312,8 +330,9 @@ def disconnect_platform(request: Request, platform: str):
 
     if ZERNIO_API_KEY:
         try:
+            acc_enc = urllib.parse.quote(str(account_id), safe="")
             r = httpx.delete(
-                f"{ZERNIO_API_V2}/accounts/{account_id}",
+                f"{ZERNIO_API_V2}/accounts/{acc_enc}",
                 headers={"Authorization": f"Bearer {ZERNIO_API_KEY}", "Idempotency-Key": str(uuid.uuid4())},
                 timeout=15,
             )
@@ -344,11 +363,15 @@ def platform_page(request: Request, platform: str):
     user = _load_user(user_id)
     platforms = {p: bool(user.get(f"{p}_id")) for p in PLATFORMS}
     account_id = user.get(f"{platform}_id")
-    force_refresh = request.query_params.get("refresh") == "1"
+    force_refresh = (
+        request.query_params.get("refresh") == "1"
+        and not too_many_attempts(f"metrics_refresh:{user_id}:{platform}", limit=5, window=300)
+    )
 
     return templates.TemplateResponse(
         request=request,
         name="social_platform.html",
+        headers=NO_STORE,
         context={
             "platform": platform,
             "platforms": platforms,

@@ -3,14 +3,15 @@ from datetime import datetime, timedelta, timezone
 import random
 import re
 from functools import lru_cache
+import uuid
 from supabase import create_client
 from config import SUPABASE_KEY, SUPABASE_URL
-import uuid
 
 
 @lru_cache
 def client():
     return create_client(SUPABASE_URL, SUPABASE_KEY)
+
 
 def _visible(rows: list | None):
     """Açıq səhifələr üçün: bloklanmış istifadəçi tapılmamış sayılır."""
@@ -27,6 +28,7 @@ def find_user(phone: str):
     result = client().table("users").select("*").eq("phone", phone).limit(1).execute()
     return result.data[0] if result.data else None
 
+
 def _generate_unique_slug(name: str) -> str:
     base = re.sub(r"[^a-z0-9._-]+", "-", (name or "user").strip().lower())
     base = re.sub(r"-{2,}", "-", base).strip("-. ")[:40] or "user"
@@ -37,13 +39,16 @@ def _generate_unique_slug(name: str) -> str:
             return slug
     return f"{base}-{random.randint(10000, 99999)}"
 
+
 def create_user(phone: str, name: str, password_hash: str, shop_name: str = ""):
     slug = _generate_unique_slug(name)
+    # Qeyd: Supabase 'users' cədvəlindəki real sütun adının 'password-hash' olduğunu yoxlayın
     result = client().table("users").insert(
         {"phone": phone, "name": name, "password-hash": password_hash, "shop_slug": slug,
          "shop_name": shop_name or None}
     ).execute()
     return result.data[0]
+
 
 _PUBLIC_COLS = (
     "id,name,shop_name,phone,shop_slug,delivery_info,work_hours,bio,"
@@ -57,12 +62,14 @@ _STORE_COLS = (
     "instagram_id,facebook_id,tiktok_id,youtube_id"
 )
 
+
 def get_user(user_id: str):
     """Profil səhifəsi üçün istifadəçi məlumatları."""
     result = (client().table("users")
               .select(_STORE_COLS + ",created_at")
               .eq("id", user_id).limit(1).execute())
     return result.data[0] if result.data else None
+
 
 def get_user_public(user_id: str):
     """Public mağaza səhifəsi üçün ad, telefon, slug və mağaza məlumatları."""
@@ -71,14 +78,17 @@ def get_user_public(user_id: str):
               .eq("id", user_id).limit(1).execute())
     return _visible(result.data)
 
+
 def update_user_name(user_id: str, name: str):
     client().table("users").update({"name": name}).eq("id", user_id).execute()
+
 
 def get_user_by_slug(slug: str):
     result = (client().table("users")
               .select(_PUBLIC_COLS)
               .eq("shop_slug", slug).limit(1).execute())
     return _visible(result.data)
+
 
 def update_store_info(user_id: str, delivery_info: str, work_hours: str, bio: str,
                       telegram_url: str = "", shop_name: str = ""):
@@ -90,6 +100,7 @@ def update_store_info(user_id: str, delivery_info: str, work_hours: str, bio: st
         "telegram_url": telegram_url,
     }).eq("id", user_id).execute()
 
+
 def get_header_info(user_id: str):
     """Səhifə başlığı üçün: (istifadəçi adı, mağaza adı)."""
     result = client().table("users").select("name,shop_name").eq("id", user_id).limit(1).execute()
@@ -97,10 +108,12 @@ def get_header_info(user_id: str):
         return None, None
     return result.data[0]["name"], result.data[0].get("shop_name")
 
+
 def save_message(user_id: str, message: str, answer: str):
     client().table("messages").insert(
         {"user_id": user_id, "message": message, "answer": answer}
     ).execute()
+
 
 def get_history(user_id: str, limit: int = 50):
     result = (client().table("messages").select("message,answer")
@@ -109,8 +122,10 @@ def get_history(user_id: str, limit: int = 50):
               .limit(limit).execute())
     return result.data[::-1]
 
+
 def clear_history(user_id: str):
     client().table("messages").delete().eq("user_id", user_id).execute()
+
 
 def count_messages(user_id: str) -> int:
     try:
@@ -119,6 +134,7 @@ def count_messages(user_id: str) -> int:
         return result.count or 0
     except Exception:
         return 0
+
 
 # ---------- Məhsullar ----------
 def create_product(user_id: str, title: str, description: str,
@@ -139,6 +155,7 @@ def create_product(user_id: str, title: str, description: str,
     result = client().table("products").insert(row).execute()
     return result.data[0] if result.data else None
 
+
 def get_products(user_id: str, limit: int = 200):
     result = (client().table("products").select("*")
               .eq("user_id", user_id)
@@ -146,22 +163,24 @@ def get_products(user_id: str, limit: int = 200):
               .limit(limit).execute())
     return result.data
 
+
 def get_public_product(product_id: int):
     """Public məhsul (satıcı məlumatı olmadan, yalnız məhsul)."""
     result = (client().table("products")
               .select("id,user_id,title,description,price,image_url,images,category,in_stock,created_at")
               .eq("id", product_id).limit(1).execute())
     product = result.data[0] if result.data else None
-    # Bloklanmış satıcının məhsulu açıq səhifədə görünmür
     if product and is_user_blocked(product["user_id"]):
         return None
     return product
+
 
 def get_user_product(user_id: str, product_id: int):
     """Satıcının öz məhsulu (redaktə üçün)."""
     result = (client().table("products").select("*")
               .eq("id", product_id).eq("user_id", user_id).limit(1).execute())
     return result.data[0] if result.data else None
+
 
 def update_product(user_id: str, product_id: int, title: str, description: str,
                    price, image_url: str, category: str, in_stock: bool,
@@ -179,22 +198,24 @@ def update_product(user_id: str, product_id: int, title: str, description: str,
     (client().table("products").update(row)
      .eq("id", product_id).eq("user_id", user_id).execute())
 
+
 def update_product_stock(user_id: str, product_id: int, in_stock: bool):
     """Satıcı öz məhsulunun stok vəziyyətini dəyişir."""
     (client().table("products").update({"in_stock": in_stock})
      .eq("id", product_id).eq("user_id", user_id).execute())
 
+
 def delete_product(user_id: str, product_id: int):
     existing = get_user_product(user_id, product_id)
     (client().table("products").delete()
      .eq("id", product_id).eq("user_id", user_id).execute())
-    # Storage-dan şəkilləri də sil
     if existing:
         urls = [existing.get("image_url") or ""] + list(existing.get("images") or [])
         for u in urls:
             if u:
                 delete_product_image(u)
-                
+
+
 def upload_product_image(data: bytes, ext: str) -> str:
     """Şəkli Supabase Storage-a yükləyir, public URL qaytarır."""
     ext = (ext or "jpg").lower().lstrip(".")
@@ -202,25 +223,28 @@ def upload_product_image(data: bytes, ext: str) -> str:
         ext = "jpg"
     if ext not in ("jpg", "png", "webp", "gif"):
         ext = "jpg"
+    mime = "image/jpeg" if ext == "jpg" else f"image/{ext}"
     name = f"{uuid.uuid4().hex}.{ext}"
     bucket = client().storage.from_("products")
-    bucket.upload(name, data, {"content-type": f"image/{ext}"})
+    bucket.upload(name, data, {"content-type": mime})
     return f"{SUPABASE_URL}/storage/v1/object/public/products/{name}"
 
 
 def delete_product_image(url: str) -> None:
-    """URL-dən fayl adını çıxarıb Storage-dan silir. Səhvləri udur."""
+    """URL-dən fayl adını çıxarıb Storage-dan silir. Path traversal qorumalıdır."""
     if not url:
         return
     marker = "/storage/v1/object/public/products/"
     if marker not in url:
         return
     try:
-        name = url.split(marker)[-1].split("?")[0]
-        if name:
-            client().storage.from_("products").remove([name])
+        name = url.split(marker)[-1].split("?")[0].strip()
+        if not name or "/" in name or "\\" in name or ".." in name:
+            return
+        client().storage.from_("products").remove([name])
     except Exception as error:
         print("Storage silmə xətası:", type(error).__name__)
+
 
 def update_zernio_connection(user_id: str, platform: str, connection_id: str):
     """Zernio bağlantı ID-sini bazaya yazır."""
@@ -240,7 +264,8 @@ def update_zernio_connection(user_id: str, platform: str, connection_id: str):
         .eq("id", user_id)
         .execute()
     )
-    
+
+
 # ---------- Sosial mesajlar və webhook ----------
 _SOCIAL_COLS = {
     "instagram": "instagram_id",
@@ -384,11 +409,13 @@ def get_sellers_with_social(platform: str) -> list[dict]:
     )
     return [u for u in res.data or [] if not u.get("is_blocked")]
 
+
 # ---------- Admin ----------
 ADMIN_PLATFORMS = ("instagram", "facebook", "tiktok", "youtube")
-# Şifrə hash-i heç vaxt admin səhifəsinə göndərilmir
-_ADMIN_COLS = ("id,name,shop_name,phone,shop_slug,delivery_info,work_hours,bio,created_at,is_blocked,"
-               "instagram_id,facebook_id,tiktok_id,youtube_id")
+_ADMIN_COLS = (
+    "id,name,shop_name,phone,shop_slug,delivery_info,work_hours,bio,created_at,is_blocked,"
+    "instagram_id,facebook_id,tiktok_id,youtube_id"
+)
 
 
 def admin_list_users() -> list[dict]:
@@ -396,7 +423,7 @@ def admin_list_users() -> list[dict]:
             .order("created_at", desc=True).limit(1000).execute()).data or []
 
 
-def admin_get_user(user_id: int):
+def admin_get_user(user_id):
     result = client().table("users").select(_ADMIN_COLS).eq("id", user_id).limit(1).execute()
     return result.data[0] if result.data else None
 
@@ -417,11 +444,11 @@ def admin_count(table: str):
         return "—"
 
 
-def admin_set_blocked(user_id: int, blocked: bool):
+def admin_set_blocked(user_id, blocked: bool):
     client().table("users").update({"is_blocked": blocked}).eq("id", user_id).execute()
     from security import forget_block_cache
     forget_block_cache(str(user_id))
-    
+
 
 # ---------- Sifarişlər, AI qeydləri və bildirişlər ----------
 def create_order(
@@ -435,6 +462,9 @@ def create_order(
     total_price=None,
     note: str = "",
 ) -> dict | None:
+    clean_items = (items_text or "").strip()
+    if not clean_items:
+        raise ValueError("Sifariş mətni boş ola bilməz.")
     row = {
         "seller_id": str(seller_id),
         "platform": (platform or "shop").lower(),
@@ -442,7 +472,7 @@ def create_order(
         "customer_name": (customer_name or "").strip() or None,
         "customer_phone": (customer_phone or "").strip() or None,
         "delivery_address": (delivery_address or "").strip() or None,
-        "items_text": (items_text or "").strip(),
+        "items_text": clean_items,
         "note": (note or "").strip() or None,
         "status": "new",
     }
@@ -486,12 +516,16 @@ def create_seller_notification(
     platform: str | None = None,
     sender_id: str | None = None,
     order_id: int | None = None,
-) -> None:
+) -> bool:
+    clean_title = (title or "").strip()[:200]
+    clean_body = (body or "").strip()[:2000]
+    if not clean_title and not clean_body:
+        return False
     row = {
         "seller_id": str(seller_id),
         "kind": kind if kind in ("order", "ai_note") else "ai_note",
-        "title": (title or "").strip()[:200],
-        "body": (body or "").strip()[:2000],
+        "title": clean_title or "Bildiriş",
+        "body": clean_body,
         "platform": (platform or "").lower() or None,
         "sender_id": str(sender_id) if sender_id else None,
         "order_id": order_id,
@@ -499,8 +533,10 @@ def create_seller_notification(
     }
     try:
         client().table("seller_notifications").insert(row).execute()
+        return True
     except Exception as error:
         print("seller_notifications insert xətası:", type(error).__name__, error)
+        return False
 
 
 def get_seller_notifications(seller_id: str, limit: int = 100) -> list[dict]:
@@ -583,7 +619,7 @@ def get_buyer_conversations(seller_id: str, limit: int = 300) -> list[dict]:
 
     conversations = []
     for conv in grouped.values():
-        conv["messages"].reverse()  # köhnədən yeniyə
+        conv["messages"].reverse()
         conv["count"] = len(conv["messages"])
         conversations.append(conv)
     return conversations
@@ -619,7 +655,6 @@ def find_comment_trigger(seller_id: str, platform: str, text: str, post_id: str 
     words = set(clean_text.split())
     plat = (platform or "").lower()
 
-    # Konkret posta bağlı qaydalar ümumi qaydalardan əvvəl yoxlanır
     rows.sort(key=lambda r: (0 if r.get("post_id") else 1, -(r.get("id") or 0)))
 
     for r in rows:
@@ -642,6 +677,7 @@ def find_comment_trigger(seller_id: str, platform: str, text: str, post_id: str 
         if mode == "word" and (kw in words or f" {kw} " in f" {clean_text} "):
             return r
     return None
+
 
 def list_comment_triggers(seller_id: str, platform: str | None = None) -> list[dict]:
     """Satıcının açar sözlü Comment-to-DM qaydalarını qaytarır."""
@@ -706,6 +742,7 @@ def delete_comment_trigger(seller_id: str, trigger_id: int) -> None:
         .execute()
     )
 
+
 def delete_notification(seller_id: str, note_id: str) -> None:
     (client().table("seller_notifications").delete()
      .eq("id", note_id).eq("seller_id", str(seller_id)).execute())
@@ -718,7 +755,6 @@ def clear_notes(seller_id: str) -> None:
 
 
 def delete_order(seller_id: str, order_id: int) -> None:
-    # Əvvəl sifarişin bildirişi silinir ki, baza əlaqəsi silməyə mane olmasın
     (client().table("seller_notifications").delete()
      .eq("order_id", int(order_id)).eq("seller_id", str(seller_id)).execute())
     (client().table("orders").delete()

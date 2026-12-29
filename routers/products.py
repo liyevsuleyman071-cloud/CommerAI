@@ -1,4 +1,4 @@
-"""Məhsullar: satıcının öz məhsulları, AI ilə link/şəkil oxuma, redaktə və public mağaza."""
+"""Məhsullar: satıcının öz məhsulları, AI ilə link/şəkil oxuma, kateqoriyalar, limitlər və public mağaza."""
 import re
 from concurrent.futures import ThreadPoolExecutor, as_completed
 from pathlib import Path
@@ -68,7 +68,6 @@ def _save_image(file: UploadFile) -> str | None:
 
 
 def _download_and_upload_image(url: str) -> str:
-    """Xarici URL → endir → Storage-a yüklə. Uğursuz olarsa köhnə URL-i qaytarır."""
     if not url:
         return ""
     if "/storage/v1/object/public/products/" in url or url.startswith("/static/"):
@@ -113,7 +112,6 @@ def _download_and_upload_image(url: str) -> str:
 
 
 def _process_image_urls(urls: list[str], existing_urls: set[str] | None = None) -> list[str]:
-    """Xarici URL-ləri paralel endirib Storage-a yükləyir."""
     if not urls:
         return []
     existing_urls = existing_urls or set()
@@ -235,6 +233,7 @@ def products_page(request: Request):
     for p in products:
         p["category"] = normalize_category(p.get("category") or "")
     categories = sorted({(p.get("category") or "Digər") for p in products})
+
     response = templates.TemplateResponse(
         request=request,
         name="products.html",
@@ -275,7 +274,7 @@ def add_product(
         return JSONResponse({"error": msg}, status_code=400) if wants_json else PlainTextResponse(msg, status_code=400)
 
     description = description.strip()[:2000]
-    category = (category.strip() or "Digər")[:120]
+    category = normalize_category(category)[:120]
     image_url = image_url.strip()[:1000]
     if image_url and not image_url.startswith(("http://", "https://", "/static/")):
         image_url = ""
@@ -353,7 +352,7 @@ def update_product_view(
         return PlainTextResponse("Məhsul adı ən azı 2 simvol olmalıdır", status_code=400)
 
     description = description.strip()[:2000]
-    category = (category.strip() or "Digər")[:120]
+    category = normalize_category(category)[:120]
     image_url = image_url.strip()[:1000]
     if image_url and not image_url.startswith(("http://", "https://", "/static/")):
         image_url = ""
@@ -487,15 +486,22 @@ def ai_link(request: Request, url: str = Form()):
     user_id = get_user_id(request)
     if not user_id:
         return JSONResponse({"error": "Daxil olmalısınız"}, status_code=401)
+    if not plans.has_feature(user_id, "ai_link"):
+        return JSONResponse({"error": "Sizin paketdə AI link/şəkil oxuma bağlıdır."}, status_code=403)
     if too_many_attempts(f"ailink:{user_id}", limit=10, window=60):
         return JSONResponse({"error": "Çox tez-tez sorğu göndərirsiniz. Bir az gözləyin."}, status_code=429)
 
     url = url.strip()
     if not url:
         return JSONResponse({"error": "Link boşdur"}, status_code=400)
+    if not plans.try_use(user_id, "ai_imports_monthly"):
+        return JSONResponse({"error": "Bu ayın AI link/şəkil oxuma limiti dolub."}, status_code=429)
     try:
         result = read_product_link(url)
+        if result.get("error"):
+            plans.give_back(user_id, "ai_imports_monthly")
     except Exception as error:
+        plans.give_back(user_id, "ai_imports_monthly")
         print("AI link xətası:", type(error).__name__, error)
         return JSONResponse({"error": "Link oxunarkən xəta baş verdi. Əl ilə doldurun."}, status_code=500)
     return JSONResponse(result)
@@ -506,6 +512,8 @@ async def ai_image(request: Request, screenshot: UploadFile = File(...)):
     user_id = get_user_id(request)
     if not user_id:
         return JSONResponse({"error": "Daxil olmalısınız"}, status_code=401)
+    if not plans.has_feature(user_id, "ai_link"):
+        return JSONResponse({"error": "Sizin paketdə AI link/şəkil oxuma bağlıdır."}, status_code=403)
     if too_many_attempts(f"aiimg:{user_id}", limit=10, window=60):
         return JSONResponse({"error": "Çox tez-tez sorğu göndərirsiniz. Bir az gözləyin."}, status_code=429)
 
@@ -514,9 +522,14 @@ async def ai_image(request: Request, screenshot: UploadFile = File(...)):
         return JSONResponse({"error": "Şəkil boşdur"}, status_code=400)
     if len(data) > MAX_SCREENSHOT_BYTES:
         return JSONResponse({"error": "Şəkil 10 MB-dan böyükdür"}, status_code=400)
+    if not plans.try_use(user_id, "ai_imports_monthly"):
+        return JSONResponse({"error": "Bu ayın AI link/şəkil oxuma limiti dolub."}, status_code=429)
     try:
         result = read_product_screenshot(data)
+        if result.get("error"):
+            plans.give_back(user_id, "ai_imports_monthly")
     except Exception as error:
+        plans.give_back(user_id, "ai_imports_monthly")
         print("AI şəkil xətası:", type(error).__name__, error)
         return JSONResponse({"error": "Şəkil oxunarkən xəta baş verdi. Əl ilə doldurun."}, status_code=500)
     return JSONResponse(result)

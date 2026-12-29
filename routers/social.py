@@ -1,4 +1,4 @@
-"""Sosial şəbəkə inteqrasiyaları (Zernio API v2): panel, platforma səhifəsi, göstəricilər, bağlama, ayırma və callback."""
+"""Sosial şəbəkə inteqrasiyaları (Zernio API v2): panel, göstəricilər, bağlama, ayırma, callback və hesab sayı limiti."""
 import re
 import time
 import uuid
@@ -33,7 +33,6 @@ ERRORS = {
 
 
 def _zernio(method: str, path: str, **kwargs) -> dict:
-    """Zernio API v2 sorğusu."""
     headers = {"Authorization": f"Bearer {ZERNIO_API_KEY}", **kwargs.pop("headers", {})}
     response = httpx.request(method, ZERNIO_API_V2 + path, headers=headers, timeout=20, **kwargs)
     response.raise_for_status()
@@ -89,8 +88,7 @@ def _clear_metrics_cache(platform: str, account_id: str | None = None) -> None:
     if account_id:
         _METRICS_CACHE.pop(f"{platform}:{account_id}", None)
     else:
-        prefix = f"{platform}:"
-        for key in [k for k in _METRICS_CACHE if k.startswith(prefix)]:
+        for key in [k for k in _METRICS_CACHE if k.startswith(f"{platform}:")]:
             _METRICS_CACHE.pop(key, None)
 
     try:
@@ -118,7 +116,6 @@ def _build_metrics(platform: str, account_id: str | None, force: bool = False) -
     headers = {"Authorization": f"Bearer {ZERNIO_API_KEY}"}
     metrics = dict(empty)
 
-    # 1. Hesab metrikləri (izləyici və paylaşım sayı)
     try:
         r = httpx.get(
             f"{ZERNIO_API_V2}/metrics/accounts",
@@ -127,8 +124,7 @@ def _build_metrics(platform: str, account_id: str | None, force: bool = False) -
             timeout=10,
         )
         if r.status_code == 200:
-            body = r.json()
-            rows = body.get("data") or body.get("rows") or []
+            rows = r.json().get("data") or r.json().get("rows") or []
             if rows:
                 row = rows[0]
                 m = row.get("metrics") or row
@@ -138,12 +134,9 @@ def _build_metrics(platform: str, account_id: str | None, force: bool = False) -
                 posts_count = m.get("posts") if m.get("posts") is not None else m.get("totalPosts")
                 if posts_count is not None:
                     metrics["posts"] = _fmt_num(posts_count)
-        else:
-            print("Zernio v2 metrics/accounts status:", r.status_code, r.text[:200])
     except Exception as error:
         print("Zernio v2 metrics/accounts xətası:", type(error).__name__)
 
-    # 2. Post metrikləri (əhatə, aktivlik, paylaşım sayı)
     try:
         r = httpx.get(
             f"{ZERNIO_API_V2}/metrics/posts",
@@ -154,10 +147,8 @@ def _build_metrics(platform: str, account_id: str | None, force: bool = False) -
         if r.status_code == 200:
             body = r.json()
             rows = body.get("data") or body.get("posts") or body.get("rows") or []
-
             if metrics["posts"] is None:
                 metrics["posts"] = _fmt_num(len(rows))
-
             total_reach = 0
             has_reach = False
             eng_rates = []
@@ -173,14 +164,11 @@ def _build_metrics(platform: str, account_id: str | None, force: bool = False) -
                     has_reach = True
                 if m.get("engagementRate") is not None:
                     eng_rates.append(float(m["engagementRate"]))
-
             if has_reach:
                 metrics["reach"] = _fmt_num(total_reach)
             if eng_rates:
                 metrics["engagement"] = f"{round(sum(eng_rates) / len(eng_rates), 1)}%"
             metrics["synced_at"] = time.strftime("%H:%M")
-        else:
-            print("Zernio v2 metrics/posts status:", r.status_code, r.text[:200])
     except Exception as error:
         print("Zernio v2 metrics/posts xətası:", type(error).__name__)
 
@@ -196,7 +184,6 @@ def _back(platform: str | None, query: str) -> RedirectResponse:
 @router.get("/settings/integrations")
 @router.get("/social")
 def old_social(request: Request):
-    """Köhnə ünvan (callback yönləndirmələri də bura gəlir)."""
     query = request.url.query
     return RedirectResponse("/settings/social" + (f"?{query}" if query else ""), status_code=303)
 
@@ -206,7 +193,6 @@ def social_dashboard(request: Request):
     user_id = get_user_id(request)
     if not user_id:
         return RedirectResponse("/login", status_code=303)
-
     user = _load_user(user_id)
     connected = {p: bool(user.get(f"{p}_id")) for p in PLATFORMS}
     return templates.TemplateResponse(
@@ -221,7 +207,6 @@ def social_dashboard(request: Request):
     )
 
 
-# DİQQƏT: bu route "/social/{platform}"-dan ƏVVƏL olmalıdır.
 @router.get("/social/callback")
 def social_callback(request: Request):
     user_id = get_user_id(request)
@@ -275,6 +260,11 @@ def connect_platform(request: Request, platform: str):
         return RedirectResponse("/social", status_code=303)
     if not plans.has_feature(user_id, "social"):
         return _back(platform, "err=plan")
+
+    # Yeni sosial hesab qoşarkən paket/istifadəçi sayı limitini yoxla
+    if not _load_user(user_id).get(f"{platform}_id") and not plans.can_connect_social(user_id):
+        return _back(platform, "err=limit")
+
     if not ZERNIO_API_KEY:
         return _back(platform, "err=no_api_key")
     if too_many_attempts(f"social:{user_id}", limit=10, window=300):
@@ -309,7 +299,6 @@ def connect_platform(request: Request, platform: str):
 
 @router.post("/social/disconnect/{platform}")
 def disconnect_platform(request: Request, platform: str):
-    """Yalnız seçilmiş hesabı Zernio v2-dən ayırır və bazada sıfırlayır."""
     user_id = get_user_id(request)
     if not user_id:
         return RedirectResponse("/login", status_code=303)
@@ -325,10 +314,7 @@ def disconnect_platform(request: Request, platform: str):
         try:
             r = httpx.delete(
                 f"{ZERNIO_API_V2}/accounts/{account_id}",
-                headers={
-                    "Authorization": f"Bearer {ZERNIO_API_KEY}",
-                    "Idempotency-Key": str(uuid.uuid4()),
-                },
+                headers={"Authorization": f"Bearer {ZERNIO_API_KEY}", "Idempotency-Key": str(uuid.uuid4())},
                 timeout=15,
             )
             if r.status_code not in (200, 202, 204, 404):
@@ -344,7 +330,6 @@ def disconnect_platform(request: Request, platform: str):
     except Exception as error:
         print("Zernio bağlantı silinmədi:", type(error).__name__)
         return _back(platform, "err=save_failed")
-
     return _back(platform, "ok=1")
 
 

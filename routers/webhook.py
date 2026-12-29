@@ -1,4 +1,4 @@
-"""Zernio webhook (API v2): IG/FB trigger söz ($0 AI), DM şəkil dəstəyi, TikTok/YouTube yorum altı link."""
+"""Zernio webhook (API v1): IG/FB trigger söz ($0 AI) → DM + şərh altına bildiriş, TikTok/YouTube public link."""
 import hashlib
 import hmac
 import json
@@ -17,7 +17,6 @@ from agent import OFFTOPIC_MARK, ask_webhook_agent, is_seller_or_product_questio
 from config import (
     ZERNIO_API_KEY,
     ZERNIO_API_V1,
-    ZERNIO_API_V2,
     ZERNIO_WEBHOOK_SECRET,
     is_retryable_ai_error,
 )
@@ -41,8 +40,8 @@ _lock = threading.Lock()
 PRIVATE_REPLY_PLATFORMS = {"instagram", "facebook"}
 PUBLIC_REPLY_PLATFORMS = {"tiktok", "youtube"}
 
-# DM göndəriləndən sonra şərhin altına yazılan mətn
-DM_NOTICE_TEXT = "Salam! Mesajınız DM-dən cavablandı 📩"
+# DM vasitəsilə göndəriləndən sonra şərhin altına yazılan qısa bildiriş
+DM_NOTICE_TEXT = "DM-dən göndərildi 📩"
 
 _PERSON = r"(sahib\w*|satici\w*|operator\w*|menec?er\w*|(canli|real) (insan|adam)\w*|insanla|adamla)"
 _TALK = r"(danis|yaz|elaqe|zeng|baglan|cagir)\w*"
@@ -74,17 +73,6 @@ def _verify_signature(raw_body: bytes, signature: str | None) -> bool:
     return hmac.compare_digest(expected, signature.strip().lower())
 
 
-def _v2_comment_id(account_id: str, post_id: str, raw_comment_id: str) -> str:
-    if ":" in raw_comment_id:
-        return urllib.parse.quote(raw_comment_id, safe="")
-    composite = ":".join([
-        urllib.parse.quote(account_id, safe=""),
-        urllib.parse.quote(post_id, safe=""),
-        urllib.parse.quote(raw_comment_id, safe=""),
-    ])
-    return urllib.parse.quote(composite, safe="")
-
-
 def _zernio_post(url: str, payload: dict) -> dict:
     response = httpx.post(
         url,
@@ -99,9 +87,20 @@ def _zernio_post(url: str, payload: dict) -> dict:
     return response.json()
 
 
-def _notify_under_comment(cid_enc: str, account_id: str) -> None:
+def _reply_to_comment(post_id: str, comment_id: str, account_id: str, message: str) -> None:
+    """Zernio v1: POST /inbox/comments/{postId}. commentId gövdədə gedir ki, cavab həmin şərhin altına düşsün."""
+    post_enc = urllib.parse.quote(str(post_id), safe="")
+    _zernio_post(
+        f"{ZERNIO_API_V1}/inbox/comments/{post_enc}",
+        {"accountId": account_id, "commentId": str(comment_id), "message": message},
+    )
+
+
+def _notify_under_comment(post_id: str, comment_id: str, account_id: str, mention: str = "") -> None:
+    """Şərhin altına qısa bildiriş yazır: '@username DM-dən göndərildi 📩'."""
     try:
-        _zernio_post(f"{ZERNIO_API_V2}/comments/{cid_enc}/replies", {"accountId": account_id, "text": DM_NOTICE_TEXT})
+        final_text = f"{mention}{DM_NOTICE_TEXT}".strip() if mention else DM_NOTICE_TEXT
+        _reply_to_comment(post_id, comment_id, account_id, final_text)
     except httpx.HTTPStatusError as error:
         print("Şərh altına yazılmadı:", error.response.status_code, error.response.text[:200])
     except Exception as error:
@@ -116,10 +115,12 @@ def _send_reply(
     conversation_id: str | None = None,
     post_id: str | None = None,
     comment_id: str | None = None,
+    mention: str = "",
 ) -> str:
     if not ZERNIO_API_KEY:
         raise RuntimeError("ZERNIO_API_KEY yoxdur")
 
+    # DM mesajı → birbaşa conversation-a göndərilir
     if event_name == "message.received" and conversation_id:
         _zernio_post(
             f"{ZERNIO_API_V1}/inbox/conversations/{conversation_id}/messages",
@@ -128,19 +129,22 @@ def _send_reply(
         return "dm"
 
     if event_name == "comment.received" and post_id and comment_id:
-        cid_enc = _v2_comment_id(account_id, post_id, comment_id)
+        post_enc = urllib.parse.quote(str(post_id), safe="")
+        comment_enc = urllib.parse.quote(str(comment_id), safe="")
+
+        # Instagram / Facebook → cavab DM (private reply) + şərh altına bildiriş
         if platform in PRIVATE_REPLY_PLATFORMS:
             _zernio_post(
-                f"{ZERNIO_API_V2}/comments/{cid_enc}/private-replies",
-                {"accountId": account_id, "text": text},
+                f"{ZERNIO_API_V1}/inbox/comments/{post_enc}/{comment_enc}/private-reply",
+                {"accountId": account_id, "message": text},
             )
-            _notify_under_comment(cid_enc, account_id)
+            _notify_under_comment(post_id, comment_id, account_id, mention)
             return "dm"
+
+        # TikTok / YouTube → cavab birbaşa şərhin altına (@username ilə)
         if platform in PUBLIC_REPLY_PLATFORMS:
-            _zernio_post(
-                f"{ZERNIO_API_V2}/comments/{cid_enc}/replies",
-                {"accountId": account_id, "text": text},
-            )
+            final_text = f"{mention}{text}".strip() if mention else text
+            _reply_to_comment(post_id, comment_id, account_id, final_text)
             return "public_comment"
 
     raise ValueError("Uyğun cavab kanalı tapılmadı")
@@ -190,7 +194,6 @@ def _extract_image_urls(obj: dict) -> list[str]:
     for key in ("imageUrl", "image_url", "mediaUrl", "media_url"):
         _add(obj.get(key))
 
-    # Facebook mətnsiz stiker/GIF/şəkil şərhlərini tək "attachment" obyektində göndərir
     single = obj.get("attachment")
     if isinstance(single, dict):
         payload = single.get("payload") if isinstance(single.get("payload"), dict) else {}
@@ -215,6 +218,8 @@ def _handle_event(request: Request, event_name: str, event_id: str, body: dict):
         return {"ok": True, "skipped": "duplicate"}
 
     image_urls: list[str] = []
+    post_ref_ids: set[str] = set()  # trigger post_id müqayisəsi üçün bütün mümkün ID-lər
+    mention = ""                    # public reply/notice üçün '@username ' prefiksi
 
     if event_name == "comment.received":
         comment = body.get("comment") or {}
@@ -222,19 +227,35 @@ def _handle_event(request: Request, event_name: str, event_id: str, body: dict):
         account = body.get("account") or {}
         author = comment.get("author") or {}
 
-        if author.get("isOwnAccount") is True or (comment.get("text") or "").strip() == DM_NOTICE_TEXT:
+        if author.get("isOwnAccount") is True or DM_NOTICE_TEXT in (comment.get("text") or ""):
             return {"ok": True, "skipped": "own_account"}
 
         platform = (comment.get("platform") or account.get("platform") or "").lower()
         account_id = str(account.get("accountId") or account.get("id") or "")
         conversation_id = None
         post_id = str(comment.get("platformPostId") or post.get("platformPostId") or "")
+
+        # Trigger uyğunluğu üçün bütün mümkün post identifikatorları
+        for val in (
+            comment.get("platformPostId"),
+            post.get("platformPostId"),
+            comment.get("postId"),
+            post.get("id"),
+        ):
+            s = str(val or "").strip()
+            if s:
+                post_ref_ids.add(s)
+
         comment_id = str(comment.get("id") or "")
         sender_id = str(author.get("id") or "")
         text = (comment.get("text") or "").strip()
         image_urls = _extract_image_urls(comment)
 
-        # TikTok / YouTube ictimai stiker/GIF şərhlərinə səhv cavab vermə
+        # @username prefiksi (public reply və bildiriş üçün)
+        author_username = (author.get("username") or author.get("name") or "").strip()
+        if author_username:
+            mention = f"@{author_username} "
+
         if platform in PUBLIC_REPLY_PLATFORMS and not text:
             return {"ok": True, "skipped": "empty_public_comment"}
 
@@ -283,7 +304,11 @@ def _handle_event(request: Request, event_name: str, event_id: str, body: dict):
         "incoming_text": display_text,
     }
 
-    # Trigger söz yoxlaması (Instagram & Facebook şərhləri) — AI ÇAĞIRILMIR ($0)
+    # ──────────────────────────────────────────────────────────────
+    # TRIGGER YOXLAMASI (Instagram & Facebook şərhləri)
+    # AI çağırılmır — sadə keyword uyğunluğu, $0
+    # Cavab DM (private reply) ilə gedir, şərhin altına @username + bildiriş yazılır.
+    # ──────────────────────────────────────────────────────────────
     if event_type == "comment" and platform in PRIVATE_REPLY_PLATFORMS and text and plans.has_feature(seller_id, "comment_trigger"):
         try:
             rows = (
@@ -292,15 +317,23 @@ def _handle_event(request: Request, event_name: str, event_id: str, body: dict):
                 .select("keyword,reply_text,post_id")
                 .eq("seller_id", seller_id)
                 .eq("platform", platform)
+                .eq("is_active", True)
                 .execute()
                 .data
                 or []
             )
             low_text = text.lower()
+
+            def _post_matches(row: dict) -> bool:
+                rp = str(row.get("post_id") or "").strip()
+                if not rp:
+                    return True
+                return rp in post_ref_ids
+
             matched = next(
                 (
                     r for r in rows
-                    if (not r.get("post_id") or r.get("post_id") == post_id)
+                    if _post_matches(r)
                     and str(r.get("keyword") or "").strip().lower() in low_text
                 ),
                 None,
@@ -315,6 +348,7 @@ def _handle_event(request: Request, event_name: str, event_id: str, body: dict):
                         conversation_id=conversation_id,
                         post_id=post_id,
                         comment_id=comment_id,
+                        mention=mention,
                     )
                     save_social_message({
                         **base_row,
@@ -331,6 +365,9 @@ def _handle_event(request: Request, event_name: str, event_id: str, body: dict):
         except Exception as err:
             print("Trigger oxunmadı:", type(err).__name__, err)
 
+    # ──────────────────────────────────────────────────────────────
+    # AI MƏNTİQİ (yalnız trigger uyğunluq tapılmadıqda buraya çatır)
+    # ──────────────────────────────────────────────────────────────
     if not plans.has_feature(seller_id, "auto_reply"):
         save_social_message({**base_row, "is_relevant": False, "sent_link": False, "status": "skipped"})
         return {"ok": True, "skipped": "feature_off"}
@@ -402,6 +439,7 @@ def _handle_event(request: Request, event_name: str, event_id: str, body: dict):
             conversation_id=conversation_id,
             post_id=post_id,
             comment_id=comment_id,
+            mention=mention,
         )
         save_social_message({
             **base_row,

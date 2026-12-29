@@ -10,6 +10,7 @@ from langgraph.graph import START, MessagesState, StateGraph
 from langgraph.prebuilt import ToolNode, tools_condition
 
 import plans
+from categories import normalize_category
 from config import AI_MODEL as MODEL
 from config import AI_VISION_MODEL, ai_model_chain, build_llm, is_retryable_ai_error
 from database import (
@@ -151,7 +152,7 @@ def make_tools(user_id: str, base_url: str):
         if cat:
             result["requested_category"] = {
                 "name": cat,
-                "count": sum(1 for p in products if (p.get("category") or "Digər").lower() == cat.lower()),
+                "count": sum(1 for p in products if cat.lower() in (p.get("category") or "Digər").lower()),
             }
         return json.dumps(result, ensure_ascii=False)
 
@@ -217,10 +218,17 @@ def make_tools(user_id: str, base_url: str):
                 {"type": "own_product", "product": {**_product_brief(p, base_url), "description": p.get("description") or ""}},
                 ensure_ascii=False,
             )
+        if not plans.has_feature(user_id, "ai_link"):
+            return json.dumps({"error": "Sizin paketdə AI link oxuma bağlıdır."}, ensure_ascii=False)
+        if not plans.try_use(user_id, "ai_imports_monthly"):
+            return json.dumps({"error": "Bu ayın AI link oxuma limiti dolub."}, ensure_ascii=False)
         try:
             from product_ai import read_product_link
             info = read_product_link(url)
+            if info.get("error"):
+                plans.give_back(user_id, "ai_imports_monthly")
         except Exception as e:
+            plans.give_back(user_id, "ai_imports_monthly")
             return json.dumps({"error": f"Link oxunmadı: {type(e).__name__}"}, ensure_ascii=False)
         return json.dumps(info if info.get("error") else {"type": "external_link", "info": info}, ensure_ascii=False)
 
@@ -265,6 +273,7 @@ def make_tools(user_id: str, base_url: str):
             pass
 
         final_img = images[0] if images else ""
+        clean_cat = normalize_category(category)[:120]
         try:
             created = create_product(
                 user_id=user_id,
@@ -272,7 +281,7 @@ def make_tools(user_id: str, base_url: str):
                 description=(description or "").strip()[:2000],
                 price=clean_price,
                 image_url=final_img,
-                category=(category or "Digər").strip()[:50] or "Digər",
+                category=clean_cat,
                 in_stock=bool(in_stock),
                 images=images,
             )
@@ -283,6 +292,7 @@ def make_tools(user_id: str, base_url: str):
                     "product_id": pid,
                     "title": title,
                     "price": clean_price,
+                    "category": clean_cat,
                     "url": f"{base_url}/p/{pid}" if pid else f"{base_url}/products",
                 },
                 ensure_ascii=False,
@@ -318,6 +328,8 @@ def make_tools(user_id: str, base_url: str):
         limit: int = 10,
     ) -> str:
         """Satıcının öz sosial video/postlarını dəqiq axtarır."""
+        if not plans.has_feature(user_id, "social_analyst"):
+            return json.dumps({"error": "Sizin paketdə sosial analitika bağlıdır."}, ensure_ascii=False)
         return json.dumps(
             find_seller_posts(user_id, query=query, platform=platform, sort_by=sort_by, days=days, limit=limit),
             ensure_ascii=False,
@@ -330,6 +342,8 @@ def make_tools(user_id: str, base_url: str):
         days: int = 30,
     ) -> str:
         """Satıcının videoları və postları üzrə dəqiq analitika və AI tövsiyəsi verir."""
+        if not plans.has_feature(user_id, "social_analyst"):
+            return json.dumps({"error": "Sizin paketdə sosial analitika bağlıdır."}, ensure_ascii=False)
         return json.dumps(
             analyze_social_performance(user_id, question=question, platform=platform, days=days),
             ensure_ascii=False,
@@ -427,6 +441,11 @@ def make_buyer_tools(user_id: str, base_url: str, platform: str = "shop", sender
         note: str = "",
     ) -> str:
         """Alıcının sifarişini saxlayır və satıcıya bildiriş göndərir."""
+        if not plans.has_feature(user_id, "orders"):
+            return json.dumps(
+                {"error": "Bu mağazada AI sifariş qəbulu aktiv deyil. Satıcı ilə birbaşa əlaqə saxlayın."},
+                ensure_ascii=False,
+            )
         items_text = (items_text or "").strip()
         if not items_text:
             return json.dumps({"error": "Məhsul qeyd olunmayıb."}, ensure_ascii=False)
@@ -485,7 +504,11 @@ def make_buyer_tools(user_id: str, base_url: str, platform: str = "shop", sender
 
 
 def _compile_graph(tools: list, system_prompt: str, model_name: str, temperature: float):
-    llm = build_llm(model_name=model_name, temperature=temperature, timeout=30, max_retries=0).bind_tools(tools)
+    raw_llm = build_llm(model_name=model_name, temperature=temperature, timeout=30, max_retries=0)
+    try:
+        llm = raw_llm.bind_tools(tools, strict=False)
+    except TypeError:
+        llm = raw_llm.bind_tools(tools)
 
     def call_model(state: MessagesState):
         reply = llm.invoke([SystemMessage(content=system_prompt)] + state["messages"])

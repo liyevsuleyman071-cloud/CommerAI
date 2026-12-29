@@ -37,7 +37,6 @@
 @media (prefers-color-scheme: dark) { .shop-btn-primary { color: #4ade80; } }
 .shop-btn-cart { background: var(--primary); color: #fff; }
 .shop-btn-cart:hover { background: var(--primary-dark); }
-.shop-btn-primary svg, .shop-btn-cart svg { width: 1rem; height: 1rem; }
 .cart-count {
   min-width: 20px; height: 20px; padding: 0 .35rem; border-radius: 999px;
   background: #fff; color: var(--primary); font-size: .72rem; font-weight: 700;
@@ -59,12 +58,29 @@
 .filter-left { display: flex; flex-wrap: wrap; align-items: center; gap: .45rem; }
 
 .cat-wrapper { position: relative; }
-.cat-toggle { display: inline-flex; align-items: center; gap: .3rem; min-height: 38px; padding: 0 .8rem; border-radius: 10px; border: 1px solid var(--border); background: var(--bg); font: 500 .84rem var(--font-sans); cursor: pointer; color: var(--text); }
-.cat-toggle svg { width: 1rem; height: 1rem; }
-.cat-list { position: absolute; left: 0; top: 100%; margin-top: .3rem; width: 13rem; max-height: 16rem; overflow-y: auto; background: var(--surface); border: 1px solid var(--border); border-radius: 12px; box-shadow: 0 8px 20px rgba(0,0,0,.12); z-index: 30; padding: .3rem 0; }
-.cat-item { display: block; width: 100%; text-align: left; padding: .48rem .8rem; font: 400 .84rem var(--font-sans); background: none; border: none; cursor: pointer; color: var(--text); }
+.cat-toggle { display: inline-flex; align-items: center; gap: .3rem; min-height: 38px; padding: 0 .8rem; border-radius: 10px; border: 1px solid var(--border); background: var(--bg); font: 500 .84rem var(--font-sans); cursor: pointer; color: var(--text); max-width: 16rem; }
+.cat-toggle span { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.cat-toggle svg { width: 1rem; height: 1rem; flex-shrink: 0; }
+.cat-list {
+  position: absolute; left: 0; top: 100%; margin-top: .3rem;
+  width: 16rem; max-height: 20rem; overflow-y: auto;
+  background: var(--surface); border: 1px solid var(--border); border-radius: 12px;
+  box-shadow: 0 8px 20px rgba(0,0,0,.14); z-index: 30; padding: .35rem;
+}
+.cat-head {
+  display: flex; align-items: center; justify-content: space-between; gap: .3rem;
+  padding: .35rem .5rem; margin-bottom: .25rem; border-bottom: 1px solid var(--border);
+  font-size: .76rem; font-weight: 600; color: var(--text-2);
+}
+.cat-back { background: none; border: none; color: var(--primary); font: 600 .76rem var(--font-sans); cursor: pointer; padding: 0; }
+.cat-item {
+  display: flex; align-items: center; justify-content: space-between; width: 100%;
+  text-align: left; padding: .48rem .6rem; border-radius: 8px;
+  font: 400 .84rem var(--font-sans); background: none; border: none; cursor: pointer; color: var(--text);
+}
 .cat-item:hover { background: var(--hover-bg); }
 .cat-item.active { background: var(--primary-soft); color: var(--primary); font-weight: 600; }
+.cat-arrow { color: var(--text-3); font-size: .8rem; }
 
 .price-filter { display: inline-flex; align-items: center; gap: .3rem; }
 .price-input { width: 4.8rem; min-height: 38px; padding: 0 .5rem; border: 1px solid var(--border); border-radius: 10px; background: var(--bg); color: var(--text); font: 400 .84rem var(--font-sans); text-align: right; -moz-appearance: textfield; }
@@ -86,22 +102,10 @@
 .product-card.out-of-stock { opacity: .68; }
 
 .product-image {
-  position: relative;
-  display: flex;
-  align-items: center;
-  justify-content: center;
-  aspect-ratio: 1 / 1;
-  padding: 0;
-  background: var(--surface-2);
-  overflow: hidden;
-  text-decoration: none;
+  position: relative; display: flex; align-items: center; justify-content: center;
+  aspect-ratio: 1 / 1; padding: 0; background: var(--surface-2); overflow: hidden; text-decoration: none;
 }
-.product-image img {
-  width: 100%;
-  height: 100%;
-  object-fit: cover;
-  display: block;
-}
+.product-image img { width: 100%; height: 100%; object-fit: cover; display: block; }
 .product-image.grayscale { filter: grayscale(1); }
 .product-image .placeholder { color: var(--text-3); font-size: .78rem; }
 .img-count-badge { position: absolute; top: .45rem; right: .45rem; padding: .2rem .48rem; border-radius: 999px; background: rgba(15, 23, 42, .8); color: #fff; font-size: .66rem; font-weight: 600; pointer-events: none; }
@@ -223,10 +227,7 @@
             <span id="cat-label">Kateqoriyalar</span>
             <svg fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M19 9l-7 7-7-7"/></svg>
           </button>
-          <div id="cat-list" class="cat-list hidden">
-            <button type="button" class="cat-item active" data-cat="__all__">Hamısı</button>
-            {% for c in categories %}<button type="button" class="cat-item" data-cat="{{ c }}">{{ c }}</button>{% endfor %}
-          </div>
+          <div id="cat-list" class="cat-list hidden"></div>
         </div>
         <div class="price-filter">
           <input type="number" id="price-min" placeholder="Min" min="0" step="0.01" class="price-input" aria-label="Min qiymət">
@@ -261,7 +262,7 @@
       <div class="product-body">
         <div class="product-title-row">
           <a href="/p/{{ p.id }}" class="product-title">{{ p.title }}</a>
-          <span class="product-cat">{{ p.category or 'Digər' }}</span>
+          <span class="product-cat">{{ (p.category or 'Digər').split('>')[-1].strip() }}</span>
         </div>
         {% if p.price is not none %}<p class="product-price">{{ p.price }} ₼</p>{% endif %}
         {% if p.description %}<p class="product-desc">{{ p.description }}</p>{% endif %}
@@ -311,27 +312,116 @@
   const SELLER_ID = "{{ seller.id if seller else '' }}";
   const WA = "{{ whatsapp }}";
   if (!SELLER_ID) return;
-  const liveProducts = {};
-  document.querySelectorAll('.add-to-cart').forEach(btn => {
-    liveProducts[String(btn.dataset.id)] = { title: btn.dataset.title || '', price: btn.dataset.price !== undefined ? btn.dataset.price : '', image: btn.dataset.image || '' };
-  });
+
   const cards = Array.from(document.querySelectorAll('.product-card'));
   const grid = document.getElementById('product-grid');
   const noResults = document.getElementById('no-results');
-  let currentCategory = '__all__', searchQuery = '', sortBy = 'newest', priceMin = null, priceMax = null;
-
   const catToggle = document.getElementById('cat-toggle'), catList = document.getElementById('cat-list'), catLabel = document.getElementById('cat-label');
   const searchToggle = document.getElementById('search-toggle'), searchWrap = document.getElementById('search-wrap'), searchInput = document.getElementById('search-input');
   const sortSelect = document.getElementById('sort-select'), priceMinInput = document.getElementById('price-min'), priceMaxInput = document.getElementById('price-max');
 
-  if (catToggle && catList) {
-    catToggle.addEventListener('click', e => { e.stopPropagation(); catList.classList.toggle('hidden'); });
-    document.addEventListener('click', e => { if (!catList.contains(e.target) && e.target !== catToggle && !catToggle.contains(e.target)) catList.classList.add('hidden'); });
+  // Dinamik 3-səviyyəli kateqoriya ağacı (yalnız mağazada olan məhsullardan qurulur)
+  const tree = {};
+  cards.forEach(c => {
+    const parts = (c.dataset.category || 'Digər').split('>').map(s => s.trim()).filter(Boolean);
+    let node = tree;
+    parts.forEach(p => { if (!node[p]) node[p] = {}; node = node[p]; });
+  });
+
+  let selectedPath = []; // məs: ['Elektronika', 'Telefonlar', 'Telefon üzlüyü']
+  let browsePath = [];
+  let searchQuery = '', sortBy = 'newest', priceMin = null, priceMax = null;
+
+  function getNode(path) {
+    let n = tree;
+    for (const p of path) { if (!n[p]) return {}; n = n[p]; }
+    return n;
   }
-  document.querySelectorAll('.cat-item').forEach(btn => btn.addEventListener('click', () => {
-    currentCategory = btn.dataset.cat; catLabel.textContent = currentCategory === '__all__' ? 'Kateqoriyalar' : currentCategory;
-    document.querySelectorAll('.cat-item').forEach(b => b.classList.remove('active')); btn.classList.add('active'); catList.classList.add('hidden'); applyFilterSort();
-  }));
+
+  function renderCatMenu() {
+    if (!catList) return;
+    catList.innerHTML = '';
+    const node = getNode(browsePath);
+    const keys = Object.keys(node).sort((a, b) => a.localeCompare(b, 'az'));
+
+    if (browsePath.length > 0) {
+      const head = document.createElement('div');
+      head.className = 'cat-head';
+      const back = document.createElement('button');
+      back.type = 'button'; back.className = 'cat-back'; back.textContent = '← Geri';
+      back.addEventListener('click', (e) => { e.stopPropagation(); browsePath.pop(); renderCatMenu(); });
+      const title = document.createElement('span');
+      title.textContent = browsePath[browsePath.length - 1];
+      head.append(back, title);
+      catList.append(head);
+
+      const allHere = document.createElement('button');
+      allHere.type = 'button';
+      allHere.className = 'cat-item' + (selectedPath.join('>') === browsePath.join('>') ? ' active' : '');
+      allHere.textContent = 'Hamısı (' + browsePath[browsePath.length - 1] + ')';
+      allHere.addEventListener('click', () => {
+        selectedPath = browsePath.slice();
+        catLabel.textContent = selectedPath[selectedPath.length - 1];
+        catList.classList.add('hidden');
+        applyFilterSort();
+      });
+      catList.append(allHere);
+    } else {
+      const allBtn = document.createElement('button');
+      allBtn.type = 'button';
+      allBtn.className = 'cat-item' + (selectedPath.length === 0 ? ' active' : '');
+      allBtn.textContent = 'Hamısı';
+      allBtn.addEventListener('click', () => {
+        selectedPath = [];
+        catLabel.textContent = 'Kateqoriyalar';
+        catList.classList.add('hidden');
+        applyFilterSort();
+      });
+      catList.append(allBtn);
+    }
+
+    keys.forEach(k => {
+      const hasKids = Object.keys(node[k] || {}).length > 0;
+      const btn = document.createElement('button');
+      btn.type = 'button';
+      const nextPath = browsePath.concat(k);
+      btn.className = 'cat-item' + (selectedPath.join('>') === nextPath.join('>') ? ' active' : '');
+      const lbl = document.createElement('span'); lbl.textContent = k;
+      btn.append(lbl);
+      if (hasKids) {
+        const arr = document.createElement('span'); arr.className = 'cat-arrow'; arr.textContent = '›';
+        btn.append(arr);
+      }
+      btn.addEventListener('click', (e) => {
+        e.stopPropagation();
+        if (hasKids) {
+          browsePath = nextPath;
+          selectedPath = nextPath.slice();
+          catLabel.textContent = k;
+          renderCatMenu();
+          applyFilterSort();
+        } else {
+          selectedPath = nextPath;
+          catLabel.textContent = k;
+          catList.classList.add('hidden');
+          applyFilterSort();
+        }
+      });
+      catList.append(btn);
+    });
+  }
+
+  if (catToggle && catList) {
+    renderCatMenu();
+    catToggle.addEventListener('click', e => {
+      e.stopPropagation();
+      browsePath = selectedPath.length ? selectedPath.slice(0, -1) : [];
+      renderCatMenu();
+      catList.classList.toggle('hidden');
+    });
+    document.addEventListener('click', e => { if (!catList.contains(e.target) && !catToggle.contains(e.target)) catList.classList.add('hidden'); });
+  }
+
   if (searchToggle && searchWrap) searchToggle.addEventListener('click', () => {
     searchWrap.classList.toggle('hidden');
     if (!searchWrap.classList.contains('hidden')) searchInput.focus(); else { searchInput.value = ''; searchQuery = ''; applyFilterSort(); }
@@ -357,7 +447,8 @@
     let visible = 0;
     const priceActive = priceMin !== null || priceMax !== null;
     sorted.forEach(card => {
-      const catMatch = currentCategory === '__all__' || card.dataset.category === currentCategory;
+      const cardParts = (card.dataset.category || 'Digər').split('>').map(s => s.trim()).filter(Boolean);
+      const catMatch = selectedPath.every((seg, i) => cardParts[i] === seg);
       const textMatch = !searchQuery || (card.dataset.title || '').includes(searchQuery) || (card.dataset.desc || '').includes(searchQuery);
       let priceMatch = true;
       if (priceActive) {
@@ -370,6 +461,10 @@
     if (noResults) noResults.classList.toggle('hidden', visible > 0);
   }
 
+  const liveProducts = {};
+  document.querySelectorAll('.add-to-cart').forEach(btn => {
+    liveProducts[String(btn.dataset.id)] = { title: btn.dataset.title || '', price: btn.dataset.price !== undefined ? btn.dataset.price : '', image: btn.dataset.image || '' };
+  });
   const CART_KEY = 'cart:' + SELLER_ID, NOTE_KEY = 'cart_note:' + SELLER_ID;
   let cart = [];
   try { cart = JSON.parse(localStorage.getItem(CART_KEY) || '[]'); } catch (e) { cart = []; }

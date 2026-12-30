@@ -25,22 +25,22 @@
 .auth-brand-row {
   display: inline-flex;
   align-items: center;
-  gap: .5rem;
+  gap: .55rem;
   margin-bottom: 1.15rem;
 }
 .auth-mark {
-  width: 1.75rem;
-  height: 1.75rem;
-  border-radius: 8px;
-  background: var(--primary);
-  color: #fff;
-  display: grid;
-  place-items: center;
+  width: 2.15rem;
+  height: 2.15rem;
+  border-radius: 10px;
+  overflow: hidden;
+  display: block;
+  flex-shrink: 0;
+  border: 1px solid var(--border);
 }
-.auth-mark svg { width: .92rem; height: .92rem; }
+.auth-mark img { width: 100%; height: 100%; object-fit: cover; display: block; }
 .auth-brand {
   font-family: var(--font-display);
-  font-size: .95rem;
+  font-size: 1rem;
   font-weight: 700;
   color: var(--text);
   margin: 0;
@@ -138,9 +138,7 @@
   <div class="auth-card">
     <div class="auth-brand-row">
       <span class="auth-mark" aria-hidden="true">
-        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round">
-          <path d="M12 3l1.8 5.2L19 10l-5.2 1.8L12 17l-1.8-5.2L5 10l5.2-1.8L12 3z"/>
-        </svg>
+        <img src="/static/logo-dark.jpg" alt="Gelivy">
       </span>
       <p class="auth-brand">Gelivy</p>
     </div>

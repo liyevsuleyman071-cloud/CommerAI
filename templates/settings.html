@@ -4,46 +4,100 @@
 {% block head %}
 {{ super() }}
 <style>
-.st-page { max-width: 48rem; margin: 0 auto; display: flex; flex-direction: column; gap: 1rem; padding: .25rem 0 1.5rem; }
+.st-page {
+  max-width: 48rem; margin: 0 auto;
+  display: flex; flex-direction: column; gap: 1rem;
+  padding: .25rem 0 1.5rem;
+}
 .st-header { padding-bottom: .75rem; border-bottom: 1px solid var(--border); }
-.st-header h1 { margin: 0 0 .2rem; font-size: clamp(1.35rem, 2.4vw, 1.65rem); letter-spacing: -0.02em; }
+.st-header h1 {
+  margin: 0 0 .22rem; font-family: var(--font-display);
+  font-size: clamp(1.35rem, 2.4vw, 1.65rem);
+  font-weight: 700; letter-spacing: -0.02em; color: var(--text);
+}
 .st-header p { margin: 0; color: var(--text-2); font-size: .88rem; }
 
-.st-alert { padding: .75rem .95rem; border-radius: 12px; background: var(--surface); border: 1px solid var(--border); color: var(--text-2); font-size: .86rem; }
-.st-alert.ok { border-color: rgba(22, 163, 74, .4); }
+.st-alert {
+  padding: .78rem .95rem; border-radius: 12px;
+  background: rgba(239, 68, 68, .1);
+  border: 1px solid rgba(239, 68, 68, .32);
+  color: #fca5a5; font-size: .86rem;
+}
+.st-alert.ok {
+  background: rgba(16, 185, 129, .1);
+  border-color: rgba(16, 185, 129, .32);
+  color: #6ee7b7;
+}
 
-.st-card { background: var(--surface); border: 1px solid var(--border); border-radius: 16px; padding: 1.25rem; }
-@media (min-width: 640px) { .st-card { padding: 1.4rem 1.5rem; } }
-.st-card h2 { margin: 0 0 .3rem; font-size: 1rem; }
-.st-sub { margin: 0 0 1rem; color: var(--text-3); font-size: .84rem; line-height: 1.5; }
+.st-card {
+  background: var(--surface); border: 1px solid var(--border);
+  border-radius: 16px; padding: 1.3rem;
+}
+@media (min-width: 640px) { .st-card { padding: 1.45rem 1.55rem; } }
+.st-card h2 { margin: 0 0 .3rem; font-size: 1rem; font-weight: 600; color: var(--text); }
+.st-sub { margin: 0 0 1.05rem; color: var(--text-3); font-size: .84rem; line-height: 1.5; }
 .st-sub a { color: var(--primary); font-weight: 600; text-decoration: none; }
 
-.st-swatches { display: flex; flex-wrap: wrap; align-items: center; gap: .65rem; margin-bottom: .95rem; }
-.st-swatch { width: 2.15rem; height: 2.15rem; border-radius: 999px; border: none; cursor: pointer; transition: transform .15s; }
-.st-swatch:hover { transform: scale(1.06); }
+.st-swatches { display: flex; flex-wrap: wrap; align-items: center; gap: .7rem; margin-bottom: 1rem; }
+.st-swatch {
+  width: 2.2rem; height: 2.2rem; border-radius: 999px; border: none; cursor: pointer;
+  transition: transform .18s var(--ease), box-shadow .18s var(--ease);
+}
+.st-swatch:hover { transform: scale(1.08); }
 .st-swatch.active { box-shadow: 0 0 0 2px var(--surface), 0 0 0 4px var(--text); }
-.st-custom { display: flex; align-items: center; gap: .6rem; font-size: .85rem; color: var(--text-2); margin-bottom: 1rem; }
-.st-custom input { width: 2.8rem; height: 2.2rem; padding: .1rem; border-radius: 8px; border: 1px solid var(--border); background: var(--bg); cursor: pointer; }
 
-.st-actions { display: flex; flex-wrap: wrap; align-items: center; gap: .5rem; }
+.st-custom {
+  display: inline-flex; align-items: center; gap: .65rem;
+  font-size: .85rem; color: var(--text-2); margin-bottom: 1.1rem;
+  padding: .38rem .72rem .38rem .42rem;
+  background: var(--bg); border: 1px solid var(--border); border-radius: 10px;
+}
+.st-custom input {
+  width: 2.35rem; height: 1.95rem; padding: .08rem;
+  border-radius: 7px; border: 1px solid var(--border);
+  background: var(--surface); cursor: pointer;
+}
+.st-hex {
+  font-family: ui-monospace, SFMono-Regular, Menlo, monospace;
+  font-size: .8rem; color: var(--text); font-variant-numeric: tabular-nums;
+}
+
+.st-actions { display: flex; flex-wrap: wrap; align-items: center; gap: .55rem; }
 .st-btn {
-  min-height: 40px; padding: 0 1.1rem; border-radius: 10px;
+  min-height: 40px; padding: 0 1.15rem; border-radius: 10px;
   border: 1px solid var(--border); background: var(--bg); color: var(--text);
-  font: 600 .88rem var(--font-sans); cursor: pointer; transition: background .15s;
+  font: 600 .86rem var(--font-sans); cursor: pointer;
+  transition: background .2s var(--ease), border-color .2s var(--ease), transform .16s var(--ease);
 }
-.st-btn:hover { background: var(--hover-bg); }
+.st-btn:hover { background: var(--hover-bg); border-color: var(--border-2); }
+.st-btn:active { transform: scale(.97); }
 .st-btn.primary { background: var(--primary); border-color: var(--primary); color: #fff; }
-.st-btn.primary:hover { background: var(--primary-dark); }
-.st-status { font-size: .8rem; color: var(--text-3); }
+.st-btn.primary:hover { background: var(--primary-dark); border-color: var(--primary-dark); }
+.st-status { font-size: .82rem; color: #6ee7b7; }
 
-.st-form { display: flex; flex-direction: column; gap: .85rem; }
-.st-field { display: flex; flex-direction: column; gap: .3rem; font-size: .82rem; font-weight: 500; }
-.st-input {
-  width: 100%; padding: .68rem .8rem; background: var(--bg); border: 1px solid var(--border);
-  border-radius: 10px; color: var(--text); font: 400 .95rem var(--font-sans); box-sizing: border-box;
+.st-form { display: flex; flex-direction: column; gap: .9rem; }
+.st-field {
+  display: flex; flex-direction: column; gap: .34rem;
+  font-size: .82rem; font-weight: 500; color: var(--text-2);
 }
-textarea.st-input { resize: vertical; min-height: 5.2rem; }
-.st-input:focus { outline: none; border-color: var(--primary); }
+.st-input {
+  width: 100%; padding: .68rem .85rem;
+  background: var(--bg); border: 1px solid var(--border);
+  border-radius: 10px; color: var(--text);
+  font: 400 .95rem var(--font-sans); box-sizing: border-box;
+  transition: border-color .2s var(--ease), box-shadow .2s var(--ease);
+}
+.st-input::placeholder { color: var(--text-3); }
+textarea.st-input { resize: vertical; min-height: 5.4rem; }
+.st-input:focus {
+  outline: none; border-color: var(--primary);
+  box-shadow: 0 0 0 3px var(--primary-soft);
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .st-swatch, .st-btn, .st-input { transition: none; }
+  .st-swatch:hover { transform: none; }
+}
 </style>
 {% endblock %}
 
@@ -61,12 +115,16 @@ textarea.st-input { resize: vertical; min-height: 5.2rem; }
     <h2>Əsas rəng</h2>
     <p class="st-sub">Seçim bu brauzerdə saxlanılır.</p>
     <div class="st-swatches">
-      {% for color, name in [("#2563eb", "Mavi"), ("#7c3aed", "Bənövşəyi"), ("#db2777", "Çəhrayı"),
+      {% for color, name in [("#3b82f6", "Mavi"), ("#7c3aed", "Bənövşəyi"), ("#db2777", "Çəhrayı"),
                              ("#059669", "Yaşıl"), ("#ea580c", "Narıncı"), ("#0891b2", "Turkuaz")] %}
       <button type="button" class="st-swatch" data-color="{{ color }}" style="background:{{ color }}" title="{{ name }}" aria-label="{{ name }}"></button>
       {% endfor %}
     </div>
-    <label class="st-custom">Öz rənginiz: <input type="color" id="custom-color" value="#2563eb"></label>
+    <label class="st-custom">
+      <input type="color" id="custom-color" value="#3b82f6">
+      <span>Öz rənginiz:</span>
+      <span id="custom-hex" class="st-hex">#3b82f6</span>
+    </label>
     <div class="st-actions">
       <button type="button" id="save-color" class="st-btn primary">Yadda saxla</button>
       <button type="button" id="reset-color" class="st-btn">Sıfırla</button>
@@ -77,7 +135,6 @@ textarea.st-input { resize: vertical; min-height: 5.2rem; }
   {% if store %}
   <section class="st-card">
     <h2>Mağaza məlumatları</h2>
-    
     <form action="/settings/store" method="POST" class="st-form">
       <label class="st-field">Mağaza adı
         <input type="text" name="shop_name" value="{{ store.shop_name or '' }}" maxlength="60" class="st-input" placeholder="Məs: Dream Store">
@@ -106,13 +163,15 @@ textarea.st-input { resize: vertical; min-height: 5.2rem; }
 {% block scripts %}
 <script>
 (function () {
-  const DEFAULT_COLOR = window.DEFAULT_THEME || "#2563eb";
+  const DEFAULT_COLOR = window.DEFAULT_THEME || "#3b82f6";
   const swatches = document.querySelectorAll(".st-swatch");
   const custom = document.getElementById("custom-color");
+  const hexLabel = document.getElementById("custom-hex");
   const status = document.getElementById("theme-status");
   let timer = null;
   function select(color) {
     custom.value = color;
+    if (hexLabel) hexLabel.textContent = color.toLowerCase();
     swatches.forEach(s => s.classList.toggle("active", s.dataset.color.toLowerCase() === color.toLowerCase()));
   }
   function showStatus(msg) {

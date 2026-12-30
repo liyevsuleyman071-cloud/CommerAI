@@ -6,13 +6,13 @@
   <title>{% block title %}Gelivy{% endblock %}</title>
   <link rel="preconnect" href="https://fonts.googleapis.com">
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
-  <link href="https://fonts.googleapis.com/css2?family=Plus+Jakarta+Sans:wght@400;500;600;700&family=Space+Grotesk:wght@600;700&display=swap" rel="stylesheet">
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&display=swap" rel="stylesheet">
   <script>
-    window.DEFAULT_THEME = '#2563eb';
+    window.DEFAULT_THEME = '#3b82f6';
     window.hexToRgb = function (hex) {
       hex = String(hex || '').trim().replace('#', '');
       if (hex.length === 3) hex = hex.split('').map(c => c + c).join('');
-      if (!/^[0-9a-fA-F]{6}$/.test(hex)) return [37, 99, 235];
+      if (!/^[0-9a-fA-F]{6}$/.test(hex)) return [59, 130, 246];
       const n = parseInt(hex, 16);
       return [(n >> 16) & 255, (n >> 8) & 255, n & 255];
     };
@@ -20,8 +20,8 @@
     window.mixRgb = (rgb, target, ratio) => rgb.map((c, i) => Math.round(c * (1 - ratio) + target[i] * ratio));
     window.applyThemeColor = function (hex, persist) {
       const base = window.hexToRgb(hex);
-      const dark = window.mixRgb(base, [0, 0, 0], 0.18);
-      const light = window.mixRgb(base, [255, 255, 255], 0.75);
+      const dark = window.mixRgb(base, [0, 0, 0], 0.16);
+      const light = window.mixRgb(base, [255, 255, 255], 0.72);
       const root = document.documentElement.style;
       root.setProperty('--p-rgb', base.join(' '));
       root.setProperty('--p-dark-rgb', dark.join(' '));
@@ -35,85 +35,96 @@
   </script>
   <style>
     :root {
-      --font-sans: "Plus Jakarta Sans", system-ui, -apple-system, "Segoe UI", Roboto, sans-serif;
-      --font-display: "Space Grotesk", "Plus Jakarta Sans", system-ui, -apple-system, sans-serif;
-      --bg: #ffffff;
-      --body-bg: #f6f8fb;
-      --surface: #ffffff;
-      --surface-2: #f1f5f9;
-      --header-bg: #ffffff;
-      --header-border: #e5e7eb;
-      --border: #e5e7eb;
-      --border-2: #cbd5e1;
-      --text: #0f172a;
-      --text-2: #475569;
-      --text-3: #94a3b8;
-      --hover-bg: #f1f5f9;
-      --primary: rgb(var(--p-rgb, 37 99 235));
-      --primary-dark: rgb(var(--p-dark-rgb, 29 78 216));
-      --primary-soft: rgba(var(--p-rgb, 37 99 235) / 0.10);
-      --primary-soft-2: rgba(var(--p-rgb, 37 99 235) / 0.18);
-    }
-    @media (prefers-color-scheme: dark) {
-      :root {
-        --bg: #0f172a;
-        --body-bg: #0b1120;
-        --surface: #111827;
-        --surface-2: #1e293b;
-        --header-bg: #111827;
-        --header-border: #1e293b;
-        --border: #1e293b;
-        --border-2: #334155;
-        --text: #f8fafc;
-        --text-2: #cbd5e1;
-        --text-3: #94a3b8;
-        --hover-bg: #1e293b;
-      }
+      color-scheme: dark;
+      --font-sans: "Inter", system-ui, -apple-system, "Segoe UI", Roboto, sans-serif;
+      --font-display: "Inter", system-ui, -apple-system, "Segoe UI", Roboto, sans-serif;
+      --body-bg: #09090b;
+      --bg: #0f0f12;
+      --surface: #121216;
+      --surface-2: #18181d;
+      --header-bg: #0c0c0f;
+      --header-border: rgba(255, 255, 255, 0.08);
+      --border: rgba(255, 255, 255, 0.08);
+      --border-2: rgba(255, 255, 255, 0.15);
+      --text: #f4f4f5;
+      --text-2: #a1a1aa;
+      --text-3: #71717a;
+      --hover-bg: rgba(255, 255, 255, 0.06);
+      --primary: rgb(var(--p-rgb, 59 130 246));
+      --primary-dark: rgb(var(--p-dark-rgb, 37 99 235));
+      --primary-soft: rgba(var(--p-rgb, 59 130 246) / 0.14);
+      --primary-soft-2: rgba(var(--p-rgb, 59 130 246) / 0.24);
+      --ease: cubic-bezier(0.22, 1, 0.36, 1);
     }
 
     *, *::before, *::after { box-sizing: border-box; }
+    html { scroll-behavior: smooth; }
     html, body { margin: 0; padding: 0; }
-    ::selection { background: var(--primary-soft-2); color: var(--text); }
+    ::selection { background: var(--primary-soft-2); color: #fff; }
+    :focus-visible { outline: 2px solid var(--primary); outline-offset: 2px; }
+
     body {
-      background: var(--body-bg); color: var(--text); font-family: var(--font-sans);
-      line-height: 1.5; min-height: 100vh; -webkit-font-smoothing: antialiased;
+      background: var(--body-bg);
+      color: var(--text);
+      font-family: var(--font-sans);
+      line-height: 1.5;
+      min-height: 100vh;
+      -webkit-font-smoothing: antialiased;
     }
-    h1, h2, h3, .public-logo-text, .public-footer-logo { font-family: var(--font-display); letter-spacing: -0.02em; }
+
+    h1, h2, h3, .public-logo-text, .public-footer-logo {
+      font-family: var(--font-display);
+      letter-spacing: -0.02em;
+    }
     .hidden { display: none !important; }
 
     .public-header {
       position: fixed; top: 0; left: 0; right: 0; z-index: 50; height: 3.75rem;
       display: flex; align-items: center; justify-content: space-between; gap: .75rem;
-      padding: 0 1rem; background: var(--header-bg); border-bottom: 1px solid var(--header-border);
+      padding: 0 1rem;
+      background: var(--header-bg);
+      border-bottom: 1px solid var(--header-border);
     }
-    .public-logo { display: inline-flex; align-items: center; gap: .5rem; text-decoration: none; }
+    .public-logo {
+      display: inline-flex; align-items: center; gap: .55rem; text-decoration: none;
+      transition: opacity .18s var(--ease);
+    }
+    .public-logo:hover { opacity: .88; }
     .public-logo-mark {
-      width: 1.85rem; height: 1.85rem; border-radius: 9px;
+      width: 1.9rem; height: 1.9rem; border-radius: 9px;
       background: var(--primary); color: #fff; display: grid; place-items: center;
     }
     .public-logo-mark svg { width: 1rem; height: 1rem; }
     .public-logo-text { font-size: 1.05rem; font-weight: 700; color: var(--text); }
     .public-tag {
-      padding: .26rem .7rem; border-radius: 999px;
-      background: var(--surface-2); color: var(--text-2); font-size: .74rem; font-weight: 600;
+      padding: .26rem .72rem; border-radius: 999px;
+      background: var(--surface-2); border: 1px solid var(--border);
+      color: var(--text-2); font-size: .74rem; font-weight: 600;
     }
 
-    .public-main { padding-top: 3.75rem; }
-    .public-content { max-width: 74rem; margin: 0 auto; padding: 1rem; }
+    .public-main { padding-top: 3.75rem; min-height: 100vh; display: flex; flex-direction: column; }
+    .public-content { flex: 1; width: 100%; max-width: 74rem; margin: 0 auto; padding: 1rem; }
 
-    .public-footer { border-top: 1px solid var(--border); background: var(--surface); margin-top: 1.5rem; }
+    .public-footer { border-top: 1px solid var(--border); background: var(--body-bg); margin-top: 2rem; }
     .public-footer-inner {
-      max-width: 74rem; margin: 0 auto; padding: 1.15rem 1rem;
+      max-width: 74rem; margin: 0 auto; padding: 1.2rem 1rem;
       display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between;
       gap: .6rem 1.25rem; font-size: .8rem; color: var(--text-3);
     }
-    .public-footer-logo { font-size: .95rem; font-weight: 700; color: var(--primary); }
-    .public-footer-cta { color: var(--primary); text-decoration: none; font-weight: 600; }
-    .public-footer-cta:hover { text-decoration: underline; }
+    .public-footer-logo { font-size: .95rem; font-weight: 700; color: var(--text); }
+    .public-footer-cta {
+      color: #93c5fd; text-decoration: none; font-weight: 600;
+      transition: color .18s var(--ease);
+    }
+    .public-footer-cta:hover { color: #bfdbfe; text-decoration: underline; }
 
     @media (min-width: 640px) {
-      .public-content { padding: 1.25rem 1.5rem; }
-      .public-footer-inner { padding: 1.2rem 1.5rem; }
+      .public-content { padding: 1.4rem 1.5rem; }
+      .public-footer-inner { padding: 1.25rem 1.5rem; }
+    }
+    @media (prefers-reduced-motion: reduce) {
+      html { scroll-behavior: auto; }
+      *, *::before, *::after { transition-duration: 0.01ms !important; animation-duration: 0.01ms !important; }
     }
   </style>
   {% block head %}{% endblock %}

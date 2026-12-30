@@ -1,254 +1,399 @@
 {% extends "base.html" %}
-{% block title %}Gelivy — Asan onlayn mağaza{% endblock %}
+{% block title %}Gelivy — Onlayn mağazanı rahat idarə et{% endblock %}
 
 {% block head %}
 <style>
+.hm {
+  max-width: 64rem;
+  margin: 0 auto;
+  display: flex;
+  flex-direction: column;
+  gap: 3.75rem;
+  padding: 2.25rem 0 1.5rem;
+}
+
+/* Giriş hissəsi */
+.hm-hero {
+  text-align: center;
+  max-width: 40rem;
+  margin: 0 auto;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 1.1rem;
+  padding: 1.25rem 0 .25rem;
+}
+.hm-hero h1 {
+  margin: 0;
+  font-size: clamp(2rem, 5vw, 3rem);
+  line-height: 1.12;
+  letter-spacing: -0.03em;
+  color: var(--text);
+}
+.hm-hero p {
+  margin: 0;
+  font-size: 1.02rem;
+  line-height: 1.6;
+  color: var(--text-2);
+  max-width: 32rem;
+}
+.hm-actions {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: center;
+  gap: .65rem;
+  margin-top: .35rem;
+}
+
+/* Düymələr */
+.hm-btn {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  min-height: 44px;
+  padding: 0 1.3rem;
+  border-radius: 10px;
+  border: 1px solid var(--border-2);
+  background: var(--surface);
+  color: var(--text);
+  font: 600 .9rem var(--font-sans);
+  text-decoration: none;
+  white-space: nowrap;
+  cursor: pointer;
+  transition:
+    background .2s var(--ease),
+    border-color .2s var(--ease),
+    color .2s var(--ease),
+    transform .16s var(--ease);
+}
+.hm-btn:hover {
+  background: var(--surface-2);
+  border-color: rgba(255, 255, 255, 0.22);
+}
+.hm-btn:active {
+  transform: scale(0.98);
+}
+.hm-btn-primary {
+  background: var(--primary);
+  border-color: var(--primary);
+  color: #fff;
+}
+.hm-btn-primary:hover {
+  background: var(--primary-dark);
+  border-color: var(--primary-dark);
+}
+.hm-btn-block {
+  width: 100%;
+}
+
+/* Bölmə başlığı */
+.hm-sec-head {
+  text-align: center;
+  margin-bottom: 1.5rem;
+}
+.hm-sec-head h2 {
+  margin: 0 0 .35rem;
+  font-size: clamp(1.45rem, 3vw, 1.9rem);
+  color: var(--text);
+}
+.hm-sec-head p {
+  margin: 0;
+  font-size: .94rem;
+  color: var(--text-2);
+}
+
+/* 4 imkan kartı */
+.hm-features {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: .95rem;
+}
+.hm-feat {
+  background: var(--surface);
+  border: 1px solid var(--border);
+  border-radius: 14px;
+  padding: 1.25rem;
+  display: flex;
+  flex-direction: column;
+  gap: .65rem;
+  transition: border-color .22s var(--ease), background .22s var(--ease);
+}
+.hm-feat:hover {
+  border-color: var(--border-2);
+  background: var(--surface-2);
+}
+.hm-feat-icon {
+  width: 36px;
+  height: 36px;
+  border-radius: 9px;
+  background: var(--primary-soft);
+  color: #93c5fd;
+  display: grid;
+  place-items: center;
+  flex-shrink: 0;
+}
+.hm-feat-icon svg {
+  width: 18px;
+  height: 18px;
+}
+.hm-feat h3 {
+  margin: 0;
+  font-size: .98rem;
+  color: var(--text);
+}
+.hm-feat p {
+  margin: 0;
+  font-size: .88rem;
+  line-height: 1.52;
+  color: var(--text-2);
+}
+
+/* Qiymət kartları — hamısı eyni görünüşdə */
+.hm-plans {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: .95rem;
+}
+.hm-plan {
+  background: var(--surface);
+  border: 1px solid var(--border);
+  border-radius: 14px;
+  padding: 1.35rem;
+  display: flex;
+  flex-direction: column;
+  gap: 1.1rem;
+  transition: border-color .22s var(--ease), background .22s var(--ease);
+}
+.hm-plan:hover {
+  border-color: var(--border-2);
+}
+.hm-plan-name {
+  margin: 0;
+  font-size: 1rem;
+  font-weight: 600;
+  color: var(--text);
+}
+.hm-price {
+  display: flex;
+  align-items: baseline;
+  gap: .28rem;
+  margin-top: .35rem;
+}
+.hm-price strong {
+  font-family: var(--font-display);
+  font-size: 2rem;
+  line-height: 1;
+  color: var(--text);
+  letter-spacing: -0.03em;
+  font-variant-numeric: tabular-nums;
+}
+.hm-price span {
+  font-size: .88rem;
+  color: var(--text-3);
+}
+.hm-plan-list {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+  display: flex;
+  flex-direction: column;
+  gap: .55rem;
+  flex: 1;
+  font-size: .88rem;
+  color: var(--text-2);
+}
+.hm-plan-list li {
+  display: flex;
+  align-items: center;
+  gap: .5rem;
+}
+.hm-plan-list li::before {
+  content: "✓";
+  color: #93c5fd;
+  font-weight: 700;
+  font-size: .82rem;
+}
+.hm-plan-list li.is-off {
+  color: var(--text-3);
+  opacity: .68;
+}
+.hm-plan-list li.is-off::before {
+  content: "—";
+  color: var(--text-3);
+}
+
+/* Son çağırış */
+.hm-cta {
+  background: var(--surface);
+  border: 1px solid var(--border);
+  border-radius: 16px;
+  padding: 2.25rem 1.5rem;
+  text-align: center;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: .85rem;
+}
+.hm-cta h2 {
+  margin: 0;
+  font-size: clamp(1.4rem, 3vw, 1.85rem);
+  color: var(--text);
+}
+.hm-cta p {
+  margin: 0;
+  font-size: .94rem;
+  color: var(--text-2);
+  max-width: 28rem;
+}
+.hm-cta .hm-btn {
+  margin-top: .35rem;
+}
+
+@media (max-width: 820px) {
+  .hm-plans {
+    grid-template-columns: 1fr;
+  }
+}
+@media (max-width: 639px) {
   .hm {
-    display: flex;
-    flex-direction: column;
-    gap: 3rem;
-    padding: .35rem 0 1.5rem;
+    gap: 2.75rem;
+    padding-top: 1.5rem;
   }
-  @media (min-width: 768px) { .hm { gap: 3.75rem; } }
-
-  /* ---------- Başlanğıc ---------- */
-  .hm-hero {
-    background: var(--surface);
-    border: 1px solid var(--border);
-    border-radius: 20px;
-    padding: 2.5rem 1.35rem;
-    text-align: center;
+  .hm-features {
+    grid-template-columns: 1fr;
   }
-  @media (min-width: 768px) {
-    .hm-hero { padding: 3.5rem 2.5rem; }
+  .hm-actions {
+    width: 100%;
   }
-
-  .hm-h1 {
-    font-family: var(--font-display);
-    font-size: clamp(2rem, 4.4vw, 3.1rem);
-    line-height: 1.08;
-    letter-spacing: -.03em;
-    color: var(--text);
-    margin: 0 0 .9rem;
+  .hm-actions .hm-btn {
+    flex: 1 1 100%;
   }
-  .hm-hl { color: var(--primary); }
-  .hm-lead {
-    color: var(--text-2);
-    font-size: clamp(.96rem, 1.4vw, 1.05rem);
-    line-height: 1.65;
-    max-width: 34rem;
-    margin: 0 auto 1.6rem;
+  .hm-cta {
+    padding: 1.85rem 1.15rem;
   }
-
-  .hm-cta { display: flex; flex-wrap: wrap; gap: .65rem; justify-content: center; }
-
-  .hm-btn {
-    display: inline-flex;
-    align-items: center;
-    justify-content: center;
-    min-height: 44px;
-    padding: 0 1.4rem;
-    border-radius: 999px;
-    font-weight: 600;
-    font-size: .92rem;
-    text-decoration: none;
-    transition: background .15s ease, border-color .15s ease;
-  }
-  .hm-btn-primary { background: var(--primary); color: #fff; }
-  .hm-btn-primary:hover { background: var(--primary-dark); }
-  .hm-btn-ghost { background: var(--bg); color: var(--text); border: 1px solid var(--border); }
-  .hm-btn-ghost:hover { background: var(--hover-bg); border-color: var(--border-2); }
-
-  /* ---------- Başlıq ---------- */
-  .hm-sec-head { text-align: center; margin: 0 auto 1.45rem; max-width: 34rem; }
-  .hm-h2 {
-    font-family: var(--font-display);
-    font-size: clamp(1.4rem, 2.6vw, 1.85rem);
-    margin: 0 0 .35rem;
-    color: var(--text);
-  }
-  .hm-sec-sub { margin: 0; font-size: .92rem; color: var(--text-2); }
-
-  /* ---------- 4 imkan ---------- */
-  .hm-grid { display: grid; gap: .85rem; grid-template-columns: 1fr; }
-  @media (min-width: 640px) { .hm-grid { grid-template-columns: repeat(2, 1fr); } }
-  @media (min-width: 960px) { .hm-grid { grid-template-columns: repeat(4, 1fr); } }
-
-  .hm-card {
-    padding: 1.25rem;
-    border-radius: 16px;
-    background: var(--surface);
-    border: 1px solid var(--border);
-    transition: border-color .15s ease;
-  }
-  .hm-card:hover { border-color: var(--border-2); }
-  .hm-icon {
-    width: 36px;
-    height: 36px;
-    border-radius: 10px;
-    display: grid;
-    place-items: center;
-    background: var(--primary-soft);
-    color: var(--primary);
-    margin-bottom: .8rem;
-  }
-  .hm-icon svg { width: 18px; height: 18px; }
-  .hm-card h3 { margin: 0 0 .3rem; font-size: .96rem; font-weight: 600; color: var(--text); }
-  .hm-card p { margin: 0; font-size: .85rem; line-height: 1.55; color: var(--text-2); }
-
-  /* ---------- Qiymətlər ---------- */
-  .hm-plans { display: grid; gap: .9rem; grid-template-columns: 1fr; }
-  @media (min-width: 760px) { .hm-plans { grid-template-columns: repeat(3, 1fr); } }
-  .hm-plan {
-    background: var(--surface);
-    border: 1px solid var(--border);
-    border-radius: 16px;
-    padding: 1.4rem;
-    display: flex;
-    flex-direction: column;
-    gap: .95rem;
-  }
-  .hm-plan-main { border-color: var(--primary); }
-  .hm-plan-head { display: flex; align-items: center; justify-content: space-between; gap: .5rem; }
-  .hm-plan-name { font-family: var(--font-display); font-size: 1.08rem; font-weight: 700; color: var(--text); margin: 0; }
-  .hm-plan-tag {
-    font-size: .72rem;
-    font-weight: 600;
-    padding: .18rem .55rem;
-    border-radius: 999px;
-    background: var(--primary-soft);
-    color: var(--primary);
-    white-space: nowrap;
-  }
-  .hm-plan-price { font-family: var(--font-display); font-size: 1.85rem; font-weight: 700; color: var(--text); line-height: 1; }
-  .hm-plan-price small { font-family: var(--font-sans); font-size: .83rem; font-weight: 500; color: var(--text-3); }
-  .hm-plan-list {
-    list-style: none;
-    margin: 0;
-    padding: 0;
-    display: grid;
-    gap: .48rem;
-    font-size: .86rem;
-    color: var(--text-2);
-    flex: 1;
-  }
-  .hm-plan-list li { display: flex; gap: .45rem; align-items: flex-start; }
-  .hm-check { color: var(--primary); font-weight: 700; }
-
-  /* ---------- Son çağırış ---------- */
-  .hm-cta-final {
-    border-radius: 20px;
-    padding: 2.3rem 1.35rem;
-    text-align: center;
-    background: var(--primary);
-    color: #fff;
-  }
-  .hm-cta-final h2 { font-family: var(--font-display); font-size: clamp(1.4rem, 2.6vw, 1.85rem); margin: 0 0 .45rem; }
-  .hm-cta-final p { margin: 0 auto 1.25rem; max-width: 26rem; color: rgba(255, 255, 255, .9); font-size: .92rem; }
-  .hm-btn-light { background: #fff; color: var(--primary-dark); }
-  .hm-btn-light:hover { background: #f8fafc; }
+}
 </style>
 {% endblock %}
 
 {% block content %}
 <div class="hm">
   <section class="hm-hero">
-    <h1 class="hm-h1">Linki yapışdır.<br><span class="hm-hl">Mağazan hazırdır.</span></h1>
-    <p class="hm-lead">Məhsul linkini və ya şəklini əlavə et — adı, qiyməti və açıqlamanı özü yazsın. Sualları və sifarişləri bir yerdən idarə et.</p>
-    <div class="hm-cta">
+    <h1>Mağazanı bir yerdə, rahat idarə et</h1>
+    <p>Məhsullarını əlavə et, alıcılara öz mağaza linkini göndər və sosial şəbəkə mesajlarına avtomatik cavab al.</p>
+    <div class="hm-actions">
       {% if logged_in %}
       <a href="/products" class="hm-btn hm-btn-primary">Məhsullarıma keç</a>
-      <a href="/chat" class="hm-btn hm-btn-ghost">Köməkçi</a>
       {% else %}
       <a href="/signup" class="hm-btn hm-btn-primary">Pulsuz başla</a>
-      <a href="/login" class="hm-btn hm-btn-ghost">Daxil ol</a>
       {% endif %}
+      <a href="#imkanlar" class="hm-btn">Necə işləyir?</a>
     </div>
   </section>
 
-  <section>
-    <div class="hm-sec-head">
-      <h2 class="hm-h2">Nələr edə bilərsən?</h2>
-      <p class="hm-sec-sub">Hamısı bir sadə hesabın içində.</p>
-    </div>
-    <div class="hm-grid">
-      <div class="hm-card">
-        <div class="hm-icon"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M10 13a5 5 0 0 0 7.54.54l3-3a5 5 0 0 0-7.07-7.07l-1.72 1.71"/><path d="M14 11a5 5 0 0 0-7.54-.54l-3 3a5 5 0 0 0 7.07 7.07l1.71-1.71"/></svg></div>
+  <section id="imkanlar">
+    <div class="hm-features">
+      <article class="hm-feat">
+        <span class="hm-feat-icon" aria-hidden="true">
+          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round">
+            <path d="M10 13a5 5 0 0 0 7.54.54l3-3a5 5 0 0 0-7.07-7.07l-1.72 1.71"/>
+            <path d="M14 11a5 5 0 0 0-7.54-.54l-3 3a5 5 0 0 0 7.07 7.07l1.71-1.71"/>
+          </svg>
+        </span>
         <h3>Link və şəkildən məhsul</h3>
         <p>Link yapışdır və ya ekran şəkli yüklə, məlumatlar özü doldurulsun.</p>
-      </div>
-      <div class="hm-card">
-        <div class="hm-icon"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M6 2L3 6v14a2 2 0 0 0 2 2h14a2 2 0 0 0 2-2V6l-3-4z"/><line x1="3" y1="6" x2="21" y2="6"/><path d="M16 10a4 4 0 0 1-8 0"/></svg></div>
+      </article>
+
+      <article class="hm-feat">
+        <span class="hm-feat-icon" aria-hidden="true">
+          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round">
+            <path d="M6 2 3 6v14a2 2 0 0 0 2 2h14a2 2 0 0 0 2-2V6l-3-4z"/>
+            <path d="M3 6h18"/>
+            <path d="M16 10a4 4 0 0 1-8 0"/>
+          </svg>
+        </span>
         <h3>Öz mağaza səhifən</h3>
         <p>Alıcılara göndərmək üçün öz linkin, axtarış və sadə bölmələr.</p>
-      </div>
-      <div class="hm-card">
-        <div class="hm-icon"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M21 11.5a8.38 8.38 0 0 1-.9 3.8 8.5 8.5 0 0 1-7.6 4.7 8.38 8.38 0 0 1-3.8-.9L3 21l1.9-5.7a8.38 8.38 0 0 1-.9-3.8 8.5 8.5 0 0 1 4.7-7.6 8.38 8.38 0 0 1 3.8-.9h.5a8.48 8.48 0 0 1 8 8v.5z"/></svg></div>
+      </article>
+
+      <article class="hm-feat">
+        <span class="hm-feat-icon" aria-hidden="true">
+          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round">
+            <path d="M21 15a2 2 0 0 1-2 2H7l-4 4V5a2 2 0 0 1 2-2h14a2 2 0 0 1 2 2z"/>
+          </svg>
+        </span>
         <h3>Avtomatik cavablar</h3>
         <p>Instagram, Facebook, TikTok və YouTube mesajlarına özü cavab verir.</p>
-      </div>
-      <div class="hm-card">
-        <div class="hm-icon"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M18 8A6 6 0 0 0 6 8c0 7-3 9-3 9h18s-3-2-3-9"/><path d="M13.73 21a2 2 0 0 1-3.46 0"/></svg></div>
+      </article>
+
+      <article class="hm-feat">
+        <span class="hm-feat-icon" aria-hidden="true">
+          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round">
+            <path d="M18 8A6 6 0 0 0 6 8c0 7-3 9-3 9h18s-3-2-3-9"/>
+            <path d="M13.73 21a2 2 0 0 1-3.46 0"/>
+          </svg>
+        </span>
         <h3>Sifariş bildirişləri</h3>
         <p>Alıcı sifariş verdikdə ad və nömrə birbaşa panelinə düşür.</p>
-      </div>
+      </article>
     </div>
   </section>
 
-  <section>
+  <section id="qiymetler">
     <div class="hm-sec-head">
-      <h2 class="hm-h2">Qiymətlər</h2>
-      <p class="hm-sec-sub">Pulsuz başla, lazım olanda dəyiş.</p>
+      <h2>Qiymətlər</h2>
+      <p>Pulsuz başla, lazım olanda dəyiş.</p>
     </div>
+
     <div class="hm-plans">
-      <div class="hm-plan">
-        <div class="hm-plan-head"><h3 class="hm-plan-name">Başlanğıc</h3></div>
-        <div class="hm-plan-price">0 ₼ <small>/ay</small></div>
-        <ul class="hm-plan-list">
-          <li><span class="hm-check">✓</span>20 məhsul</li>
-          <li><span class="hm-check">✓</span>1 sosial hesab</li>
-          <li><span class="hm-check">✓</span>Ayda 50 avtomatik cavab</li>
-        </ul>
-        <a href="/signup" class="hm-btn hm-btn-ghost">Pulsuz başla</a>
-      </div>
-
-      <div class="hm-plan hm-plan-main">
-        <div class="hm-plan-head">
-          <h3 class="hm-plan-name">Standart</h3>
-          <span class="hm-plan-tag">Ən uyğun</span>
+      {% for plan in plans %}
+      <article class="hm-plan">
+        <div>
+          <h3 class="hm-plan-name">{{ plan.name }}</h3>
+          <div class="hm-price"><strong>{{ plan.price }} ₼</strong><span>/ay</span></div>
         </div>
-        <div class="hm-plan-price">25 ₼ <small>/ay</small></div>
         <ul class="hm-plan-list">
-          <li><span class="hm-check">✓</span>200 məhsul</li>
-          <li><span class="hm-check">✓</span>2 sosial hesab</li>
-          <li><span class="hm-check">✓</span>Ayda 1000 avtomatik cavab</li>
-        </ul>
-        <a href="/signup" class="hm-btn hm-btn-primary">Seç</a>
-      </div>
+          {% set prod = plan.limits.get("products", 0) %}
+          <li>{{ "Limitsiz məhsul" if prod < 0 else (prod ~ " məhsul") }}</li>
 
-      <div class="hm-plan">
-        <div class="hm-plan-head"><h3 class="hm-plan-name">Pro</h3></div>
-        <div class="hm-plan-price">45 ₼ <small>/ay</small></div>
-        <ul class="hm-plan-list">
-          <li><span class="hm-check">✓</span>Limitsiz məhsul</li>
-          <li><span class="hm-check">✓</span>Limitsiz sosial hesab</li>
-          <li><span class="hm-check">✓</span>Limitsiz avtomatik cavab</li>
+          {% set soc = plan.limits.get("social_accounts", 0) %}
+          {% if soc < 0 %}
+          <li>Limitsiz sosial hesab</li>
+          {% elif soc == 0 %}
+          <li class="is-off">Sosial hesab qoşulmur</li>
+          {% else %}
+          <li>{{ soc }} sosial hesab</li>
+          {% endif %}
+
+          {% set rep = plan.limits.get("replies_monthly", 0) %}
+          <li>{{ "Limitsiz AI cavab" if rep < 0 else ("Ayda " ~ rep ~ " AI cavab") }}</li>
+
+          {% set posts = plan.limits.get("posts_monthly", 0) %}
+          {% if posts < 0 %}
+          <li>Limitsiz planlı paylaşım</li>
+          {% elif posts > 0 %}
+          <li>Ayda {{ posts }} planlı paylaşım</li>
+          {% else %}
+          <li class="is-off">Planlı paylaşım yoxdur</li>
+          {% endif %}
         </ul>
-        <a href="/signup" class="hm-btn hm-btn-ghost">Seç</a>
-      </div>
+        {% if plan.key == "free" %}
+        <a href="{{ '/products' if logged_in else '/signup' }}" class="hm-btn hm-btn-block">Pulsuz başla</a>
+        {% else %}
+        <a href="{{ '/settings/plan' if logged_in else '/signup' }}" class="hm-btn hm-btn-block">Seç</a>
+        {% endif %}
+      </article>
+      {% endfor %}
     </div>
   </section>
 
-  <section class="hm-cta-final">
+  <section class="hm-cta">
     <h2>Mağazanı bu gün aç</h2>
     <p>Qeydiyyat pulsuzdur. İlk məhsulunu bir dəqiqəyə əlavə et.</p>
-    <div class="hm-cta hm-cta-center">
-      {% if logged_in %}
-      <a href="/products" class="hm-btn hm-btn-light">Məhsullarıma keç</a>
-      {% else %}
-      <a href="/signup" class="hm-btn hm-btn-light">Pulsuz başla</a>
-      {% endif %}
-    </div>
+    {% if logged_in %}
+    <a href="/products" class="hm-btn hm-btn-primary">Məhsullarıma keç</a>
+    {% else %}
+    <a href="/signup" class="hm-btn hm-btn-primary">Pulsuz başla</a>
+    {% endif %}
   </section>
 </div>
 {% endblock %}

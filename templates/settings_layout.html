@@ -2,15 +2,41 @@
 {# Ayarlar qabığı: kompüterdə yan menyu, telefonda yuxarıda sürüşən sıra #}
 {% block head %}
 <style>
-.sl { max-width: 72rem; margin: 0 auto; display: grid; gap: .9rem; grid-template-columns: minmax(0, 1fr); }
-.sl-nav { display: grid; grid-template-columns: 1fr 1fr; gap: .35rem; }
-.sl-nav a { display: block; text-align: center; padding: .6rem .85rem; border-radius: 10px; font-size: .88rem; font-weight: 600; color: var(--text-2); text-decoration: none; border: 1px solid var(--border); background: var(--surface); }
-.sl-nav a.active { background: var(--primary); border-color: var(--primary); color: #fff; }
+.sl {
+  max-width: 72rem; margin: 0 auto;
+  display: grid; gap: 1rem;
+  grid-template-columns: minmax(0, 1fr);
+}
+.sl-nav {
+  display: grid; grid-template-columns: 1fr 1fr; gap: .4rem;
+}
+.sl-nav a {
+  display: block; text-align: center;
+  padding: .66rem .9rem; border-radius: 11px;
+  font-size: .88rem; font-weight: 600;
+  color: var(--text-2); text-decoration: none;
+  border: 1px solid var(--border); background: var(--surface);
+  transition: color .2s var(--ease), background .2s var(--ease), border-color .2s var(--ease), transform .16s var(--ease);
+}
+.sl-nav a:hover:not(.active) {
+  color: var(--text);
+  background: var(--surface-2);
+  border-color: var(--border-2);
+}
+.sl-nav a:active { transform: scale(.98); }
+.sl-nav a.active {
+  background: var(--primary);
+  border-color: var(--primary);
+  color: #fff;
+}
 .sl-main { min-width: 0; }
 @media (min-width: 900px) {
-  .sl { grid-template-columns: 210px minmax(0, 1fr); align-items: start; gap: 1.25rem; }
-  .sl-nav { grid-template-columns: 1fr; position: sticky; top: 1rem; }
-  .sl-nav a { text-align: left; }
+  .sl { grid-template-columns: 220px minmax(0, 1fr); align-items: start; gap: 1.4rem; }
+  .sl-nav { grid-template-columns: 1fr; position: sticky; top: 5.2rem; }
+  .sl-nav a { text-align: left; padding: .68rem .95rem; }
+}
+@media (prefers-reduced-motion: reduce) {
+  .sl-nav a { transition: none; }
 }
 </style>
 {% endblock %}

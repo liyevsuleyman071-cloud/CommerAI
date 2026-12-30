@@ -1,6 +1,31 @@
 {% extends "base.html" %}
 {% block title %}Gelivy: Admin{% endblock %}
-{% block head %}{% include "_admin_style.html" %}{% endblock %}
+{% block head %}
+{% include "_admin_style.html" %}
+<style>
+.ad { max-width: 56rem; margin: 0 auto; display: flex; flex-direction: column; gap: 1rem; padding: .25rem 0 1.75rem; font-family: var(--font-sans); }
+.ad h1 { margin: 0; font-family: var(--font-display); font-size: clamp(1.35rem, 2.4vw, 1.65rem); font-weight: 700; letter-spacing: -0.02em; color: var(--text); }
+.ad-card { background: var(--surface); border: 1px solid var(--border); border-radius: 16px; padding: 1.15rem 1.25rem; color: var(--text); text-decoration: none; transition: border-color .2s var(--ease), background .2s var(--ease); }
+a.ad-card:hover { border-color: rgba(var(--p-rgb, 59 130 246) / .45); background: var(--surface-2); }
+.ad-stats { display: grid; gap: .8rem; grid-template-columns: repeat(auto-fit, minmax(8.5rem, 1fr)); }
+.ad-stats > div { display: flex; flex-direction: column; gap: .22rem; font-size: .8rem; color: var(--text-3); }
+.ad-stats strong { font-family: var(--font-display); font-size: 1.45rem; font-weight: 700; color: var(--text); font-variant-numeric: tabular-nums; }
+.ad-search { display: flex; gap: .55rem; }
+.ad-search input { flex: 1; min-height: 42px; padding: 0 .85rem; border-radius: 10px; border: 1px solid var(--border); background: var(--bg); color: var(--text); font: 400 .92rem var(--font-sans); transition: border-color .2s var(--ease), box-shadow .2s var(--ease); }
+.ad-search input:focus { outline: none; border-color: var(--primary); box-shadow: 0 0 0 3px var(--primary-soft); }
+.ad-btn { min-height: 42px; padding: 0 1.2rem; border-radius: 10px; border: none; background: var(--primary); color: #fff; font: 600 .86rem var(--font-sans); cursor: pointer; transition: background .2s var(--ease), transform .16s var(--ease); }
+.ad-btn:hover { background: var(--primary-dark); }
+.ad-btn:active { transform: scale(.97); }
+.ad-row { display: flex; justify-content: space-between; align-items: center; gap: .85rem; padding: .78rem 0; border-bottom: 1px solid var(--border); }
+.ad-row:first-child { padding-top: 0; }
+.ad-row:last-child { border-bottom: 0; padding-bottom: 0; }
+.ad-row a { color: var(--primary); text-decoration: none; }
+.ad-row a:hover { text-decoration: underline; }
+.ad-muted { color: var(--text-3); font-size: .82rem; line-height: 1.45; }
+.ad-blocked { display: inline-block; padding: .14rem .46rem; border-radius: 6px; background: rgba(239, 68, 68, .14); border: 1px solid rgba(239, 68, 68, .32); color: #fca5a5; font-size: .68rem; font-weight: 700; letter-spacing: .04em; }
+@media (prefers-reduced-motion: reduce) { .ad-card, .ad-search input, .ad-btn { transition: none; } }
+</style>
+{% endblock %}
 {% block content %}
 <div class="ad">
   <h1>Admin paneli</h1>

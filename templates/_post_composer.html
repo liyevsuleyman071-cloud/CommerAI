@@ -1,48 +1,105 @@
 {# Paylaşım bölməsi. social_platform.html daxilində, yalnız hesab bağlı olanda. #}
 <style>
-.pc { display: flex; flex-direction: column; gap: .85rem; }
-.pc h2 { margin: 0; }
-.pc label { font-size: .84rem; color: var(--text-2); }
+.pc { display: flex; flex-direction: column; gap: .9rem; }
+.pc h2 { margin: 0; font-size: 1rem; font-weight: 600; color: var(--text); }
+.pc label { font-size: .83rem; font-weight: 500; color: var(--text-2); display: flex; flex-direction: column; gap: .32rem; }
 .pc input[type=text], .pc input[type=datetime-local], .pc textarea, .pc select {
-  width: 100%; box-sizing: border-box; min-height: 42px; padding: .55rem .7rem; border-radius: 10px;
-  border: 1px solid var(--border); background: var(--bg); color: var(--text); font: 400 1rem var(--font-sans);
+  width: 100%; box-sizing: border-box; min-height: 42px; padding: .58rem .8rem;
+  border-radius: 10px; border: 1px solid var(--border);
+  background: var(--bg); color: var(--text);
+  font: 400 .95rem var(--font-sans);
+  color-scheme: dark;
+  transition: border-color .2s var(--ease), box-shadow .2s var(--ease);
 }
-.pc textarea { resize: vertical; }
+.pc input::placeholder, .pc textarea::placeholder { color: var(--text-3); }
+.pc input[type=text]:focus, .pc input[type=datetime-local]:focus, .pc textarea:focus, .pc select:focus {
+  outline: none; border-color: var(--primary); box-shadow: 0 0 0 3px var(--primary-soft);
+}
+.pc textarea { resize: vertical; line-height: 1.5; }
 .pc .row { display: flex; flex-wrap: wrap; gap: .5rem; align-items: center; }
-.pc .check { display: flex; gap: .45rem; align-items: center; min-height: 32px; }
-.pc .check input { width: 18px; height: 18px; flex-shrink: 0; }
-.pc-item { display: grid; grid-template-columns: 56px minmax(0, 1fr) 36px; gap: .6rem; align-items: center; padding: .55rem; border: 1px solid var(--border); border-radius: 12px; }
+.pc .check {
+  display: inline-flex; flex-direction: row; gap: .5rem; align-items: center;
+  min-height: 32px; color: var(--text); font-weight: 500; cursor: pointer;
+}
+.pc .check input { width: 17px; height: 17px; flex-shrink: 0; accent-color: var(--primary); }
+
+.pc-item {
+  display: grid; grid-template-columns: 56px minmax(0, 1fr) 36px; gap: .65rem;
+  align-items: center; padding: .6rem;
+  border: 1px solid var(--border); border-radius: 12px;
+  background: var(--bg);
+}
 .pc-item input[type=datetime-local] { grid-column: 1 / -1; }
-.pc-thumb { width: 56px; height: 56px; object-fit: cover; border-radius: 8px; background: var(--surface-2); }
-.pc-name { font-size: .8rem; color: var(--text-3); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
-.pc-x { width: 36px; height: 36px; border-radius: 9px; border: 1px solid var(--border); background: var(--bg); color: var(--text); cursor: pointer; }
-.pc-chip { min-height: 36px; padding: 0 .8rem; border-radius: 999px; border: 1px solid var(--border); background: var(--bg); color: var(--text); font: 500 .8rem var(--font-sans); cursor: pointer; }
-.pc-msg { font-size: .85rem; color: var(--text-2); min-height: 1.2em; margin: 0; }
-.pc-q { border: 1px solid var(--border); border-radius: 12px; padding: .7rem; display: flex; flex-direction: column; gap: .45rem; font-size: .85rem; }
-.pc-q-top { display: flex; justify-content: space-between; gap: .5rem; font-weight: 600; }
-.pc-trigger-box { display: flex; flex-direction: column; gap: .55rem; padding: .8rem; border-radius: 12px; border: 1px solid var(--border); background: var(--surface-2); }
-.pc-trigger-title { font-size: .86rem; font-weight: 600; color: var(--text); margin: 0; }
-.pc-trigger-hint { font-size: .76rem; color: var(--text-3); margin: 0; }
+.pc-thumb {
+  width: 56px; height: 56px; object-fit: cover;
+  border-radius: 9px; background: var(--surface-2);
+  border: 1px solid var(--border);
+}
+.pc-name { font-size: .82rem; color: var(--text-2); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.pc-x {
+  width: 36px; height: 36px; border-radius: 9px;
+  border: 1px solid var(--border); background: var(--surface);
+  color: var(--text-2); cursor: pointer;
+  transition: background .18s var(--ease), border-color .18s var(--ease), color .18s var(--ease);
+}
+.pc-x:hover:not(:disabled) {
+  color: #f87171; border-color: rgba(239, 68, 68, .35); background: rgba(239, 68, 68, .1);
+}
+
+.pc-chip {
+  min-height: 36px; padding: 0 .88rem; border-radius: 999px;
+  border: 1px solid var(--border); background: var(--bg);
+  color: var(--text-2); font: 500 .8rem var(--font-sans); cursor: pointer;
+  transition: background .2s var(--ease), border-color .2s var(--ease), color .2s var(--ease), transform .16s var(--ease);
+}
+.pc-chip:hover:not(:disabled) { background: var(--surface-2); border-color: var(--border-2); color: var(--text); }
+.pc-chip:active:not(:disabled) { transform: scale(.97); }
+.pc-chip:disabled { opacity: .5; cursor: not-allowed; }
+
+.pc-msg { font-size: .84rem; color: var(--text-2); min-height: 1.2em; margin: 0; }
+.pc-q {
+  border: 1px solid var(--border); border-radius: 12px; padding: .8rem;
+  background: var(--bg);
+  display: flex; flex-direction: column; gap: .55rem; font-size: .85rem;
+  transition: border-color .2s var(--ease);
+}
+.pc-q:hover { border-color: var(--border-2); }
+.pc-q-top {
+  display: flex; justify-content: space-between; align-items: center;
+  gap: .5rem; font-weight: 600; color: var(--text);
+  font-variant-numeric: tabular-nums;
+}
+
+.pc-trigger-box {
+  display: flex; flex-direction: column; gap: .6rem; padding: .9rem;
+  border-radius: 12px; border: 1px solid var(--border); background: var(--bg);
+}
+.pc-trigger-title { font-size: .88rem; font-weight: 600; color: var(--text); margin: 0; }
+.pc-trigger-hint { font-size: .78rem; color: var(--text-3); margin: 0; line-height: 1.45; }
 .pc [hidden] { display: none !important; }
 
-/* Yığcam açılıb-bağlanan "Yeni paylaşım" bloku */
+/* Yığcam açılıb-bağlanan "Yeni paylaşım" və "Növbə" blokları */
 .pc-fold { padding: 0; overflow: hidden; }
 .pc-fold-head {
   list-style: none;
   display: flex; align-items: center; justify-content: space-between; gap: .75rem;
-  padding: .9rem 1.25rem; cursor: pointer; user-select: none;
+  padding: .95rem 1.25rem; cursor: pointer; user-select: none;
+  transition: background .18s var(--ease);
 }
 .pc-fold-head::-webkit-details-marker { display: none; }
 .pc-fold-head:hover { background: var(--hover-bg); }
 .pc-fold-left { display: flex; flex-wrap: wrap; align-items: baseline; gap: .2rem .65rem; min-width: 0; }
-.pc-fold-title { font-size: .96rem; font-weight: 700; color: var(--text); }
+.pc-fold-title { font-size: .96rem; font-weight: 700; color: var(--text); letter-spacing: -0.01em; }
 .pc-fold-hint { font-size: .8rem; color: var(--text-3); }
 .pc-fold-toggle {
   display: inline-flex; align-items: center; gap: .3rem;
-  padding: .3rem .75rem; border-radius: 999px;
+  padding: .3rem .78rem; border-radius: 999px;
   border: 1px solid var(--border); background: var(--bg);
-  color: var(--text); font-size: .78rem; font-weight: 600; white-space: nowrap; flex-shrink: 0;
+  color: var(--text-2); font-size: .78rem; font-weight: 600;
+  white-space: nowrap; flex-shrink: 0;
+  transition: border-color .18s var(--ease), color .18s var(--ease), background .18s var(--ease);
 }
+.pc-fold-head:hover .pc-fold-toggle { border-color: var(--border-2); color: var(--text); }
 .pc-fold-toggle .lbl-close { display: none; }
 .pc-fold[open] .pc-fold-toggle .lbl-open { display: none; }
 .pc-fold[open] .pc-fold-toggle .lbl-close { display: inline; }
@@ -50,8 +107,11 @@
 .pc-fold-body { padding: 1.15rem 1.25rem 1.25rem; }
 
 @media (max-width: 639px) {
-  .pc-fold-head { padding: .85rem 1.05rem; }
+  .pc-fold-head { padding: .88rem 1.05rem; }
   .pc-fold-body { padding: 1rem 1.05rem 1.05rem; }
+}
+@media (prefers-reduced-motion: reduce) {
+  .pc input, .pc textarea, .pc select, .pc-x, .pc-chip, .pc-q, .pc-fold-head, .pc-fold-toggle { transition: none; }
 }
 </style>
 
@@ -128,7 +188,7 @@
     {% endif %}
 
     <div>
-      <label>Tez seçim (ümumi yaxşı saatlar)</label>
+      <label style="margin-bottom:.38rem">Tez seçim (ümumi yaxşı saatlar)</label>
       <div class="row">
         <button type="button" class="pc-chip" data-day="0" data-hour="20">Bu gün 20:00</button>
         <button type="button" class="pc-chip" data-day="1" data-hour="13">Sabah 13:00</button>

@@ -3,33 +3,120 @@
 
 {% block head %}
 <style>
-.nt { max-width: 40rem; margin: 0 auto; display: flex; flex-direction: column; gap: .75rem; }
-.nt h1 { margin: 0; font-size: 1.35rem; }
-.nt-tabs { display: grid; grid-template-columns: 1fr 1fr; gap: .35rem; }
-.nt-tabs a { text-align: center; padding: .6rem; border-radius: 10px; border: 1px solid var(--border); background: var(--surface); color: var(--text-2); text-decoration: none; font-weight: 600; font-size: .9rem; }
-.nt-tabs a.active { background: var(--primary); border-color: var(--primary); color: #fff; }
-.nt-item { background: var(--surface); border: 1px solid var(--border); border-radius: 12px; padding: .85rem 1rem; display: flex; flex-direction: column; gap: .4rem; }
-.nt-item.unread { border-color: var(--primary); }
-.nt-top { display: flex; justify-content: space-between; gap: .6rem; font-size: .92rem; }
-.nt-time { color: var(--text-3); font-size: .75rem; white-space: nowrap; }
-.nt-body { margin: 0; font-size: .88rem; color: var(--text-2); white-space: pre-line; overflow-wrap: anywhere; }
-.nt-actions { display: flex; justify-content: space-between; align-items: center; gap: .5rem; }
+.nt {
+  max-width: 42rem; margin: 0 auto;
+  display: flex; flex-direction: column; gap: .85rem;
+  padding: .25rem 0 1.5rem;
+}
+.nt-header {
+  display: flex; flex-direction: column; gap: .2rem;
+  padding-bottom: .35rem;
+}
+.nt-header h1 {
+  margin: 0; font-family: var(--font-display);
+  font-size: clamp(1.35rem, 2.4vw, 1.6rem);
+  font-weight: 700; letter-spacing: -0.02em; color: var(--text);
+}
+.nt-header p { margin: 0; font-size: .88rem; color: var(--text-2); }
+
+.nt-tabs {
+  display: grid; grid-template-columns: 1fr 1fr; gap: .3rem;
+  background: var(--surface); border: 1px solid var(--border);
+  padding: .28rem; border-radius: 13px;
+}
+.nt-tabs a {
+  text-align: center; padding: .6rem .75rem;
+  border-radius: 10px; border: 1px solid transparent;
+  background: transparent; color: var(--text-2);
+  text-decoration: none; font-weight: 600; font-size: .88rem;
+  transition: color .2s var(--ease), background .2s var(--ease), border-color .2s var(--ease);
+}
+.nt-tabs a:hover:not(.active) { color: var(--text); background: var(--hover-bg); }
+.nt-tabs a.active {
+  background: var(--primary); border-color: var(--primary); color: #fff;
+}
+
+.nt-alert {
+  padding: .78rem .95rem; border-radius: 12px;
+  background: rgba(239, 68, 68, .1);
+  border: 1px solid rgba(239, 68, 68, .32);
+  color: #fca5a5; font-size: .86rem;
+}
+
+.nt-item {
+  background: var(--surface); border: 1px solid var(--border);
+  border-radius: 14px; padding: 1rem 1.1rem;
+  display: flex; flex-direction: column; gap: .5rem;
+  transition: border-color .2s var(--ease), transform .2s var(--ease);
+}
+.nt-item:hover { border-color: var(--border-2); transform: translateY(-1px); }
+.nt-item.unread {
+  border-color: rgba(var(--p-rgb, 59 130 246) / .38);
+  box-shadow: inset 3px 0 0 var(--primary);
+}
+.nt-top {
+  display: flex; justify-content: space-between; align-items: baseline;
+  gap: .75rem; font-size: .94rem; color: var(--text);
+}
+.nt-top strong { font-weight: 600; letter-spacing: -0.01em; }
+.nt-time { color: var(--text-3); font-size: .75rem; white-space: nowrap; font-variant-numeric: tabular-nums; }
+.nt-body {
+  margin: 0; font-size: .88rem; line-height: 1.55;
+  color: var(--text-2); white-space: pre-line; overflow-wrap: anywhere;
+}
+.nt-actions {
+  display: flex; justify-content: space-between; align-items: center;
+  gap: .5rem; padding-top: .25rem;
+}
 .nt-actions form { margin: 0; }
-.nt-select, .nt-btn { min-height: 38px; border-radius: 9px; border: 1px solid var(--border); background: var(--bg); color: var(--text); font: 500 .85rem var(--font-sans); padding: 0 .75rem; }
+
+.nt-select, .nt-btn {
+  min-height: 38px; border-radius: 9px;
+  border: 1px solid var(--border);
+  background: var(--bg); color: var(--text);
+  font: 500 .84rem var(--font-sans); padding: 0 .78rem;
+  color-scheme: dark;
+  transition: border-color .2s var(--ease), background .2s var(--ease), color .2s var(--ease), transform .16s var(--ease);
+}
+.nt-select:hover, .nt-btn:hover { border-color: var(--border-2); background: var(--surface-2); }
+.nt-select:focus { outline: none; border-color: var(--primary); box-shadow: 0 0 0 3px var(--primary-soft); }
 .nt-btn { cursor: pointer; }
-.nt-btn.del { color: #ef4444; margin-left: auto; }
-.nt-empty { text-align: center; color: var(--text-3); padding: 2rem 1rem; }
+.nt-btn:active { transform: scale(.97); }
+.nt-btn.del { color: #f87171; margin-left: auto; }
+.nt-btn.del:hover {
+  background: rgba(239, 68, 68, .12);
+  border-color: rgba(239, 68, 68, .35);
+  color: #fca5a5;
+}
+
+.nt-clear-form { display: flex; justify-content: flex-end; margin-top: .25rem; }
+.nt-empty {
+  text-align: center; color: var(--text-3);
+  padding: 2.75rem 1.25rem; font-size: .9rem;
+  background: var(--surface); border: 1px solid var(--border);
+  border-radius: 14px;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .nt-tabs a, .nt-item, .nt-select, .nt-btn { transition: none; }
+  .nt-item:hover { transform: none; }
+}
 </style>
 {% endblock %}
 
 {% block content %}
 <div class="nt">
-  <h1>Bildirişlər</h1>
+  <header class="nt-header">
+    <h1>Bildirişlər</h1>
+    <p>Yeni sifarişləri və sistem qeydlərini buradan izləyin.</p>
+  </header>
+
   <nav class="nt-tabs">
     <a href="/notifications?tab=orders"{% if tab == 'orders' %} class="active"{% endif %}>Sifarişlər ({{ orders|length }})</a>
     <a href="/notifications?tab=notes"{% if tab == 'notes' %} class="active"{% endif %}>Qeydlər ({{ notes|length }})</a>
   </nav>
-  {% if error %}<div class="nt-item" role="alert">Əməliyyat alınmadı, yenidən yoxlayın.</div>{% endif %}
+
+  {% if error %}<div class="nt-alert" role="alert">Əməliyyat alınmadı, yenidən yoxlayın.</div>{% endif %}
 
   {% if tab == 'orders' %}
     {% for o in orders %}
@@ -73,7 +160,7 @@
     <div class="nt-empty">Qeyd yoxdur.</div>
     {% endfor %}
     {% if notes %}
-    <form method="POST" action="/notifications/notes/clear" onsubmit="return confirm('Bütün qeydlər silinsin?')">
+    <form method="POST" action="/notifications/notes/clear" class="nt-clear-form" onsubmit="return confirm('Bütün qeydlər silinsin?')">
       <button class="nt-btn del" type="submit">Hamısını sil</button>
     </form>
     {% endif %}

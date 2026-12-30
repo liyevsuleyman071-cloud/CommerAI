@@ -145,11 +145,19 @@ async def shop_chat(request: Request, slug: str):
     stored_msg = (msg + (" " + label if label else "")).strip()
 
     try:
-        answer = ask_buyer_agent(seller_id, base_url, prompt_msg, history=history, images=images)
+        answer = ask_buyer_agent(
+            seller_id,
+            base_url,
+            prompt_msg,
+            history=history,
+            images=images,
+            sender_id=vid,
+        )
         if vid:
             _mem_add(seller_id, vid, stored_msg, answer)
         return {"answer": answer}
     except Exception as error:
+        plans.give_back(seller_id, "replies_monthly")
         if is_retryable_ai_error(error):
             return JSONResponse({"error": "AI hazırda yüklüdür. 1 dəqiqə sonra yenidən yoxlayın."}, status_code=429)
         print("Shop AI xətası:", type(error).__name__, error)

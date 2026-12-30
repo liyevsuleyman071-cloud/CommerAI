@@ -3,6 +3,7 @@ Satıcı (linkdən məhsul əlavə etmə + şəkil/sənəd), mağaza və sosial 
 import json
 import math
 import re
+from contextvars import ContextVar
 from functools import lru_cache
 
 from langchain_core.messages import AIMessage, AIMessageChunk, HumanMessage, SystemMessage
@@ -26,6 +27,10 @@ from posting import make_post_tools
 from social_analyst import analyze_social_performance, find_seller_posts
 
 OFFTOPIC_MARK = "__OFFTOPIC__"
+MAX_HISTORY_ITEMS = 12
+
+# sender_id keş açarında saxlanılmır — RAM-da hər satıcı/platforma üçün tək qrafik qurulur
+_ACTIVE_SENDER_ID: ContextVar[str] = ContextVar("active_sender_id", default="")
 
 SYSTEM_PROMPT = """
 Sən Gelivy platformasının satıcı köməkçisi AI assistentsən. Azərbaycanca, qısa və aydın cavab ver. Markdown işarələrindən (**, #, `, -) istifadə etmə, sadə mətn yaz.
@@ -367,7 +372,7 @@ def make_tools(user_id: str, base_url: str):
     ]
 
 
-def make_buyer_tools(user_id: str, base_url: str, platform: str = "shop", sender_id: str = ""):
+def make_buyer_tools(user_id: str, base_url: str, platform: str = "shop"):
     """Alıcı üçün oxuma alətləri + sifariş qəbulu + satıcıya AI qeydi."""
 
     @tool
@@ -456,6 +461,7 @@ def make_buyer_tools(user_id: str, base_url: str, platform: str = "shop", sender
             return json.dumps({"error": "Məhsul qeyd olunmayıb."}, ensure_ascii=False)
         if not customer_phone:
             return json.dumps({"error": "Əlaqə telefon nömrəsi tələb olunur."}, ensure_ascii=False)
+        sender_id = _ACTIVE_SENDER_ID.get() or ""
         try:
             order = create_order(
                 seller_id=user_id,
@@ -497,6 +503,7 @@ def make_buyer_tools(user_id: str, base_url: str, platform: str = "shop", sender
         note = (note or "").strip()
         if not note:
             return json.dumps({"error": "Qeyd boşdur."}, ensure_ascii=False)
+        sender_id = _ACTIVE_SENDER_ID.get() or ""
         ok = create_seller_notification(
             seller_id=user_id,
             kind="ai_note",
@@ -542,17 +549,27 @@ def get_buyer_agent(
     mode: str = "shop",
     model_name: str = MODEL,
     platform: str = "shop",
-    sender_id: str = "",
 ):
     prompt = WEBHOOK_SYSTEM_PROMPT if mode == "webhook" else BUYER_SYSTEM_PROMPT
-    return _compile_graph(make_buyer_tools(user_id, base_url, platform, sender_id), prompt, model_name, temperature=0.25)
+    return _compile_graph(make_buyer_tools(user_id, base_url, platform), prompt, model_name, temperature=0.25)
 
 
-def build_messages(history: list[dict], message: str, images: list[str] | None = None) -> list:
+def build_messages(
+    history: list[dict],
+    message: str,
+    images: list[str] | None = None,
+    max_history: int = MAX_HISTORY_ITEMS,
+) -> list:
     messages = []
-    for item in history:
-        messages.append(HumanMessage(content=item["message"]))
-        messages.append(AIMessage(content=item["answer"]))
+    recent = (history or [])[-max_history:] if max_history > 0 else []
+    for item in recent:
+        if not isinstance(item, dict):
+            continue
+        user_msg = item.get("message")
+        ai_msg = item.get("answer")
+        if user_msg is not None and ai_msg is not None:
+            messages.append(HumanMessage(content=str(user_msg)))
+            messages.append(AIMessage(content=str(ai_msg)))
     messages.append(_human_message(message, images))
     return messages
 
@@ -623,13 +640,17 @@ def ask_buyer_agent(
     images: list[str] | None = None,
     sender_id: str = "",
 ) -> str:
-    return _invoke_with_fallback(
-        lambda m: get_buyer_agent(user_id, base_url, "shop", m, platform="shop", sender_id=sender_id),
-        build_messages(history or [], message, images=images),
-        recursion_limit=12,
-        label="Buyer agent",
-        has_images=bool(images),
-    )
+    token = _ACTIVE_SENDER_ID.set(sender_id or "")
+    try:
+        return _invoke_with_fallback(
+            lambda m: get_buyer_agent(user_id, base_url, "shop", m, platform="shop"),
+            build_messages(history or [], message, images=images),
+            recursion_limit=12,
+            label="Buyer agent",
+            has_images=bool(images),
+        )
+    finally:
+        _ACTIVE_SENDER_ID.reset(token)
 
 
 CHAT_RULE = f"""
@@ -655,13 +676,17 @@ def ask_webhook_agent(
     messages = build_messages(history or [], message, images=images)
     if history:
         messages.insert(0, SystemMessage(content=CHAT_RULE))
-    answer = _invoke_with_fallback(
-        lambda m: get_buyer_agent(user_id, base_url, "webhook", m, platform=platform, sender_id=sender_id),
-        messages,
-        recursion_limit=10,
-        label="Webhook agent",
-        has_images=bool(images),
-    )
+    token = _ACTIVE_SENDER_ID.set(sender_id or "")
+    try:
+        answer = _invoke_with_fallback(
+            lambda m: get_buyer_agent(user_id, base_url, "webhook", m, platform=platform),
+            messages,
+            recursion_limit=10,
+            label="Webhook agent",
+            has_images=bool(images),
+        )
+    finally:
+        _ACTIVE_SENDER_ID.reset(token)
     if history and OFFTOPIC_MARK in answer:
         return OFFTOPIC_MARK
     if include_link and shop_url:

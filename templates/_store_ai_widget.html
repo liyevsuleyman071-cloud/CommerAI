@@ -8,32 +8,44 @@
   width: 54px;
   height: 54px;
   border-radius: 999px;
-  border: none;
+  border: 1px solid rgba(255, 255, 255, .14);
   background: var(--primary);
   color: #fff;
   display: grid;
   place-items: center;
   cursor: pointer;
-  box-shadow: 0 8px 20px rgba(0, 0, 0, .2);
+  box-shadow: 0 10px 28px rgba(0, 0, 0, .42);
+  transition: background .2s var(--ease), transform .2s var(--ease), box-shadow .2s var(--ease);
 }
-.sai-fab:hover { background: var(--primary-dark); }
-.sai-fab svg { width: 24px; height: 24px; }
+.sai-fab:hover {
+  background: var(--primary-dark);
+  transform: translateY(-2px);
+  box-shadow: 0 14px 32px rgba(0, 0, 0, .5);
+}
+.sai-fab:active { transform: scale(.96); }
+.sai-fab svg { width: 23px; height: 23px; }
 .sai-fab.hidden { display: none !important; }
+
+@keyframes sai-pop {
+  from { opacity: 0; transform: translateY(10px) scale(.98); }
+  to { opacity: 1; transform: translateY(0) scale(1); }
+}
 
 .sai-panel {
   position: fixed;
   right: 1rem;
   bottom: 1rem;
   z-index: 66;
-  width: min(360px, calc(100vw - 2rem));
-  height: min(520px, calc(100dvh - 5rem));
+  width: min(368px, calc(100vw - 2rem));
+  height: min(530px, calc(100dvh - 5rem));
   display: flex;
   flex-direction: column;
   background: var(--surface);
-  border: 1px solid var(--border);
-  border-radius: 16px;
+  border: 1px solid var(--border-2);
+  border-radius: 18px;
   overflow: hidden;
-  box-shadow: 0 12px 32px rgba(0, 0, 0, .22);
+  box-shadow: 0 22px 48px rgba(0, 0, 0, .52);
+  animation: sai-pop .24s var(--ease);
 }
 .sai-panel.hidden { display: none !important; }
 
@@ -41,41 +53,54 @@
   display: flex;
   align-items: center;
   justify-content: space-between;
-  gap: .5rem;
-  padding: .75rem .95rem;
+  gap: .6rem;
+  padding: .82rem .95rem;
   border-bottom: 1px solid var(--border);
   background: var(--surface);
 }
-.sai-title { font-size: .92rem; font-weight: 700; color: var(--text); margin: 0; }
-.sai-sub { font-size: .72rem; color: var(--text-3); margin: 0; }
+.sai-title {
+  font-family: var(--font-display);
+  font-size: .92rem;
+  font-weight: 700;
+  color: var(--text);
+  margin: 0;
+  letter-spacing: -0.01em;
+}
+.sai-sub { font-size: .73rem; color: var(--text-3); margin: .1rem 0 0; }
 .sai-close {
   width: 32px;
   height: 32px;
-  border-radius: 8px;
+  border-radius: 9px;
   border: 1px solid var(--border);
   background: var(--bg);
-  color: var(--text);
+  color: var(--text-2);
   font-size: 1.15rem;
   line-height: 1;
   cursor: pointer;
+  transition: background .18s var(--ease), border-color .18s var(--ease), color .18s var(--ease);
 }
-.sai-close:hover { background: var(--hover-bg); }
+.sai-close:hover { background: var(--hover-bg); border-color: var(--border-2); color: var(--text); }
 
 .sai-msgs {
   flex: 1;
   overflow-y: auto;
-  padding: .85rem;
+  padding: .9rem;
   display: flex;
   flex-direction: column;
-  gap: .55rem;
+  gap: .6rem;
   background: var(--bg);
+  scrollbar-width: thin;
+  scrollbar-color: rgba(255, 255, 255, .14) transparent;
 }
+.sai-msgs::-webkit-scrollbar { width: 5px; }
+.sai-msgs::-webkit-scrollbar-thumb { background: rgba(255, 255, 255, .14); border-radius: 999px; }
+
 .sai-msg {
-  max-width: 85%;
-  padding: .55rem .8rem;
-  border-radius: 12px;
+  max-width: 86%;
+  padding: .58rem .84rem;
+  border-radius: 13px;
   font-size: .86rem;
-  line-height: 1.45;
+  line-height: 1.48;
   white-space: pre-wrap;
   word-break: break-word;
 }
@@ -99,13 +124,14 @@
   border-radius: 8px;
   margin-bottom: .35rem;
   object-fit: cover;
+  border: 1px solid rgba(255, 255, 255, .12);
 }
 
 .sai-preview {
   display: flex;
   align-items: center;
-  gap: .45rem;
-  padding: .45rem .65rem;
+  gap: .5rem;
+  padding: .48rem .7rem;
   border-top: 1px solid var(--border);
   background: var(--surface-2);
   font-size: .78rem;
@@ -115,9 +141,9 @@
 .sai-preview-img {
   width: 34px;
   height: 34px;
-  border-radius: 6px;
+  border-radius: 7px;
   object-fit: cover;
-  border: 1px solid var(--border);
+  border: 1px solid var(--border-2);
 }
 .sai-preview-name {
   flex: 1;
@@ -129,17 +155,19 @@
   background: none;
   border: none;
   color: var(--text-3);
-  font-size: 1.1rem;
+  font-size: 1.15rem;
   cursor: pointer;
   line-height: 1;
   padding: 0 .25rem;
+  transition: color .18s var(--ease);
 }
+.sai-preview-rm:hover { color: #f87171; }
 
 .sai-form {
   display: flex;
   align-items: center;
-  gap: .35rem;
-  padding: .6rem;
+  gap: .38rem;
+  padding: .62rem;
   border-top: 1px solid var(--border);
   background: var(--surface);
 }
@@ -154,26 +182,33 @@
   place-items: center;
   cursor: pointer;
   flex-shrink: 0;
+  transition: background .18s var(--ease), border-color .18s var(--ease), color .18s var(--ease);
 }
-.sai-attach:hover { background: var(--hover-bg); color: var(--text); }
-.sai-attach svg { width: 18px; height: 18px; }
+.sai-attach:hover { background: var(--hover-bg); border-color: var(--border-2); color: var(--text); }
+.sai-attach svg { width: 17px; height: 17px; }
 .sai-file-input { display: none; }
 
 .sai-input {
   flex: 1;
   min-width: 0;
   min-height: 38px;
-  padding: 0 .7rem;
+  padding: 0 .75rem;
   border-radius: 10px;
   border: 1px solid var(--border);
   background: var(--bg);
   color: var(--text);
   font: 400 .9rem var(--font-sans);
+  transition: border-color .2s var(--ease), box-shadow .2s var(--ease);
 }
-.sai-input:focus { outline: none; border-color: var(--primary); }
+.sai-input::placeholder { color: var(--text-3); }
+.sai-input:focus {
+  outline: none;
+  border-color: var(--primary);
+  box-shadow: 0 0 0 3px var(--primary-soft);
+}
 .sai-send {
   min-height: 38px;
-  padding: 0 .85rem;
+  padding: 0 .9rem;
   border-radius: 10px;
   border: none;
   background: var(--primary);
@@ -181,8 +216,17 @@
   font: 600 .82rem var(--font-sans);
   cursor: pointer;
   flex-shrink: 0;
+  transition: background .18s var(--ease), transform .16s var(--ease), opacity .18s var(--ease);
 }
-.sai-send:disabled { opacity: .5; cursor: not-allowed; }
+.sai-send:hover:not(:disabled) { background: var(--primary-dark); }
+.sai-send:active:not(:disabled) { transform: scale(.96); }
+.sai-send:disabled { opacity: .45; cursor: not-allowed; }
+
+@media (prefers-reduced-motion: reduce) {
+  .sai-panel { animation: none; }
+  .sai-fab, .sai-close, .sai-attach, .sai-input, .sai-send, .sai-preview-rm { transition: none; }
+  .sai-fab:hover { transform: none; }
+}
 </style>
 
 <button type="button" id="sai-fab" class="sai-fab" aria-label="AI köməkçini aç">

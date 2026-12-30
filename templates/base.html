@@ -6,13 +6,13 @@
   <title>{% block title %}Gelivy{% endblock %}</title>
   <link rel="preconnect" href="https://fonts.googleapis.com">
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
-  <link href="https://fonts.googleapis.com/css2?family=Plus+Jakarta+Sans:wght@400;500;600;700&family=Space+Grotesk:wght@600;700&display=swap" rel="stylesheet">
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&display=swap" rel="stylesheet">
   <script>
-    window.DEFAULT_THEME = '#2563eb';
+    window.DEFAULT_THEME = '#3b82f6';
     window.hexToRgb = function (hex) {
       hex = String(hex || '').trim().replace('#', '');
       if (hex.length === 3) hex = hex.split('').map(c => c + c).join('');
-      if (!/^[0-9a-fA-F]{6}$/.test(hex)) return [37, 99, 235];
+      if (!/^[0-9a-fA-F]{6}$/.test(hex)) return [59, 130, 246];
       const n = parseInt(hex, 16);
       return [(n >> 16) & 255, (n >> 8) & 255, n & 255];
     };
@@ -20,8 +20,8 @@
     window.mixRgb = (rgb, target, ratio) => rgb.map((c, i) => Math.round(c * (1 - ratio) + target[i] * ratio));
     window.applyThemeColor = function (hex, persist) {
       const base = window.hexToRgb(hex);
-      const dark = window.mixRgb(base, [0, 0, 0], 0.18);
-      const light = window.mixRgb(base, [255, 255, 255], 0.75);
+      const dark = window.mixRgb(base, [0, 0, 0], 0.16);
+      const light = window.mixRgb(base, [255, 255, 255], 0.72);
       const root = document.documentElement.style;
       root.setProperty('--p-rgb', base.join(' '));
       root.setProperty('--p-dark-rgb', dark.join(' '));
@@ -35,114 +35,127 @@
   </script>
   <style>
     :root {
-      --font-sans: "Plus Jakarta Sans", system-ui, -apple-system, "Segoe UI", Roboto, sans-serif;
-      --font-display: "Space Grotesk", "Plus Jakarta Sans", system-ui, -apple-system, sans-serif;
-      --bg: #ffffff;
-      --body-bg: #f6f8fb;
-      --surface: #ffffff;
-      --surface-2: #f1f5f9;
-      --header-bg: #ffffff;
-      --header-border: #e5e7eb;
-      --border: #e5e7eb;
-      --border-2: #cbd5e1;
-      --text: #0f172a;
-      --text-2: #475569;
-      --text-3: #94a3b8;
-      --hover-bg: #f1f5f9;
-      --primary: rgb(var(--p-rgb, 37 99 235));
-      --primary-dark: rgb(var(--p-dark-rgb, 29 78 216));
-      --primary-soft: rgba(var(--p-rgb, 37 99 235) / 0.10);
-      --primary-soft-2: rgba(var(--p-rgb, 37 99 235) / 0.18);
-    }
-    @media (prefers-color-scheme: dark) {
-      :root {
-        --bg: #0f172a;
-        --body-bg: #0b1120;
-        --surface: #111827;
-        --surface-2: #1e293b;
-        --header-bg: #111827;
-        --header-border: #1e293b;
-        --border: #1e293b;
-        --border-2: #334155;
-        --text: #f8fafc;
-        --text-2: #cbd5e1;
-        --text-3: #94a3b8;
-        --hover-bg: #1e293b;
-      }
+      color-scheme: dark;
+      --font-sans: "Inter", system-ui, -apple-system, "Segoe UI", Roboto, sans-serif;
+      --font-display: "Inter", system-ui, -apple-system, "Segoe UI", Roboto, sans-serif;
+      --body-bg: #09090b;
+      --bg: #0f0f12;
+      --surface: #121216;
+      --surface-2: #18181d;
+      --header-bg: #0c0c0f;
+      --header-border: rgba(255, 255, 255, 0.08);
+      --border: rgba(255, 255, 255, 0.08);
+      --border-2: rgba(255, 255, 255, 0.15);
+      --text: #f4f4f5;
+      --text-2: #a1a1aa;
+      --text-3: #71717a;
+      --hover-bg: rgba(255, 255, 255, 0.06);
+      --primary: rgb(var(--p-rgb, 59 130 246));
+      --primary-dark: rgb(var(--p-dark-rgb, 37 99 235));
+      --primary-soft: rgba(var(--p-rgb, 59 130 246) / 0.14);
+      --primary-soft-2: rgba(var(--p-rgb, 59 130 246) / 0.24);
+      --ease: cubic-bezier(0.22, 1, 0.36, 1);
     }
 
     *, *::before, *::after { box-sizing: border-box; }
+    html { scroll-behavior: smooth; }
     html, body { margin: 0; padding: 0; }
-    ::selection { background: var(--primary-soft-2); color: var(--text); }
+    ::selection { background: var(--primary-soft-2); color: #fff; }
+    :focus-visible { outline: 2px solid var(--primary); outline-offset: 2px; }
 
     body {
-      background: var(--body-bg); color: var(--text); font-family: var(--font-sans);
-      line-height: 1.5; min-height: 100vh; padding-bottom: 4.5rem; -webkit-font-smoothing: antialiased;
+      background: var(--body-bg);
+      color: var(--text);
+      font-family: var(--font-sans);
+      line-height: 1.5;
+      min-height: 100vh;
+      padding-bottom: 4.5rem;
+      -webkit-font-smoothing: antialiased;
     }
-    h1, h2, h3, .app-logo-text, .app-footer-logo { font-family: var(--font-display); letter-spacing: -0.02em; }
+
+    h1, h2, h3, .app-logo-text, .app-footer-logo {
+      font-family: var(--font-display);
+      letter-spacing: -0.02em;
+    }
     .hidden { display: none !important; }
     .sr-only { position: absolute; width: 1px; height: 1px; padding: 0; margin: -1px; overflow: hidden; clip: rect(0, 0, 0, 0); white-space: nowrap; border: 0; }
 
+    /* Başlıq */
     .app-header {
       position: fixed; top: 0; left: 0; right: 0; z-index: 50; height: 3.75rem;
       display: flex; align-items: center; justify-content: space-between; gap: .75rem;
-      padding: 0 1rem; background: var(--header-bg); border-bottom: 1px solid var(--header-border);
+      padding: 0 1rem;
+      background: var(--header-bg);
+      border-bottom: 1px solid var(--header-border);
     }
-    .app-header-left { display: flex; align-items: center; gap: 1rem; min-width: 0; }
-    .app-logo { display: inline-flex; align-items: center; gap: .5rem; text-decoration: none; flex-shrink: 0; }
-    .app-logo-mark { width: 1.85rem; height: 1.85rem; border-radius: 9px; background: var(--primary); color: #fff; display: grid; place-items: center; }
+    .app-header-left { display: flex; align-items: center; gap: 1.25rem; min-width: 0; }
+    .app-logo {
+      display: inline-flex; align-items: center; gap: .55rem; text-decoration: none; flex-shrink: 0;
+      transition: opacity .18s var(--ease);
+    }
+    .app-logo:hover { opacity: .88; }
+    .app-logo-mark {
+      width: 1.9rem; height: 1.9rem; border-radius: 9px;
+      background: var(--primary); color: #fff; display: grid; place-items: center;
+      transition: background .2s var(--ease);
+    }
     .app-logo-mark svg { width: 1rem; height: 1rem; }
     .app-logo-text { font-size: 1.05rem; font-weight: 700; color: var(--text); }
 
-    .top-nav { display: none; align-items: center; gap: .15rem; }
+    .top-nav { display: none; align-items: center; gap: .2rem; }
     .top-link {
-      display: inline-flex; align-items: center; padding: .42rem .75rem; border-radius: 999px;
-      font-size: .85rem; font-weight: 500; text-decoration: none; color: var(--text-2); white-space: nowrap;
-      transition: background .15s, color .15s;
+      display: inline-flex; align-items: center; padding: .42rem .8rem; border-radius: 999px;
+      font-size: .85rem; font-weight: 500; text-decoration: none; color: var(--text-2);
+      white-space: nowrap;
+      transition: background .2s var(--ease), color .2s var(--ease), transform .16s var(--ease);
     }
     .top-link:hover { background: var(--hover-bg); color: var(--text); }
-    .top-link.active { background: var(--primary-soft); color: var(--primary); }
+    .top-link:active { transform: scale(0.97); }
+    .top-link.active { background: var(--primary-soft); color: #93c5fd; font-weight: 600; }
 
     .app-header-right { display: flex; align-items: center; gap: .5rem; flex-shrink: 0; }
     .msg-icon-btn {
       position: relative; width: 2.15rem; height: 2.15rem; border-radius: 999px;
       display: inline-flex; align-items: center; justify-content: center;
-      color: var(--text-2); text-decoration: none; border: 1px solid var(--border);
-      background: var(--surface);
+      color: var(--text-2); text-decoration: none;
+      border: 1px solid var(--border); background: var(--surface);
+      transition: background .2s var(--ease), color .2s var(--ease), border-color .2s var(--ease), transform .16s var(--ease);
     }
-    .msg-icon-btn:hover { background: var(--hover-bg); color: var(--text); }
-    .msg-icon-btn.active { background: var(--primary-soft); color: var(--primary); border-color: var(--primary); }
-    .msg-icon-btn svg { width: 1.05rem; height: 1.05rem; }
+    .msg-icon-btn:hover { background: var(--hover-bg); color: var(--text); border-color: var(--border-2); }
+    .msg-icon-btn:active { transform: scale(0.96); }
+    .msg-icon-btn.active { background: var(--primary-soft); color: #93c5fd; border-color: rgba(59, 130, 246, 0.45); }
+    .msg-icon-btn svg { width: 1.02rem; height: 1.02rem; }
     .msg-badge {
       position: absolute; top: -4px; right: -4px; min-width: 1.1rem; height: 1.1rem;
       padding: 0 .25rem; border-radius: 999px; background: #ef4444; color: #fff;
-      font-size: .65rem; font-weight: 700; display: inline-flex; align-items: center; justify-content: center;
-      line-height: 1;
+      font-size: .64rem; font-weight: 700; display: inline-flex; align-items: center; justify-content: center;
+      line-height: 1; border: 2px solid var(--header-bg);
     }
 
     .user-chip {
-      display: none; align-items: center; gap: .45rem;
-      padding: .25rem .65rem .25rem .3rem; border-radius: 999px;
-      background: var(--surface-2); color: var(--text); text-decoration: none; font-size: .8rem; font-weight: 500;
+      display: none; align-items: center; gap: .48rem;
+      padding: .24rem .62rem .24rem .28rem; border-radius: 999px;
+      background: var(--surface); border: 1px solid var(--border);
+      color: var(--text); text-decoration: none; font-size: .8rem; font-weight: 500;
+      transition: background .2s var(--ease), border-color .2s var(--ease), transform .16s var(--ease);
     }
-    .user-chip:hover { background: var(--hover-bg); }
+    .user-chip:hover { background: var(--surface-2); border-color: var(--border-2); }
+    .user-chip:active { transform: scale(0.98); }
     .user-chip-avatar {
-      width: 1.5rem; height: 1.5rem; border-radius: 999px; background: var(--primary); color: #fff;
+      width: 1.55rem; height: 1.55rem; border-radius: 999px; background: var(--primary); color: #fff;
       display: inline-flex; align-items: center; justify-content: center; font-size: .72rem; font-weight: 700;
     }
     .user-chip-name { max-width: 9rem; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
-
     .user-chip-shop {
       max-width: 10rem; overflow: hidden; text-overflow: ellipsis; white-space: nowrap;
-      font-family: var(--font-display); font-weight: 700; font-size: .84rem; color: var(--primary);
+      font-family: var(--font-display); font-weight: 700; font-size: .82rem; color: #93c5fd;
       letter-spacing: -0.01em; padding-left: .5rem; border-left: 1px solid var(--border);
     }
     .user-chip-plan {
-      padding: .12rem .48rem; border-radius: 999px;
-      background: var(--primary-soft); color: var(--primary);
-      font-size: .7rem; font-weight: 700; white-space: nowrap;
+      padding: .12rem .5rem; border-radius: 999px;
+      background: var(--primary-soft); color: #93c5fd;
+      font-size: .68rem; font-weight: 700; white-space: nowrap;
     }
-    /* Telefonda yer az olduğu üçün yalnız mağaza adı göstərilir */
     @media (max-width: 639px) {
       .user-chip.has-shop { display: inline-flex; }
       .user-chip.has-shop .user-chip-name { display: none; }
@@ -152,45 +165,61 @@
 
     .logout-form { display: inline; margin: 0; }
     .logout-btn {
-      padding: .42rem .75rem; border-radius: 999px; font: 500 .8rem var(--font-sans);
-      background: none; border: 1px solid var(--border); cursor: pointer; color: var(--text-2);
+      padding: .4rem .78rem; border-radius: 999px; font: 500 .8rem var(--font-sans);
+      background: transparent; border: 1px solid var(--border); cursor: pointer; color: var(--text-2);
+      transition: background .2s var(--ease), color .2s var(--ease), border-color .2s var(--ease), transform .16s var(--ease);
     }
-    .logout-btn:hover { background: var(--hover-bg); color: var(--text); }
+    .logout-btn:hover { background: var(--hover-bg); color: var(--text); border-color: var(--border-2); }
+    .logout-btn:active { transform: scale(0.97); }
 
-    .app-main { padding-top: 3.75rem; }
-    .app-content { max-width: 76rem; margin: 0 auto; padding: 1rem; }
+    /* Əsas sahə */
+    .app-main { padding-top: 3.75rem; min-height: 100vh; display: flex; flex-direction: column; }
+    .app-content { flex: 1; width: 100%; max-width: 76rem; margin: 0 auto; padding: 1rem; }
 
-    .app-footer { border-top: 1px solid var(--border); background: var(--surface); margin-top: 1.5rem; }
+    /* Alt hissə */
+    .app-footer {
+      border-top: 1px solid var(--border);
+      background: var(--body-bg);
+      margin-top: 2rem;
+    }
     .app-footer-inner {
-      max-width: 76rem; margin: 0 auto; padding: 1.15rem 1rem;
+      max-width: 76rem; margin: 0 auto; padding: 1.2rem 1rem;
       display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between;
       gap: .6rem 1.25rem; font-size: .8rem; color: var(--text-3);
     }
-    .app-footer-logo { font-size: .95rem; font-weight: 700; color: var(--primary); }
-    .app-footer-nav { display: flex; flex-wrap: wrap; gap: .25rem 1.1rem; }
-    .app-footer-nav a { color: var(--text-2); text-decoration: none; }
+    .app-footer-logo { font-size: .95rem; font-weight: 700; color: var(--text); }
+    .app-footer-nav { display: flex; flex-wrap: wrap; gap: .25rem 1.15rem; }
+    .app-footer-nav a { color: var(--text-2); text-decoration: none; transition: color .18s var(--ease); }
     .app-footer-nav a:hover { color: var(--text); }
 
+    /* Mobil menyu */
     .mobile-nav {
-      position: fixed; bottom: 0; left: 0; right: 0; z-index: 50; height: 3.75rem;
+      position: fixed; bottom: 0; left: 0; right: 0; z-index: 50; height: 3.85rem;
       display: flex; align-items: stretch; justify-content: space-around;
       background: var(--header-bg); border-top: 1px solid var(--header-border);
-      padding: .25rem .25rem env(safe-area-inset-bottom, 0);
+      padding: .25rem .3rem env(safe-area-inset-bottom, 0);
     }
     .mobile-link {
       flex: 1; display: flex; flex-direction: column; align-items: center; justify-content: center;
-      gap: .1rem; text-decoration: none; color: var(--text-3); font-size: .62rem; font-weight: 500; border-radius: 10px;
+      gap: .12rem; text-decoration: none; color: var(--text-3); font-size: .64rem; font-weight: 500;
+      border-radius: 10px;
+      transition: background .2s var(--ease), color .2s var(--ease), transform .16s var(--ease);
     }
+    .mobile-link:active { transform: scale(0.95); }
     .mobile-link svg { width: 1.2rem; height: 1.2rem; }
-    .mobile-link.active { color: var(--primary); background: var(--primary-soft); }
+    .mobile-link.active { color: #93c5fd; background: var(--primary-soft); }
 
     @media (min-width: 640px) {
       body { padding-bottom: 0; }
       .top-nav { display: flex; }
       .user-chip { display: inline-flex; }
       .mobile-nav { display: none; }
-      .app-content { padding: 1.25rem 1.5rem; }
-      .app-footer-inner { padding: 1.2rem 1.5rem; }
+      .app-content { padding: 1.4rem 1.5rem; }
+      .app-footer-inner { padding: 1.25rem 1.5rem; }
+    }
+    @media (prefers-reduced-motion: reduce) {
+      html { scroll-behavior: auto; }
+      *, *::before, *::after { transition-duration: 0.01ms !important; animation-duration: 0.01ms !important; }
     }
   </style>
   {% block head %}{% endblock %}
@@ -247,7 +276,7 @@
 
   <div class="app-header-right">
     {% if logged_in %}
-      <a href="/notifications" class="msg-icon-btn{% if request.url.path.startswith('/notifications') %} active{% endif %}" title="Mesajlar və AI qeydləri" aria-label="Mesajlar və AI qeydləri">
+      <a href="/notifications" class="msg-icon-btn{% if request.url.path.startswith('/notifications') %} active{% endif %}" title="Mesajlar və qeydlər" aria-label="Mesajlar və qeydlər">
         <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
           <path d="M21 15a2 2 0 01-2 2H7l-4 4V5a2 2 0 012-2h14a2 2 0 012 2z"/>
         </svg>

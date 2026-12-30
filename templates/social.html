@@ -24,24 +24,28 @@
 }
 .so-header h1 {
   margin: 0;
+  font-family: var(--font-display);
   font-size: clamp(1.35rem, 2.4vw, 1.65rem);
+  font-weight: 700;
   letter-spacing: -0.02em;
+  color: var(--text);
 }
 .so-count {
-  font-size: .84rem;
+  font-size: .82rem;
   font-weight: 600;
   color: var(--text-2);
-  padding: .35rem .8rem;
+  padding: .34rem .82rem;
   border-radius: 999px;
   background: var(--surface);
   border: 1px solid var(--border);
+  font-variant-numeric: tabular-nums;
 }
 .so-alert {
-  padding: .75rem .95rem;
+  padding: .78rem .95rem;
   border-radius: 12px;
-  background: var(--surface);
-  border: 1px solid var(--border);
-  color: var(--text-2);
+  background: rgba(239, 68, 68, .1);
+  border: 1px solid rgba(239, 68, 68, .32);
+  color: #fca5a5;
   font-size: .86rem;
 }
 .so-filters {
@@ -53,7 +57,7 @@
 .so-filters::-webkit-scrollbar { display: none; }
 .so-chip {
   min-height: 36px;
-  padding: 0 .9rem;
+  padding: 0 .95rem;
   border-radius: 999px;
   border: 1px solid var(--border);
   background: var(--surface);
@@ -61,14 +65,15 @@
   font: 500 .83rem var(--font-sans);
   white-space: nowrap;
   cursor: pointer;
-  transition: background .15s, border-color .15s, color .15s;
+  transition: background .2s var(--ease), border-color .2s var(--ease), color .2s var(--ease), transform .16s var(--ease);
 }
-.so-chip:hover { background: var(--hover-bg); color: var(--text); }
+.so-chip:hover:not(.active) { background: var(--surface-2); border-color: var(--border-2); color: var(--text); }
+.so-chip:active { transform: scale(.97); }
 .so-chip.active { background: var(--primary); border-color: var(--primary); color: #fff; }
 
 .so-grid {
   display: grid;
-  gap: .85rem;
+  gap: .9rem;
   grid-template-columns: 1fr;
 }
 @media (min-width: 640px) { .so-grid { grid-template-columns: repeat(2, minmax(0, 1fr)); } }
@@ -76,51 +81,66 @@
 .so-card {
   display: flex;
   flex-direction: column;
-  gap: .8rem;
-  padding: 1.25rem;
+  gap: .85rem;
+  padding: 1.3rem;
   border-radius: 16px;
   background: var(--surface);
   border: 1px solid var(--border);
   color: inherit;
   text-decoration: none;
-  transition: border-color .15s ease, background .15s ease;
+  transition: border-color .22s var(--ease), background .22s var(--ease), transform .22s var(--ease);
 }
-.so-card:hover { border-color: rgba(var(--p-rgb, 37 99 235) / .45); }
+.so-card:hover {
+  border-color: rgba(var(--p-rgb, 59 130 246) / .45);
+  background: var(--surface-2);
+  transform: translateY(-2px);
+}
 .so-card[hidden] { display: none; }
 .so-top { display: flex; align-items: center; justify-content: space-between; gap: .75rem; }
 .so-icon {
-  width: 42px;
-  height: 42px;
+  width: 44px;
+  height: 44px;
   border-radius: 12px;
   display: grid;
   place-items: center;
   background: var(--primary-soft);
+  border: 1px solid rgba(var(--p-rgb, 59 130 246) / .22);
   color: var(--primary);
 }
 .so-icon svg { width: 20px; height: 20px; }
 .so-badge {
   display: inline-flex;
   align-items: center;
-  gap: .35rem;
-  padding: .24rem .62rem;
+  gap: .38rem;
+  padding: .26rem .66rem;
   border-radius: 999px;
-  background: var(--surface-2);
+  background: var(--bg);
+  border: 1px solid var(--border);
   color: var(--text-3);
   font-size: .74rem;
   font-weight: 600;
 }
 .so-badge::before { content: ""; width: 6px; height: 6px; border-radius: 999px; background: var(--text-3); }
-.so-badge.on { color: #15803d; background: rgba(22, 163, 74, .10); }
-.so-badge.on::before { background: #16a34a; }
-.so-card h2 { margin: 0 0 .2rem; font-size: 1rem; }
-.so-card p { margin: 0; color: var(--text-2); font-size: .86rem; line-height: 1.5; }
+.so-badge.on {
+  color: #6ee7b7;
+  background: rgba(16, 185, 129, .12);
+  border-color: rgba(16, 185, 129, .3);
+}
+.so-badge.on::before { background: #10b981; }
+.so-card h2 { margin: 0 0 .22rem; font-size: 1.02rem; font-weight: 600; color: var(--text); }
+.so-card p { margin: 0; color: var(--text-2); font-size: .86rem; line-height: 1.52; }
 .so-foot {
   margin-top: auto;
-  padding-top: .7rem;
+  padding-top: .75rem;
   border-top: 1px solid var(--border);
   font-size: .83rem;
   font-weight: 600;
   color: var(--primary);
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .so-chip, .so-card { transition: none; }
+  .so-card:hover { transform: none; }
 }
 </style>
 {% endblock %}

@@ -202,13 +202,13 @@ def invalidate_name(user_id: str):
 
 
 def auth_context(request):
-    """Hər şablona 'logged_in', 'user_name', 'shop_name' və 'unread_count' ötürür."""
+    """Hər şablona 'logged_in', 'user_name', 'shop_name', 'plan_name' və 'unread_count' ötürür."""
     from database import get_header_info
     from security import get_user_id
 
     user_id = get_user_id(request)
     if not user_id:
-        return {"logged_in": False, "user_name": None, "shop_name": None, "unread_count": 0}
+        return {"logged_in": False, "user_name": None, "shop_name": None, "plan_name": None, "unread_count": 0}
 
     with _names_lock:
         cached = _names.get(user_id)
@@ -224,7 +224,7 @@ def auth_context(request):
                         _names.pop(k, None)
         except Exception as error:
             print("Ad oxunmadı:", type(error).__name__)
-            return {"logged_in": True, "user_name": "İstifadəçi", "shop_name": "", "unread_count": 0}
+            return {"logged_in": True, "user_name": "İstifadəçi", "shop_name": "", "plan_name": "", "unread_count": 0}
 
     try:
         from database import count_unread_notifications
@@ -232,8 +232,22 @@ def auth_context(request):
     except Exception:
         unread = 0
 
+    try:
+        import plans
+        plan_name = plans.access(user_id)["plan"].get("name") or ""
+        if plan_name == "?":
+            plan_name = ""
+    except Exception:
+        plan_name = ""
+
     name, shop = cached
-    return {"logged_in": True, "user_name": name, "shop_name": shop, "unread_count": unread}
+    return {
+        "logged_in": True,
+        "user_name": name,
+        "shop_name": shop,
+        "plan_name": plan_name,
+        "unread_count": unread,
+    }
 
 
 templates = Jinja2Templates(

@@ -14,6 +14,8 @@
 {% set plat_names = {"instagram": "Instagram", "facebook": "Facebook", "tiktok": "TikTok", "youtube": "YouTube"} %}
 {% set name, lead = info[platform] %}
 {% set m = metrics if metrics is defined and metrics else {} %}
+{% set ps = post_summary if post_summary is defined and post_summary else {} %}
+{% set post_list = posts if posts is defined and posts else [] %}
 {% block title %}Gelivy: {{ name }}{% endblock %}
 
 {% block head %}
@@ -115,16 +117,130 @@
   text-decoration: none; white-space: nowrap; border: none; cursor: pointer;
 }
 .sp-btn:hover { background: var(--primary-dark); }
+.sp-btn:disabled { opacity: .65; cursor: not-allowed; }
+.sp-btn.sm { min-height: 36px; padding: 0 .9rem; font-size: .82rem; border-radius: 9px; }
 .sp-btn.ghost { background: var(--bg); color: var(--text); border: 1px solid var(--border); }
 .sp-btn.ghost:hover { background: var(--hover-bg); }
 .sp-btn.danger { background: rgba(239, 68, 68, .10); color: #dc2626; border: 1px solid rgba(239, 68, 68, .32); }
 .sp-btn.danger:hover { background: rgba(239, 68, 68, .18); }
 @media (prefers-color-scheme: dark) { .sp-btn.danger { color: #f87171; } }
 
+/* Paylaşımlar və videolar — yığcam tək sətirli siyahı */
+.sp-posts-head {
+  display: flex; flex-wrap: wrap; align-items: flex-start; justify-content: space-between;
+  gap: .75rem; margin-bottom: .8rem;
+}
+.sp-posts-head h2 { margin: 0 0 .2rem; font-size: 1rem; }
+.sp-posts-sub { margin: 0; color: var(--text-3); font-size: .8rem; }
+.sp-posts-actions { display: flex; flex-wrap: wrap; gap: .45rem; align-items: center; }
+
+.sp-summary-strip {
+  display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: .5rem;
+  margin-bottom: .8rem;
+}
+.sp-sum-item {
+  border: 1px solid var(--border); background: var(--bg); border-radius: 10px;
+  padding: .55rem .7rem; display: flex; flex-direction: column; gap: .1rem;
+}
+.sp-sum-item span { font-size: .73rem; color: var(--text-3); }
+.sp-sum-item strong { font-size: 1rem; color: var(--text); font-weight: 700; }
+
+.sp-toolbar {
+  display: flex; flex-wrap: wrap; gap: .5rem; align-items: center;
+  margin-bottom: .7rem;
+}
+.sp-search {
+  flex: 1 1 200px; min-height: 36px; padding: 0 .7rem; border-radius: 9px;
+  border: 1px solid var(--border); background: var(--bg); color: var(--text);
+  font: 400 .84rem var(--font-sans);
+}
+.sp-sort {
+  min-height: 36px; padding: 0 .65rem; border-radius: 9px;
+  border: 1px solid var(--border); background: var(--bg); color: var(--text);
+  font: 500 .82rem var(--font-sans);
+}
+
+.sp-analysis-box {
+  margin-bottom: .8rem; padding: .85rem 1rem; border-radius: 12px;
+  border: 1px solid var(--border); background: var(--bg);
+}
+.sp-analysis-title { font-size: .8rem; font-weight: 700; color: var(--text); margin-bottom: .35rem; }
+.sp-analysis-text {
+  margin: 0; white-space: pre-wrap; line-height: 1.55;
+  font-size: .85rem; color: var(--text-2);
+}
+
+.sp-post-list {
+  display: flex; flex-direction: column;
+  border: 1px solid var(--border); border-radius: 12px; overflow: hidden;
+  background: var(--bg);
+}
+.sp-post-row {
+  display: grid;
+  grid-template-columns: 38px minmax(0, 1fr) auto auto;
+  gap: .7rem;
+  align-items: center;
+  padding: .5rem .7rem;
+  border-bottom: 1px solid var(--border);
+  font-size: .82rem;
+}
+.sp-post-row:last-child { border-bottom: none; }
+.sp-post-row[hidden] { display: none !important; }
+.sp-post-row:hover { background: var(--hover-bg); }
+
+.sp-thumb {
+  width: 38px; height: 38px; border-radius: 8px; overflow: hidden;
+  border: 1px solid var(--border); background: var(--surface-2);
+  display: grid; place-items: center; color: var(--text-3); flex-shrink: 0;
+}
+.sp-thumb img { width: 100%; height: 100%; object-fit: cover; display: block; }
+.sp-thumb svg { width: 16px; height: 16px; opacity: .7; }
+
+.sp-post-main {
+  min-width: 0; display: flex; align-items: center; gap: .45rem;
+}
+.sp-type-tag {
+  padding: .1rem .45rem; border-radius: 999px; font-size: .68rem; font-weight: 600;
+  background: var(--surface-2); color: var(--text-2); flex-shrink: 0;
+}
+.sp-post-title {
+  margin: 0; color: var(--text); font-size: .84rem; font-weight: 500;
+  overflow: hidden; text-overflow: ellipsis; white-space: nowrap; min-width: 0;
+}
+.sp-post-title.empty { color: var(--text-3); font-style: italic; }
+.sp-post-date { font-size: .74rem; color: var(--text-3); white-space: nowrap; flex-shrink: 0; }
+
+.sp-post-nums {
+  display: flex; align-items: center; gap: .7rem;
+  font-size: .78rem; color: var(--text-3); white-space: nowrap;
+}
+.sp-post-nums strong { color: var(--text); font-weight: 600; margin-left: .18rem; }
+
+.sp-post-link {
+  color: var(--primary); font-size: .78rem; font-weight: 600; text-decoration: none; white-space: nowrap;
+}
+.sp-post-link:hover { text-decoration: underline; }
+
+.sp-more-wrap { display: flex; justify-content: center; margin-top: .7rem; }
+
+.sp-empty {
+  padding: 1rem; border-radius: 12px; border: 1px dashed var(--border);
+  text-align: center; color: var(--text-3); font-size: .85rem;
+}
+
+@media (max-width: 720px) {
+  .sp-post-row {
+    grid-template-columns: 38px minmax(0, 1fr) auto;
+    row-gap: .25rem;
+  }
+  .sp-post-nums { grid-column: 2 / -1; flex-wrap: wrap; gap: .25rem .65rem; }
+  .sp-post-date { display: none; }
+}
 @media (max-width: 639px) {
   .sp-card { padding: 1.05rem; }
   .sp-hero-actions { width: 100%; }
-  .sp-hero-actions form, .sp-btn { width: 100%; }
+  .sp-hero-actions form, .sp-btn:not(.sm) { width: 100%; }
+  .sp-summary-strip { grid-template-columns: repeat(2, minmax(0, 1fr)); }
 }
 </style>
 {% endblock %}
@@ -163,6 +279,9 @@
       <div class="sp-stat-row"><span>Əhatə</span><strong>{{ m.reach if m.reach is not none else "—" }}</strong></div>
       <div class="sp-stat-row"><span>Aktivlik</span><strong>{{ m.engagement if m.engagement is not none else "—" }}</strong></div>
       <div class="sp-stat-row"><span>Paylaşımlar</span><strong>{{ m.posts if m.posts is not none else "—" }}</strong></div>
+      {% if m.synced_at %}
+      <div class="sp-stat-row"><span>Yeniləndi</span><strong>{{ m.synced_at }}</strong></div>
+      {% endif %}
       {% if account_id %}
       <div class="sp-stat-row"><span>Hesab</span><strong title="{{ account_id }}">{{ account_id[:12] }}{% if account_id|length > 12 %}…{% endif %}</strong></div>
       {% endif %}
@@ -202,7 +321,123 @@
     {% endif %}
 
     {% if connected %}
+    {% set pc_defer_queue = true %}
     {% include "_post_composer.html" %}
+
+    <section class="sp-card" id="spPostsCard">
+      <div class="sp-posts-head">
+        <div>
+          <h2>Paylaşımlar və videolar</h2>
+          <p class="sp-posts-sub">
+            {% if ps.synced_at %}{{ ps.count }} paylaşım · Son yenilənmə: {{ ps.synced_at }}{% else %}Baxış, bəyənmə, şərh və izləmə müddəti{% endif %}
+          </p>
+        </div>
+        <div class="sp-posts-actions">
+          <a href="/social/{{ platform }}?refresh=1#spPostsCard" class="sp-btn sm ghost">Yenilə</a>
+          {% if can_analyze %}
+          <button type="button" class="sp-btn sm" id="spAnalyzeBtn" data-platform="{{ platform }}">Analiz et</button>
+          {% elif post_list %}
+          <a href="/settings/plan" class="sp-btn sm ghost">Analiz (paketlər)</a>
+          {% endif %}
+        </div>
+      </div>
+
+      {% if posts_error %}
+      <div class="sp-alert" role="alert">{{ posts_error }}</div>
+      {% else %}
+      <div class="sp-summary-strip">
+        <div class="sp-sum-item"><span>Cəmi baxış</span><strong>{{ ps.views or 0 }}</strong></div>
+        <div class="sp-sum-item"><span>Bəyənmə</span><strong>{{ ps.likes or 0 }}</strong></div>
+        <div class="sp-sum-item"><span>Şərh</span><strong>{{ ps.comments or 0 }}</strong></div>
+        <div class="sp-sum-item"><span>Paylaşım</span><strong>{{ ps.shares or 0 }}</strong></div>
+      </div>
+
+      <div class="sp-analysis-box" id="spAnalysisBox" hidden>
+        <div class="sp-analysis-title">Qısa analiz</div>
+        <p class="sp-analysis-text" id="spAnalysisText"></p>
+      </div>
+
+      {% if post_list %}
+      {% if post_list|length > 1 %}
+      <div class="sp-toolbar">
+        <input type="search" class="sp-search" id="spPostSearch" placeholder="Video və ya mətn axtar…">
+        <select class="sp-sort" id="spPostSort" aria-label="Sıralama">
+          <option value="recent">Ən yeni</option>
+          <option value="views">Ən çox baxış</option>
+          <option value="likes">Ən çox bəyənmə</option>
+          <option value="comments">Ən çox şərh</option>
+        </select>
+      </div>
+      {% endif %}
+
+      <div class="sp-post-list" id="spPostList">
+        {% for p in post_list %}
+        {% set label = p.title or p.caption %}
+        <article class="sp-post-row"
+                 data-text="{{ (label ~ ' ' ~ p.media_label ~ ' ' ~ p.published_at)|lower }}"
+                 data-ts="{{ p.ts or 0 }}"
+                 data-views="{{ p.views or 0 }}"
+                 data-likes="{{ p.likes or 0 }}"
+                 data-comments="{{ p.comments or 0 }}">
+          <div class="sp-thumb">
+            {% if p.thumbnail_url %}
+            <img src="{{ p.thumbnail_url }}" alt="" loading="lazy" referrerpolicy="no-referrer">
+            {% else %}
+            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+              <rect x="3" y="4" width="18" height="16" rx="2"></rect>
+              <circle cx="9" cy="10" r="1.5"></circle>
+              <path d="M21 15l-5-5L5 20"></path>
+            </svg>
+            {% endif %}
+          </div>
+
+          <div class="sp-post-main">
+            {% if p.media_label %}<span class="sp-type-tag">{{ p.media_label }}</span>{% endif %}
+            <p class="sp-post-title{% if not label %} empty{% endif %}" title="{{ label if label else 'Mətn yoxdur' }}">{{ label if label else "Mətn yoxdur" }}</p>
+            {% if p.published_at %}<span class="sp-post-date">{{ p.published_at[:10] }}</span>{% endif %}
+          </div>
+
+          <div class="sp-post-nums">
+            <span title="Baxış">Baxış<strong>{{ p.views }}</strong></span>
+            <span title="Bəyənmə">Bəyənmə<strong>{{ p.likes }}</strong></span>
+            <span title="Şərh">Şərh<strong>{{ p.comments }}</strong></span>
+            <span title="Paylaşım">Paylaşım<strong>{{ p.shares }}</strong></span>
+            {% if p.avg_watch_label %}<span title="İzləmə">İzləmə<strong>{{ p.avg_watch_label }}</strong></span>{% endif %}
+          </div>
+
+          {% if p.url %}
+          <a href="{{ p.url }}" target="_blank" rel="noopener noreferrer" class="sp-post-link">Aç ↗</a>
+          {% else %}
+          <span></span>
+          {% endif %}
+        </article>
+        {% endfor %}
+      </div>
+
+      <div class="sp-more-wrap" id="spMoreWrap" hidden>
+        <button type="button" class="sp-btn sm ghost" id="spMoreBtn">Daha çox göstər</button>
+      </div>
+      {% else %}
+      <div class="sp-empty">Bu hesabda hələ paylaşım və ya video tapılmadı.</div>
+      {% endif %}
+      {% endif %}
+    </section>
+
+    <details class="sp-card pc-fold" id="pcQueueFold">
+      <summary class="pc-fold-head">
+        <div class="pc-fold-left">
+          <span class="pc-fold-title">Növbə</span>
+          <span class="pc-fold-hint">Paylaşılmış və gözləyən paylaşımlar</span>
+        </div>
+        <span class="pc-fold-toggle">
+          <span class="lbl-open">+ Aç</span>
+          <span class="lbl-close">Bağla</span>
+        </span>
+      </summary>
+      <div class="pc pc-fold-body">
+        <div id="pcQueue" class="pc"><p class="pc-msg">Yüklənir…</p></div>
+      </div>
+    </details>
     {% else %}
     <section class="sp-card">
       <h2>İmkanlar</h2>
@@ -225,6 +460,79 @@
   document.getElementById("spCloseSidebar")?.addEventListener("click", close);
   backdrop?.addEventListener("click", close);
   document.addEventListener("keydown", (e) => { if (e.key === "Escape") close(); });
+
+  // Paylaşımlar: axtarış, sıralama və 10-luq göstərmə (200+ video üçün)
+  const listEl = document.getElementById("spPostList");
+  const searchEl = document.getElementById("spPostSearch");
+  const sortEl = document.getElementById("spPostSort");
+  const moreWrap = document.getElementById("spMoreWrap");
+  const moreBtn = document.getElementById("spMoreBtn");
+  if (listEl) {
+    const allRows = [...listEl.querySelectorAll(".sp-post-row")];
+    const STEP = 10;
+    let visibleCount = STEP;
+
+    const applyFilter = () => {
+      const q = (searchEl?.value || "").trim().toLowerCase();
+      const key = sortEl?.value || "recent";
+      const sorted = allRows.slice().sort((a, b) => Number(b.dataset[key] || 0) - Number(a.dataset[key] || 0));
+      sorted.forEach((row) => listEl.appendChild(row));
+
+      const matched = sorted.filter((r) => !q || (r.dataset.text || "").includes(q));
+      const matchedSet = new Set(matched);
+      let shown = 0;
+      sorted.forEach((r) => {
+        if (matchedSet.has(r) && shown < visibleCount) {
+          r.hidden = false;
+          shown++;
+        } else {
+          r.hidden = true;
+        }
+      });
+
+      const remaining = matched.length - shown;
+      if (moreWrap && moreBtn) {
+        moreWrap.hidden = remaining <= 0;
+        if (remaining > 0) moreBtn.textContent = `Daha çox göstər (${remaining})`;
+      }
+    };
+
+    searchEl?.addEventListener("input", () => { visibleCount = STEP; applyFilter(); });
+    sortEl?.addEventListener("change", () => { visibleCount = STEP; applyFilter(); });
+    moreBtn?.addEventListener("click", () => { visibleCount += STEP; applyFilter(); });
+    applyFilter();
+  }
+
+  // Qısa AI analizi
+  const analyzeBtn = document.getElementById("spAnalyzeBtn");
+  const box = document.getElementById("spAnalysisBox");
+  const textEl = document.getElementById("spAnalysisText");
+  if (analyzeBtn && box && textEl) {
+    analyzeBtn.addEventListener("click", async () => {
+      const plat = analyzeBtn.dataset.platform;
+      const prevLabel = analyzeBtn.textContent;
+      analyzeBtn.disabled = true;
+      analyzeBtn.textContent = "Hazırlanır…";
+      box.hidden = false;
+      textEl.textContent = "Paylaşımlar yoxlanılır…";
+      try {
+        const res = await fetch(`/social/${encodeURIComponent(plat)}/analyze`, { method: "POST" });
+        const data = await res.json().catch(() => ({}));
+        if (!res.ok || !data.ok) {
+          textEl.textContent = data.error || "Analiz hazırlana bilmədi.";
+        } else if (data.analysis) {
+          textEl.textContent = data.analysis;
+        } else {
+          textEl.textContent = "İndi AI şərhi hazırlana bilmədi. Bir az sonra yenidən yoxlayın.";
+        }
+      } catch {
+        textEl.textContent = "Bağlantı xətası oldu. Bir az sonra yenidən yoxlayın.";
+      } finally {
+        analyzeBtn.disabled = false;
+        analyzeBtn.textContent = prevLabel;
+      }
+    });
+  }
 })();
 </script>
 {% endblock %}

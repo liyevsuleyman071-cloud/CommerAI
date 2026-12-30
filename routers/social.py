@@ -1,4 +1,4 @@
-"""Sosial şəbəkə inteqrasiyaları (Zernio API v2): panel, göstəricilər, bağlama, ayırma, callback və hesab sayı limiti."""
+"""Sosial şəbəkə inteqrasiyaları (Zernio API v2): panel, göstəricilər, videolar, analiz, bağlama və ayırma."""
 import re
 import threading
 import time
@@ -7,12 +7,13 @@ import uuid
 
 import httpx
 from fastapi import APIRouter, Request
-from fastapi.responses import RedirectResponse
+from fastapi.responses import JSONResponse, RedirectResponse
 
 import plans
 from config import SITE_BASE_URL, ZERNIO_API_KEY, ZERNIO_API_V2, templates
 from database import get_social_history, get_user, update_zernio_connection
 from security import get_user_id, too_many_attempts
+from social_analyst import analyze_social_performance, clear_posts_cache, fetch_seller_posts_result
 
 router = APIRouter()
 
@@ -97,15 +98,7 @@ def _clear_metrics_cache(platform: str, account_id: str | None = None) -> None:
             for key in [k for k in _METRICS_CACHE if k.startswith(f"{platform}:")]:
                 _METRICS_CACHE.pop(key, None)
 
-    try:
-        from social_analyst import _POSTS_CACHE
-        if account_id:
-            _POSTS_CACHE.pop(f"{platform}:{account_id}", None)
-        else:
-            for key in [k for k in _POSTS_CACHE if k.startswith(f"{platform}:")]:
-                _POSTS_CACHE.pop(key, None)
-    except Exception:
-        pass
+    clear_posts_cache(platform, account_id)
 
 
 def _build_metrics(platform: str, account_id: str | None, force: bool = False) -> dict:
@@ -185,6 +178,27 @@ def _build_metrics(platform: str, account_id: str | None, force: bool = False) -
             for k in list(_METRICS_CACHE.keys())[: len(_METRICS_CACHE) - _METRICS_MAX]:
                 _METRICS_CACHE.pop(k, None)
     return metrics
+
+
+def _summarize_posts(posts: list[dict]) -> dict:
+    if not posts:
+        return {
+            "count": 0,
+            "views": 0,
+            "likes": 0,
+            "comments": 0,
+            "shares": 0,
+            "synced_at": "",
+        }
+    synced_times = [p["last_synced_at"] for p in posts if p.get("last_synced_at")]
+    return {
+        "count": len(posts),
+        "views": sum(p.get("views", 0) for p in posts),
+        "likes": sum(p.get("likes", 0) for p in posts),
+        "comments": sum(p.get("comments", 0) for p in posts),
+        "shares": sum(p.get("shares", 0) for p in posts),
+        "synced_at": max(synced_times) if synced_times else "",
+    }
 
 
 def _back(platform: str | None, query: str) -> RedirectResponse:
@@ -352,6 +366,41 @@ def disconnect_platform(request: Request, platform: str):
     return _back(platform, "ok=1")
 
 
+@router.post("/social/{platform}/analyze")
+def analyze_platform_posts(request: Request, platform: str):
+    user_id = get_user_id(request)
+    if not user_id:
+        return JSONResponse({"ok": False, "error": "Əvvəlcə hesaba daxil olun."}, status_code=401)
+    if platform not in PLATFORMS:
+        return JSONResponse({"ok": False, "error": "Platforma tapılmadı."}, status_code=404)
+    if not plans.has_feature(user_id, "social_analyst"):
+        return JSONResponse({"ok": False, "error": "Analiz funksiyası sizin paketdə bağlıdır."}, status_code=403)
+    if too_many_attempts(f"social_analyze:{user_id}:{platform}", limit=10, window=300):
+        return JSONResponse({"ok": False, "error": "Çox tez-tez cəhd etdiniz. Bir neçə dəqiqə gözləyin."}, status_code=429)
+
+    user = _load_user(user_id)
+    if not user.get(f"{platform}_id"):
+        return JSONResponse({"ok": False, "error": "Bu sosial hesab bağlı deyil."}, status_code=400)
+
+    try:
+        result = analyze_social_performance(user_id, platform=platform, days=0)
+    except Exception as error:
+        print("Sosial analiz xətası:", type(error).__name__, error)
+        return JSONResponse({"ok": False, "error": "Analiz hazırlana bilmədi. Yenidən yoxlayın."}, status_code=500)
+
+    if result.get("error"):
+        return JSONResponse({"ok": False, "error": result["error"]}, status_code=400)
+
+    return JSONResponse(
+        {
+            "ok": True,
+            "analysis": result.get("analysis") or "",
+            "stats": result.get("stats") or {},
+        },
+        headers=NO_STORE,
+    )
+
+
 @router.get("/social/{platform}")
 def platform_page(request: Request, platform: str):
     user_id = get_user_id(request)
@@ -368,6 +417,11 @@ def platform_page(request: Request, platform: str):
         and not too_many_attempts(f"metrics_refresh:{user_id}:{platform}", limit=5, window=300)
     )
 
+    posts: list[dict] = []
+    posts_error: str | None = None
+    if account_id:
+        posts, posts_error = fetch_seller_posts_result(platform, account_id, force=force_refresh)
+
     return templates.TemplateResponse(
         request=request,
         name="social_platform.html",
@@ -378,6 +432,10 @@ def platform_page(request: Request, platform: str):
             "connected": bool(account_id),
             "account_id": account_id,
             "metrics": _build_metrics(platform, account_id, force=force_refresh),
+            "posts": posts,
+            "posts_error": posts_error,
+            "post_summary": _summarize_posts(posts),
+            "can_analyze": bool(account_id and plans.has_feature(user_id, "social_analyst")),
             "history": _load_social_history(user_id, platform) if account_id else [],
             "ok": request.query_params.get("ok") == "1",
             "error": ERRORS.get(request.query_params.get("err")),

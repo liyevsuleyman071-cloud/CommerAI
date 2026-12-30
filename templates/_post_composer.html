@@ -24,92 +24,135 @@
 .pc-trigger-title { font-size: .86rem; font-weight: 600; color: var(--text); margin: 0; }
 .pc-trigger-hint { font-size: .76rem; color: var(--text-3); margin: 0; }
 .pc [hidden] { display: none !important; }
+
+/* Yığcam açılıb-bağlanan "Yeni paylaşım" bloku */
+.pc-fold { padding: 0; overflow: hidden; }
+.pc-fold-head {
+  list-style: none;
+  display: flex; align-items: center; justify-content: space-between; gap: .75rem;
+  padding: .9rem 1.25rem; cursor: pointer; user-select: none;
+}
+.pc-fold-head::-webkit-details-marker { display: none; }
+.pc-fold-head:hover { background: var(--hover-bg); }
+.pc-fold-left { display: flex; flex-wrap: wrap; align-items: baseline; gap: .2rem .65rem; min-width: 0; }
+.pc-fold-title { font-size: .96rem; font-weight: 700; color: var(--text); }
+.pc-fold-hint { font-size: .8rem; color: var(--text-3); }
+.pc-fold-toggle {
+  display: inline-flex; align-items: center; gap: .3rem;
+  padding: .3rem .75rem; border-radius: 999px;
+  border: 1px solid var(--border); background: var(--bg);
+  color: var(--text); font-size: .78rem; font-weight: 600; white-space: nowrap; flex-shrink: 0;
+}
+.pc-fold-toggle .lbl-close { display: none; }
+.pc-fold[open] .pc-fold-toggle .lbl-open { display: none; }
+.pc-fold[open] .pc-fold-toggle .lbl-close { display: inline; }
+.pc-fold[open] .pc-fold-head { border-bottom: 1px solid var(--border); }
+.pc-fold-body { padding: 1.15rem 1.25rem 1.25rem; }
+
+@media (max-width: 639px) {
+  .pc-fold-head { padding: .85rem 1.05rem; }
+  .pc-fold-body { padding: 1rem 1.05rem 1.05rem; }
+}
 </style>
 
-<section class="sp-card pc" data-platform="{{ platform }}">
-  <h2>Yeni paylaşım</h2>
-  <div class="row">
-    <button type="button" class="sp-btn ghost" id="pcPick">+ {{ "Video seç" if platform == "youtube" else "Şəkil / video seç" }}</button>
-    <input type="file" id="pcFile" hidden multiple
-           accept="{% if platform != 'youtube' %}image/jpeg,image/png,image/webp,{% endif %}video/mp4,video/quicktime,video/webm">
-  </div>
-  <div id="pcItems" class="pc"></div>
-
-  {% if platform != "youtube" %}
-  <label class="check" id="pcTogetherRow" hidden><input type="checkbox" id="pcTogether"> Hamısı bir paylaşımda olsun</label>
-  {% endif %}
-  {% if platform in ["instagram", "facebook"] %}
-  <label class="check"><input type="checkbox" id="pcStory"> Story kimi paylaş</label>
-  {% endif %}
-
-  {% if platform == "youtube" %}
-  <label>Başlıq<input type="text" id="pcTitle" maxlength="100" placeholder="Videonun başlığı"></label>
-  <label>Kim görsün
-    <select id="pcVisibility">
-      <option value="public">Hamı</option>
-      <option value="unlisted">Yalnız linki olanlar</option>
-      <option value="private">Yalnız mən</option>
-    </select>
-  </label>
-  {% endif %}
-
-  <label>{{ "Təsvir" if platform == "youtube" else "Mətn" }}
-    <textarea id="pcCaption" rows="4" maxlength="2200" placeholder="Paylaşımın mətni"></textarea>
-  </label>
-  <div class="row"><button type="button" class="pc-chip" id="pcAi">✦ AI mətn yazsın</button></div>
-
-  {% if platform in ["instagram", "facebook"] %}
-  <div class="pc-trigger-box">
-    <p class="pc-trigger-title">Avto DM Trigger söz (ixtiyari)</p>
-    <p class="pc-trigger-hint">Şərhdə bu söz keçərsə, AI yoxlamadan birbaşa DM ilə cavab gedir.</p>
-    <label>Trigger söz
-      <input type="text" id="pcTriggerKeyword" maxlength="60" placeholder="Məsələn: DEMO">
-    </label>
-    <label>Göndəriləcək DM cavabı
-      <textarea id="pcTriggerReply" rows="2" maxlength="1000" placeholder="Salam! Ətraflı məlumat və link: ..."></textarea>
-    </label>
-  </div>
-  {% endif %}
-
-  {% if platform == "tiktok" %}
-  <label>Kim görsün
-    <select id="pcPrivacy">
-      <option value="PUBLIC_TO_EVERYONE">Hamı</option>
-      <option value="MUTUAL_FOLLOW_FRIENDS">Dostlar</option>
-      <option value="SELF_ONLY">Yalnız mən</option>
-    </select>
-  </label>
-  <div class="row">
-    <label class="check"><input type="checkbox" id="pcComment" checked> Şərh</label>
-    <label class="check"><input type="checkbox" id="pcDuet"> Duet</label>
-    <label class="check"><input type="checkbox" id="pcStitch"> Stitch</label>
-  </div>
-  <label class="check"><input type="checkbox" id="pcConsent"> Videonu yoxlamışam və TikTok-da paylaşılmasını təsdiq edirəm</label>
-  {% endif %}
-
-  <div>
-    <label>Tez seçim (ümumi yaxşı saatlar)</label>
-    <div class="row">
-      <button type="button" class="pc-chip" data-day="0" data-hour="20">Bu gün 20:00</button>
-      <button type="button" class="pc-chip" data-day="1" data-hour="13">Sabah 13:00</button>
-      <button type="button" class="pc-chip" data-day="1" data-hour="20">Sabah 20:00</button>
+<details class="sp-card pc-fold" id="pcFold" data-platform="{{ platform }}">
+  <summary class="pc-fold-head">
+    <div class="pc-fold-left">
+      <span class="pc-fold-title">Yeni paylaşım</span>
+      <span class="pc-fold-hint">{{ "Video seçib növbəyə qoy" if platform == "youtube" else "Şəkil və ya video paylaş" }}</span>
     </div>
+    <span class="pc-fold-toggle">
+      <span class="lbl-open">+ Aç</span>
+      <span class="lbl-close">Bağla</span>
+    </span>
+  </summary>
+
+  <div class="pc pc-fold-body">
+    <div class="row">
+      <button type="button" class="sp-btn ghost" id="pcPick">+ {{ "Video seç" if platform == "youtube" else "Şəkil / video seç" }}</button>
+      <input type="file" id="pcFile" hidden multiple
+             accept="{% if platform != 'youtube' %}image/jpeg,image/png,image/webp,{% endif %}video/mp4,video/quicktime,video/webm">
+    </div>
+    <div id="pcItems" class="pc"></div>
+
+    {% if platform != "youtube" %}
+    <label class="check" id="pcTogetherRow" hidden><input type="checkbox" id="pcTogether"> Hamısı bir paylaşımda olsun</label>
+    {% endif %}
+    {% if platform in ["instagram", "facebook"] %}
+    <label class="check"><input type="checkbox" id="pcStory"> Story kimi paylaş</label>
+    {% endif %}
+
+    {% if platform == "youtube" %}
+    <label>Başlıq<input type="text" id="pcTitle" maxlength="100" placeholder="Videonun başlığı"></label>
+    <label>Kim görsün
+      <select id="pcVisibility">
+        <option value="public">Hamı</option>
+        <option value="unlisted">Yalnız linki olanlar</option>
+        <option value="private">Yalnız mən</option>
+      </select>
+    </label>
+    {% endif %}
+
+    <label>{{ "Təsvir" if platform == "youtube" else "Mətn" }}
+      <textarea id="pcCaption" rows="4" maxlength="2200" placeholder="Paylaşımın mətni"></textarea>
+    </label>
+    <div class="row"><button type="button" class="pc-chip" id="pcAi">✦ AI mətn yazsın</button></div>
+
+    {% if platform in ["instagram", "facebook"] %}
+    <div class="pc-trigger-box">
+      <p class="pc-trigger-title">Avtomatik cavab sözü (ixtiyari)</p>
+      <p class="pc-trigger-hint">Şərhdə bu söz keçərsə, AI yoxlamadan birbaşa mesaj kimi cavab gedir.</p>
+      <label>Söz
+        <input type="text" id="pcTriggerKeyword" maxlength="60" placeholder="Məsələn: DEMO">
+      </label>
+      <label>Göndəriləcək cavab
+        <textarea id="pcTriggerReply" rows="2" maxlength="1000" placeholder="Salam! Ətraflı məlumat və link: ..."></textarea>
+      </label>
+    </div>
+    {% endif %}
+
+    {% if platform == "tiktok" %}
+    <label>Kim görsün
+      <select id="pcPrivacy">
+        <option value="PUBLIC_TO_EVERYONE">Hamı</option>
+        <option value="MUTUAL_FOLLOW_FRIENDS">Dostlar</option>
+        <option value="SELF_ONLY">Yalnız mən</option>
+      </select>
+    </label>
+    <div class="row">
+      <label class="check"><input type="checkbox" id="pcComment" checked> Şərh</label>
+      <label class="check"><input type="checkbox" id="pcDuet"> Duet</label>
+      <label class="check"><input type="checkbox" id="pcStitch"> Stitch</label>
+    </div>
+    <label class="check"><input type="checkbox" id="pcConsent"> Videonu yoxlamışam və TikTok-da paylaşılmasını təsdiq edirəm</label>
+    {% endif %}
+
+    <div>
+      <label>Tez seçim (ümumi yaxşı saatlar)</label>
+      <div class="row">
+        <button type="button" class="pc-chip" data-day="0" data-hour="20">Bu gün 20:00</button>
+        <button type="button" class="pc-chip" data-day="1" data-hour="13">Sabah 13:00</button>
+        <button type="button" class="pc-chip" data-day="1" data-hour="20">Sabah 20:00</button>
+      </div>
+    </div>
+
+    <button type="button" class="sp-btn" id="pcSubmit">Növbəyə qoy</button>
+    <p class="pc-msg" id="pcMsg" role="status"></p>
   </div>
+</details>
 
-  <button type="button" class="sp-btn" id="pcSubmit">Növbəyə qoy</button>
-  <p class="pc-msg" id="pcMsg" role="status"></p>
-</section>
-
+{% if not (pc_defer_queue is defined and pc_defer_queue) %}
 <section class="sp-card pc">
   <h2>Növbə</h2>
   <div id="pcQueue" class="pc"><p class="pc-msg">Yüklənir…</p></div>
 </section>
+{% endif %}
 
 <script>
 (() => {
   const base = "/social/" + {{ platform|tojson }};
   const $ = (id) => document.getElementById(id);
-  const msg = (text) => { $("pcMsg").textContent = text; };
+  const msg = (text) => { const el = $("pcMsg"); if (el) el.textContent = text; };
   let items = [];
   let busy = false;
 
@@ -278,6 +321,7 @@
 
   async function loadQueue() {
     const box = $("pcQueue");
+    if (!box) return;
     try {
       const data = await api(base + "/posts");
       if (!data.items.length) return box.replaceChildren(el("p", { className: "pc-msg", textContent: "Hələ paylaşım yoxdur." }));
@@ -310,6 +354,8 @@
       box.replaceChildren(el("p", { className: "pc-msg", textContent: error.message }));
     }
   }
-  loadQueue();
+
+  if ($("pcQueue")) loadQueue();
+  else document.addEventListener("DOMContentLoaded", loadQueue);
 })();
 </script>

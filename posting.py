@@ -3,6 +3,7 @@ import io
 import json
 import os
 import re
+import threading
 import time
 import uuid
 from datetime import datetime, timedelta, timezone
@@ -13,7 +14,7 @@ from langchain_core.tools import tool
 from PIL import Image, ImageOps
 
 import plans
-from config import ZERNIO_API_KEY, ZERNIO_API_V2, ai_model_chain, build_llm, is_retryable_ai_error
+from config import ZERNIO_API_KEY, ZERNIO_API_V2, ai_model_chain, build_llm, get_http_client, is_retryable_ai_error
 from database import get_user
 
 API = ZERNIO_API_V2
@@ -29,6 +30,8 @@ TTL = 6 * 3600
 
 _files: dict[str, list[dict]] = {}
 _cancels: dict[str, int] = {}
+_files_lock = threading.Lock()
+_MAX_USERS_MEM = 2000
 
 
 class PostError(Exception):
@@ -73,7 +76,7 @@ def _fit_image(content_type: str, fileobj, size: int):
 def _call(method: str, path: str, **kwargs) -> dict:
     headers = {"Authorization": f"Bearer {ZERNIO_API_KEY}", **kwargs.pop("headers", {})}
     try:
-        response = httpx.request(method, API + path, headers=headers, timeout=30, **kwargs)
+        response = get_http_client().request(method, API + path, headers=headers, timeout=30, **kwargs)
         response.raise_for_status()
     except httpx.HTTPStatusError as error:
         print("Zernio paylaşım xətası:", error.response.status_code, error.response.text[:300])
@@ -89,8 +92,17 @@ def _call(method: str, path: str, **kwargs) -> dict:
 
 # ---------- Fayllar ----------
 def user_files(user_id: str) -> list[dict]:
-    _files[user_id] = [f for f in _files.get(user_id, []) if time.time() - f["at"] < TTL][-30:]
-    return _files[user_id]
+    now = time.time()
+    with _files_lock:
+        items = [f for f in _files.get(user_id, []) if now - f["at"] < TTL][-30:]
+        if items:
+            _files[user_id] = items
+        else:
+            _files.pop(user_id, None)
+        if len(_files) > _MAX_USERS_MEM:
+            for k in list(_files.keys())[: len(_files) - _MAX_USERS_MEM]:
+                _files.pop(k, None)
+        return list(items)
 
 
 def upload_file(user_id: str, filename: str, content_type: str, fileobj, size: int) -> dict:
@@ -116,7 +128,10 @@ def upload_file(user_id: str, filename: str, content_type: str, fileobj, size: i
 
     item = {"file_id": uuid.uuid4().hex[:8], "name": filename, "type": FILE_TYPES[content_type],
             "url": upload["url"], "at": time.time()}
-    user_files(user_id).append(item)
+    with _files_lock:
+        lst = [f for f in _files.get(user_id, []) if time.time() - f["at"] < TTL][-29:]
+        lst.append(item)
+        _files[user_id] = lst
     return item
 
 
@@ -186,8 +201,13 @@ def create_post(user_id: str, platform: str, file_ids: list[str], caption: str,
         raise PostError("Fayl tapılmadı, yenidən yükləyin.")
     files = [by_id[i] for i in file_ids]
     when = _parse_time(publish_at)
+    opts_dict = opts or {}
     caption = (caption or "")[:2200]
-    options = build_options(platform, files, caption, opts or {})
+    if platform == "youtube" and opts_dict.get("video_format") == "shorts":
+        if "#short" not in caption.lower():
+            suffix = "\n#Shorts" if caption.strip() else "#Shorts"
+            caption = (caption.rstrip() + suffix)[:2200]
+    options = build_options(platform, files, caption, opts_dict)
     target = {"platform": platform, "accountId": _account_id(user_id, platform)}
     if options:
         target["platformOptions"] = options
@@ -257,7 +277,11 @@ def _own_scheduled(user_id: str, platform: str, post_id: str):
 def cancel_post(user_id: str, platform: str, post_id: str):
     _own_scheduled(user_id, platform, post_id)
     _call("DELETE", f"/posts/{post_id}")
-    _cancels[user_id] = _cancels.get(user_id, 0) + 1
+    with _files_lock:
+        _cancels[user_id] = _cancels.get(user_id, 0) + 1
+        if len(_cancels) > _MAX_USERS_MEM:
+            for k in list(_cancels.keys())[: len(_cancels) - _MAX_USERS_MEM]:
+                _cancels.pop(k, None)
 
 
 def reschedule_post(user_id: str, platform: str, post_id: str, publish_at: str):

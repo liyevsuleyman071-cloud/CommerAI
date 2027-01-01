@@ -3,7 +3,7 @@ from fastapi import APIRouter, Form, Request
 from fastapi.responses import RedirectResponse
 
 from config import invalidate_name, templates
-from database import count_messages, get_products, get_user, update_user_name
+from database import count_messages, count_products, get_user, update_user_name
 from security import get_user_id
 
 router = APIRouter()
@@ -12,7 +12,7 @@ router = APIRouter()
 def _render_profile(request: Request, user_id: str, error: str | None = None, ok: bool = False):
     try:
         user = get_user(user_id)
-        product_count = len(get_products(user_id))
+        product_count = count_products(user_id)
         message_count = count_messages(user_id)
     except Exception as error_obj:
         print("Profil oxunmadı:", type(error_obj).__name__)

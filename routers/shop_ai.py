@@ -7,13 +7,14 @@ import time
 from collections import OrderedDict
 
 from fastapi import APIRouter, Request
+from fastapi.concurrency import run_in_threadpool
 from fastapi.responses import JSONResponse
 
 import plans
 from agent import ask_buyer_agent
-from config import is_retryable_ai_error
+from config import SITE_BASE_URL, is_retryable_ai_error
 from database import get_user_by_slug
-from security import too_many_attempts
+from security import get_client_ip, sniff_image_mime, too_many_attempts
 
 router = APIRouter()
 
@@ -90,7 +91,7 @@ def shop_chat_history(slug: str, visitor_id: str = ""):
 
 @router.post("/api/shop/{slug}/chat")
 async def shop_chat(request: Request, slug: str):
-    client_ip = request.client.host if request.client else "unknown"
+    client_ip = get_client_ip(request)
     if too_many_attempts(f"shop_ai:{client_ip}", limit=20, window=300):
         return JSONResponse({"error": "Çox tez-tez sorğu göndərdiniz. Bir az gözləyin."}, status_code=429)
 
@@ -116,18 +117,25 @@ async def shop_chat(request: Request, slug: str):
             ext = os.path.splitext(name)[1].lower()
             fct = (getattr(up, "content_type", "") or "").lower()
             if fct in AI_IMAGE_TYPES and 0 < len(data) <= MAX_IMG_BYTES:
-                b64 = base64.b64encode(data).decode("ascii")
-                images.append(f"data:{fct};base64,{b64}")
-                label = f"[Şəkil: {name}]"
+                real_mime = sniff_image_mime(data)
+                if real_mime:
+                    b64 = base64.b64encode(data).decode("ascii")
+                    images.append(f"data:{real_mime};base64,{b64}")
+                    label = f"[Şəkil: {name}]"
             elif ext in AI_TEXT_EXTS and 0 < len(data) <= MAX_DOC_BYTES:
                 txt = data.decode("utf-8", errors="ignore").strip()[:4000]
                 if txt:
                     doc_text = f"\n[Sənəd: {name}]\n{txt}\n"
                     label = f"[Sənəd: {name}]"
     else:
-        body = await request.json()
-        msg = str((body or {}).get("message") or "").strip()[:500]
-        vid = _clean_vid((body or {}).get("visitor_id"))
+        try:
+            body = await request.json()
+        except Exception:
+            return JSONResponse({"error": "Yanlış sorğu formatı."}, status_code=400)
+        if not isinstance(body, dict):
+            return JSONResponse({"error": "Yanlış sorğu formatı."}, status_code=400)
+        msg = str(body.get("message") or "").strip()[:500]
+        vid = _clean_vid(body.get("visitor_id"))
 
     if not msg and not images and not doc_text:
         return JSONResponse({"error": "Mesaj və ya fayl göndərin."}, status_code=400)
@@ -140,12 +148,13 @@ async def shop_chat(request: Request, slug: str):
         )
 
     history = _mem_get(seller_id, vid, limit=6)
-    base_url = str(request.base_url).rstrip("/")
+    base_url = (SITE_BASE_URL or str(request.base_url)).rstrip("/")
     prompt_msg = (msg or "Bu şəkildəki məhsul mağazanızda varmı?") + doc_text
     stored_msg = (msg + (" " + label if label else "")).strip()
 
     try:
-        answer = ask_buyer_agent(
+        answer = await run_in_threadpool(
+            ask_buyer_agent,
             seller_id,
             base_url,
             prompt_msg,

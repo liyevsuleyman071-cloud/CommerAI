@@ -143,6 +143,14 @@
     {% endif %}
 
     {% if platform == "youtube" %}
+    <div>
+      <label style="margin-bottom:.38rem">Video növü</label>
+      <div class="row" role="radiogroup" aria-label="YouTube video növü" id="pcYtType">
+        <button type="button" class="pc-chip active" data-yt-type="shorts" style="border-color:var(--primary);color:var(--text);background:var(--primary-soft)">Shorts (şaquli, ≤ 3 dəq)</button>
+        <button type="button" class="pc-chip" data-yt-type="video">Uzun video (üfüqi, 16:9)</button>
+      </div>
+      <p class="pc-trigger-hint" id="pcYtHint" style="margin-top:.38rem">Şaquli və ya kvadrat (9:16 / 1:1) və 3 dəqiqədən qısa videolar YouTube-da avtomatik Shorts kimi paylaşılır.</p>
+    </div>
     <label>Başlıq<input type="text" id="pcTitle" maxlength="100" placeholder="Videonun başlığı"></label>
     <label>Kim görsün
       <select id="pcVisibility">
@@ -215,6 +223,65 @@
   const msg = (text) => { const el = $("pcMsg"); if (el) el.textContent = text; };
   let items = [];
   let busy = false;
+  let ytFormat = "shorts";
+
+  function probeVideoMeta(url) {
+    return new Promise((resolve) => {
+      const v = document.createElement("video");
+      v.preload = "metadata";
+      v.muted = true;
+      v.onloadedmetadata = () => resolve({ w: v.videoWidth || 0, h: v.videoHeight || 0, dur: v.duration || 0 });
+      v.onerror = () => resolve(null);
+      v.src = url;
+    });
+  }
+
+  function updateYtHint() {
+    const hint = $("pcYtHint");
+    if (!hint) return;
+    const first = items[0];
+    if (!first || !first.meta) {
+      hint.style.color = "var(--text-3)";
+      hint.textContent = ytFormat === "shorts"
+        ? "Şaquli və ya kvadrat (9:16 / 1:1) və 3 dəqiqədən qısa videolar YouTube-da avtomatik Shorts kimi paylaşılır. #Shorts avtomatik əlavə olunur."
+        : "Üfüqi (16:9) və ya 3 dəqiqədən uzun videolar adi uzun video kimi paylaşılır.";
+      return;
+    }
+    const { w, h, dur } = first.meta;
+    const isVertOrSq = h >= w;
+    const isShortDur = dur <= 180;
+    const durTxt = Math.round(dur) + " san";
+    if (ytFormat === "shorts") {
+      if (isVertOrSq && isShortDur) {
+        hint.style.color = "#34d399";
+        hint.textContent = `✓ Shorts üçün uyğundur (${w}×${h}, ${durTxt}). #Shorts avtomatik əlavə olunacaq.`;
+      } else {
+        hint.style.color = "#fbbf24";
+        const why = !isVertOrSq ? "video üfüqidir (16:9)" : "video 3 dəqiqədən uzundur";
+        hint.textContent = `⚠ Diqqət: ${why} (${w}×${h}, ${durTxt}). YouTube bunu uzun video kimi göstərə bilər.`;
+      }
+    } else {
+      if (isVertOrSq && isShortDur) {
+        hint.style.color = "#fbbf24";
+        hint.textContent = `⚠ Diqqət: bu video şaquli/kvadrat və ≤ 3 dəq (${w}×${h}, ${durTxt}) — YouTube onu avtomatik Shorts edə bilər.`;
+      } else {
+        hint.style.color = "#34d399";
+        hint.textContent = `✓ Uzun video üçün uyğundur (${w}×${h}, ${durTxt}).`;
+      }
+    }
+  }
+
+  document.querySelectorAll("[data-yt-type]").forEach((btn) => btn.addEventListener("click", () => {
+    ytFormat = btn.dataset.ytType;
+    document.querySelectorAll("[data-yt-type]").forEach((b) => {
+      const on = b === btn;
+      b.classList.toggle("active", on);
+      b.style.borderColor = on ? "var(--primary)" : "";
+      b.style.color = on ? "var(--text)" : "";
+      b.style.background = on ? "var(--primary-soft)" : "";
+    });
+    updateYtHint();
+  }));
 
   const baku = (day = 0, hour = null) => {
     const d = new Date(Date.now() + 4 * 3600e3 + day * 86400e3);
@@ -294,9 +361,15 @@
     for (const original of chosen) {
       if (items.length >= 10) { msg("Bir dəfəyə ən çox 10 fayl."); break; }
       const file = await fitForInstagram(original);
-      items.push({ file, url: URL.createObjectURL(file), time: "", fileId: null });
+      const objUrl = URL.createObjectURL(file);
+      const entry = { file, url: objUrl, time: "", fileId: null, meta: null };
+      if (base === "/social/youtube" && file.type.startsWith("video")) {
+        entry.meta = await probeVideoMeta(objUrl);
+      }
+      items.push(entry);
     }
     render();
+    updateYtHint();
   });
   $("pcTogether")?.addEventListener("change", render);
 
@@ -324,6 +397,7 @@
       story: $("pcStory")?.checked || false,
       title: $("pcTitle")?.value || "",
       visibility: $("pcVisibility")?.value || "",
+      video_format: base === "/social/youtube" ? ytFormat : "",
       privacy: $("pcPrivacy")?.value || "",
       comment: $("pcComment")?.checked || false,
       duet: $("pcDuet")?.checked || false,
@@ -374,6 +448,7 @@
     busy = false;
     $("pcSubmit").disabled = $("pcPick").disabled = false;
     render();
+    updateYtHint();
     loadQueue();
   });
 

@@ -2,7 +2,7 @@
 from fastapi import APIRouter, Form, Request
 from fastapi.responses import RedirectResponse
 
-from config import templates
+from config import invalidate_unread, templates
 from database import (
     clear_notes,
     delete_notification,
@@ -45,6 +45,7 @@ def notifications_page(request: Request):
     # Sifariş bildirişləri sifarişlər siyahısında onsuz da görünür
     notes = [n for n in get_seller_notifications(user_id, limit=100) if n.get("kind") != "order"]
     mark_notifications_read(user_id)
+    invalidate_unread(user_id)
 
     return templates.TemplateResponse(
         request=request,

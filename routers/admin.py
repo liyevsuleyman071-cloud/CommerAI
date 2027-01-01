@@ -8,16 +8,18 @@ from fastapi.responses import RedirectResponse
 import database as db
 import plans
 from config import templates
-from security import get_user_id, is_admin
+from security import check_rate, get_user_id, is_admin
 
 router = APIRouter()
 NO_STORE = {"Cache-Control": "no-store"}
 
 
-def require_admin(request: Request) -> str:
+def require_admin(request: Request, mutate: bool = False) -> str:
     user_id = get_user_id(request)
     if not user_id or not is_admin(user_id):
         raise HTTPException(status_code=404)
+    if mutate and check_rate(f"admin_mut:{user_id}", [(60, 60)])[0]:
+        raise HTTPException(status_code=429)
     return user_id
 
 
@@ -145,10 +147,10 @@ def admin_user(request: Request, target_id: UUID):
 
 @router.post("/admin/users/{target_id}/block/{state}")
 def admin_block(request: Request, target_id: UUID, state: int):
-    admin_id = require_admin(request)
+    admin_id = require_admin(request, mutate=True)
     if state not in (0, 1):
         raise HTTPException(status_code=400)
-    if not is_admin(str(target_id)):
+    if str(target_id) != admin_id and not is_admin(str(target_id)):
         db.admin_set_blocked(str(target_id), bool(state))
         print(f"ADMIN {admin_id}: istifadəçi {target_id} blok={bool(state)}")
     return RedirectResponse(f"/admin/users/{target_id}", status_code=303)

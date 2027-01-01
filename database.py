@@ -1,9 +1,62 @@
 """Supabase ilə bütün əlaqə bu fayldadır. Cədvəl dəyişsə, yalnız burada düzəliş edirsiniz."""
 from datetime import datetime, timedelta, timezone
+from functools import lru_cache
 import random
 import re
-from functools import lru_cache
+import threading
+import time
 import uuid
+
+_CACHE_LOCK = threading.Lock()
+_CACHE_MAX = 3000
+_SHOP_TTL = 45.0
+_USER_TTL = 30.0
+_SOCIAL_TTL = 60.0
+_PRODUCTS_TTL = 30.0
+_PRODUCT_TTL = 30.0
+_COUNT_TTL = 30.0
+
+_slug_cache: dict[str, tuple[float, dict | None]] = {}
+_public_user_cache: dict[str, tuple[float, dict | None]] = {}
+_user_cache: dict[str, tuple[float, dict | None]] = {}
+_social_id_cache: dict[tuple[str, str], tuple[float, dict | None]] = {}
+_products_cache: dict[tuple[str, int], tuple[float, list]] = {}
+_public_product_cache: dict[int, tuple[float, dict | None]] = {}
+_msg_count_cache: dict[str, tuple[float, int]] = {}
+_prod_count_cache: dict[str, tuple[float, int]] = {}
+_admin_stats_cache: dict[str, tuple[float, object]] = {}
+
+
+def _cache_set(store: dict, key, value, now: float) -> None:
+    with _CACHE_LOCK:
+        store[key] = (now, value)
+        if len(store) > _CACHE_MAX:
+            for k in list(store.keys())[: len(store) - _CACHE_MAX]:
+                store.pop(k, None)
+
+
+def invalidate_user_shop_cache(user_id: str) -> None:
+    uid = str(user_id)
+    with _CACHE_LOCK:
+        _public_user_cache.pop(uid, None)
+        _user_cache.pop(uid, None)
+        for k in [k for k in _slug_cache if str((_slug_cache[k][1] or {}).get("id") or "") == uid]:
+            _slug_cache.pop(k, None)
+        for k in [k for k in _social_id_cache if str((_social_id_cache[k][1] or {}).get("id") or "") == uid]:
+            _social_id_cache.pop(k, None)
+
+
+def invalidate_products_cache(user_id: str, product_id: int | None = None) -> None:
+    uid = str(user_id)
+    with _CACHE_LOCK:
+        _prod_count_cache.pop(uid, None)
+        for k in [k for k in _products_cache if k[0] == uid]:
+            _products_cache.pop(k, None)
+        if product_id is not None:
+            _public_product_cache.pop(int(product_id), None)
+        else:
+            for pid in [pid for pid, (_, p) in _public_product_cache.items() if p and str(p.get("user_id") or "") == uid]:
+                _public_product_cache.pop(pid, None)
 from supabase import create_client
 from config import SUPABASE_KEY, SUPABASE_URL
 
@@ -25,7 +78,9 @@ def is_user_blocked(user_id) -> bool:
 
 
 def find_user(phone: str):
-    result = client().table("users").select("*").eq("phone", phone).limit(1).execute()
+    result = (client().table("users")
+              .select('id,phone,name,"password-hash",is_blocked')
+              .eq("phone", phone).limit(1).execute())
     return result.data[0] if result.data else None
 
 
@@ -64,30 +119,55 @@ _STORE_COLS = (
 
 
 def get_user(user_id: str):
-    """Profil səhifəsi üçün istifadəçi məlumatları."""
+    """Profil səhifəsi üçün istifadəçi məlumatları (30 san keş)."""
+    uid = str(user_id)
+    now = time.time()
+    with _CACHE_LOCK:
+        hit = _user_cache.get(uid)
+        if hit and (now - hit[0]) < _USER_TTL:
+            return hit[1]
     result = (client().table("users")
               .select(_STORE_COLS + ",created_at")
               .eq("id", user_id).limit(1).execute())
-    return result.data[0] if result.data else None
+    val = result.data[0] if result.data else None
+    _cache_set(_user_cache, uid, val, now)
+    return val
 
 
 def get_user_public(user_id: str):
-    """Public mağaza səhifəsi üçün ad, telefon, slug və mağaza məlumatları."""
+    """Public mağaza səhifəsi üçün ad, telefon, slug və mağaza məlumatları (45 san keş)."""
+    uid = str(user_id)
+    now = time.time()
+    with _CACHE_LOCK:
+        hit = _public_user_cache.get(uid)
+        if hit and (now - hit[0]) < _SHOP_TTL:
+            return hit[1]
     result = (client().table("users")
               .select(_PUBLIC_COLS)
               .eq("id", user_id).limit(1).execute())
-    return _visible(result.data)
+    val = _visible(result.data)
+    _cache_set(_public_user_cache, uid, val, now)
+    return val
 
 
 def update_user_name(user_id: str, name: str):
     client().table("users").update({"name": name}).eq("id", user_id).execute()
+    invalidate_user_shop_cache(str(user_id))
 
 
 def get_user_by_slug(slug: str):
+    key = str(slug or "").strip()
+    now = time.time()
+    with _CACHE_LOCK:
+        hit = _slug_cache.get(key)
+        if hit and (now - hit[0]) < _SHOP_TTL:
+            return hit[1]
     result = (client().table("users")
               .select(_PUBLIC_COLS)
-              .eq("shop_slug", slug).limit(1).execute())
-    return _visible(result.data)
+              .eq("shop_slug", key).limit(1).execute())
+    val = _visible(result.data)
+    _cache_set(_slug_cache, key, val, now)
+    return val
 
 
 def update_store_info(user_id: str, delivery_info: str, work_hours: str, bio: str,
@@ -99,6 +179,7 @@ def update_store_info(user_id: str, delivery_info: str, work_hours: str, bio: st
         "bio": bio,
         "telegram_url": telegram_url,
     }).eq("id", user_id).execute()
+    invalidate_user_shop_cache(str(user_id))
 
 
 def get_header_info(user_id: str):
@@ -113,6 +194,8 @@ def save_message(user_id: str, message: str, answer: str):
     client().table("messages").insert(
         {"user_id": user_id, "message": message, "answer": answer}
     ).execute()
+    with _CACHE_LOCK:
+        _msg_count_cache.pop(str(user_id), None)
 
 
 def get_history(user_id: str, limit: int = 50):
@@ -125,13 +208,23 @@ def get_history(user_id: str, limit: int = 50):
 
 def clear_history(user_id: str):
     client().table("messages").delete().eq("user_id", user_id).execute()
+    with _CACHE_LOCK:
+        _msg_count_cache.pop(str(user_id), None)
 
 
 def count_messages(user_id: str) -> int:
+    uid = str(user_id)
+    now = time.time()
+    with _CACHE_LOCK:
+        hit = _msg_count_cache.get(uid)
+        if hit and (now - hit[0]) < _COUNT_TTL:
+            return hit[1]
     try:
         result = (client().table("messages").select("id", count="exact")
-                  .eq("user_id", user_id).execute())
-        return result.count or 0
+                  .eq("user_id", user_id).limit(1).execute())
+        val = result.count or 0
+        _cache_set(_msg_count_cache, uid, val, now)
+        return val
     except Exception:
         return 0
 
@@ -153,25 +246,58 @@ def create_product(user_id: str, title: str, description: str,
     if images is not None:
         row["images"] = images
     result = client().table("products").insert(row).execute()
+    invalidate_products_cache(str(user_id))
     return result.data[0] if result.data else None
 
 
+def count_products(user_id: str) -> int:
+    uid = str(user_id)
+    now = time.time()
+    with _CACHE_LOCK:
+        hit = _prod_count_cache.get(uid)
+        if hit and (now - hit[0]) < _COUNT_TTL:
+            return hit[1]
+    try:
+        res = (client().table("products").select("id", count="exact")
+               .eq("user_id", user_id).limit(1).execute())
+        val = res.count or 0
+        _cache_set(_prod_count_cache, uid, val, now)
+        return val
+    except Exception:
+        return 0
+
+
 def get_products(user_id: str, limit: int = 200):
+    key = (str(user_id), int(limit))
+    now = time.time()
+    with _CACHE_LOCK:
+        hit = _products_cache.get(key)
+        if hit and (now - hit[0]) < _PRODUCTS_TTL:
+            return hit[1]
     result = (client().table("products").select("*")
               .eq("user_id", user_id)
               .order("id", desc=True)
               .limit(limit).execute())
-    return result.data
+    data = result.data or []
+    _cache_set(_products_cache, key, data, now)
+    return data
 
 
 def get_public_product(product_id: int):
-    """Public məhsul (satıcı məlumatı olmadan, yalnız məhsul)."""
+    """Public məhsul (satıcı məlumatı olmadan, 30 san keş)."""
+    pid = int(product_id)
+    now = time.time()
+    with _CACHE_LOCK:
+        hit = _public_product_cache.get(pid)
+        if hit and (now - hit[0]) < _PRODUCT_TTL:
+            return hit[1]
     result = (client().table("products")
               .select("id,user_id,title,description,price,image_url,images,category,in_stock,created_at")
-              .eq("id", product_id).limit(1).execute())
+              .eq("id", pid).limit(1).execute())
     product = result.data[0] if result.data else None
     if product and is_user_blocked(product["user_id"]):
-        return None
+        product = None
+    _cache_set(_public_product_cache, pid, product, now)
     return product
 
 
@@ -197,18 +323,21 @@ def update_product(user_id: str, product_id: int, title: str, description: str,
         row["images"] = images
     (client().table("products").update(row)
      .eq("id", product_id).eq("user_id", user_id).execute())
+    invalidate_products_cache(str(user_id), int(product_id))
 
 
 def update_product_stock(user_id: str, product_id: int, in_stock: bool):
     """Satıcı öz məhsulunun stok vəziyyətini dəyişir."""
     (client().table("products").update({"in_stock": in_stock})
      .eq("id", product_id).eq("user_id", user_id).execute())
+    invalidate_products_cache(str(user_id), int(product_id))
 
 
 def delete_product(user_id: str, product_id: int):
     existing = get_user_product(user_id, product_id)
     (client().table("products").delete()
      .eq("id", product_id).eq("user_id", user_id).execute())
+    invalidate_products_cache(str(user_id), int(product_id))
     if existing:
         urls = [existing.get("image_url") or ""] + list(existing.get("images") or [])
         for u in urls:
@@ -264,6 +393,7 @@ def update_zernio_connection(user_id: str, platform: str, connection_id: str):
         .eq("id", user_id)
         .execute()
     )
+    invalidate_user_shop_cache(str(user_id))
 
 
 # ---------- Sosial mesajlar və webhook ----------
@@ -276,19 +406,29 @@ _SOCIAL_COLS = {
 
 
 def get_user_by_social_id(platform: str, account_id: str) -> dict | None:
-    """Qoşulmuş sosial hesab ID-sinə görə satıcını tapır."""
-    col = _SOCIAL_COLS.get((platform or "").lower())
-    if not col or not account_id:
+    """Qoşulmuş sosial hesab ID-sinə görə satıcını tapır (60 san keş)."""
+    plat = (platform or "").lower()
+    col = _SOCIAL_COLS.get(plat)
+    acc = str(account_id or "").strip()
+    if not col or not acc:
         return None
+    key = (plat, acc)
+    now = time.time()
+    with _CACHE_LOCK:
+        hit = _social_id_cache.get(key)
+        if hit and (now - hit[0]) < _SOCIAL_TTL:
+            return hit[1]
     res = (
         client()
         .table("users")
         .select(_PUBLIC_COLS)
-        .eq(col, str(account_id))
+        .eq(col, acc)
         .limit(1)
         .execute()
     )
-    return _visible(res.data)
+    val = _visible(res.data)
+    _cache_set(_social_id_cache, key, val, now)
+    return val
 
 
 def social_event_exists(event_id: str) -> bool:
@@ -385,7 +525,7 @@ def get_social_history(seller_id: str, platform: str | None = None, limit: int =
     q = (
         client()
         .table("social_messages")
-        .select("*")
+        .select("id,platform,event_type,account_id,conversation_id,post_id,comment_id,sender_id,incoming_text,reply_channel,reply_text,is_relevant,sent_link,status,created_at")
         .eq("seller_id", str(seller_id))
         .order("created_at", desc=True)
         .limit(limit)
@@ -429,16 +569,30 @@ def admin_get_user(user_id):
 
 
 def admin_product_counts() -> dict[str, int]:
+    now = time.time()
+    with _CACHE_LOCK:
+        hit = _admin_stats_cache.get("prod_counts")
+        if hit and (now - hit[0]) < 20.0:
+            return hit[1]
     rows = client().table("products").select("user_id").limit(10000).execute().data or []
     counts: dict[str, int] = {}
     for row in rows:
         counts[str(row["user_id"])] = counts.get(str(row["user_id"]), 0) + 1
+    _cache_set(_admin_stats_cache, "prod_counts", counts, now)
     return counts
 
 
 def admin_count(table: str):
+    key = f"count:{table}"
+    now = time.time()
+    with _CACHE_LOCK:
+        hit = _admin_stats_cache.get(key)
+        if hit and (now - hit[0]) < 20.0:
+            return hit[1]
     try:
-        return client().table(table).select("id", count="exact").limit(1).execute().count or 0
+        val = client().table(table).select("id", count="exact").limit(1).execute().count or 0
+        _cache_set(_admin_stats_cache, key, val, now)
+        return val
     except Exception as error:
         print("Say oxunmadı:", table, type(error).__name__)
         return "—"
@@ -448,6 +602,8 @@ def admin_set_blocked(user_id, blocked: bool):
     client().table("users").update({"is_blocked": blocked}).eq("id", user_id).execute()
     from security import forget_block_cache
     forget_block_cache(str(user_id))
+    invalidate_user_shop_cache(str(user_id))
+    invalidate_products_cache(str(user_id))
 
 
 # ---------- Sifarişlər, AI qeydləri və bildirişlər ----------
@@ -533,6 +689,8 @@ def create_seller_notification(
     }
     try:
         client().table("seller_notifications").insert(row).execute()
+        from config import invalidate_unread
+        invalidate_unread(str(seller_id))
         return True
     except Exception as error:
         print("seller_notifications insert xətası:", type(error).__name__, error)
@@ -564,6 +722,7 @@ def count_unread_notifications(seller_id: str) -> int:
             .select("id", count="exact")
             .eq("seller_id", str(seller_id))
             .eq("is_read", False)
+            .limit(1)
             .execute()
         )
         return res.count or 0

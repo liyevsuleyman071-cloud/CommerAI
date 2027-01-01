@@ -2,6 +2,8 @@ import os
 import threading
 from pathlib import Path
 
+import httpx
+
 from dotenv import load_dotenv
 from fastapi.templating import Jinja2Templates
 
@@ -189,16 +191,26 @@ VERIFY_TOKEN = os.getenv("META_VERIFY_TOKEN", "").strip()
 APP_SECRET = os.getenv("META_APP_SECRET", "").strip()
 
 
-# ---------- Şablon konteksti və ad keşi ----------
+# ---------- Şablon konteksti, ad və oxunmamış bildiriş keşi ----------
 _names: dict[str, tuple[str, str]] = {}
 _names_lock = threading.Lock()
 _NAMES_MAX = 5000
+
+_unread_cache: dict[str, tuple[float, int]] = {}
+_unread_lock = threading.Lock()
+_UNREAD_TTL = 30.0
 
 
 def invalidate_name(user_id: str):
     """Ad dəyişəndə keşi təmizləyirik ki, yeni ad dərhal görünsün."""
     with _names_lock:
         _names.pop(user_id, None)
+
+
+def invalidate_unread(user_id: str):
+    """Bildiriş oxunanda və ya yenisi gələndə say keşini sıfırlayır."""
+    with _unread_lock:
+        _unread_cache.pop(str(user_id), None)
 
 
 def auth_context(request):
@@ -227,8 +239,20 @@ def auth_context(request):
             return {"logged_in": True, "user_name": "İstifadəçi", "shop_name": "", "plan_name": "", "unread_count": 0}
 
     try:
-        from database import count_unread_notifications
-        unread = count_unread_notifications(user_id)
+        import time as _t
+        now = _t.time()
+        with _unread_lock:
+            u_entry = _unread_cache.get(str(user_id))
+        if u_entry and (now - u_entry[0]) < _UNREAD_TTL:
+            unread = u_entry[1]
+        else:
+            from database import count_unread_notifications
+            unread = count_unread_notifications(user_id)
+            with _unread_lock:
+                _unread_cache[str(user_id)] = (now, unread)
+                if len(_unread_cache) > _NAMES_MAX:
+                    for k in list(_unread_cache.keys())[: len(_unread_cache) - _NAMES_MAX]:
+                        _unread_cache.pop(k, None)
     except Exception:
         unread = 0
 
@@ -248,6 +272,35 @@ def auth_context(request):
         "plan_name": plan_name,
         "unread_count": unread,
     }
+
+
+# ---------- Paylaşılan Keep-Alive HTTP Client (100-500 istifadəçi üçün) ----------
+_http_client: httpx.Client | None = None
+_http_lock = threading.Lock()
+
+
+def get_http_client() -> httpx.Client:
+    """Bütün Zernio və daxili HTTP çağırışları üçün tək TLS/TCP pool."""
+    global _http_client
+    if _http_client is None or _http_client.is_closed:
+        with _http_lock:
+            if _http_client is None or _http_client.is_closed:
+                _http_client = httpx.Client(
+                    timeout=httpx.Timeout(connect=5.0, read=25.0, write=25.0, pool=10.0),
+                    limits=httpx.Limits(max_connections=120, max_keepalive_connections=40, keepalive_expiry=30.0),
+                )
+    return _http_client
+
+
+def close_http_client() -> None:
+    global _http_client
+    with _http_lock:
+        if _http_client is not None and not _http_client.is_closed:
+            try:
+                _http_client.close()
+            except Exception:
+                pass
+        _http_client = None
 
 
 templates = Jinja2Templates(

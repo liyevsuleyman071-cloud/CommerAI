@@ -1,4 +1,5 @@
 """Sosial şəbəkə inteqrasiyaları (Zernio API v2): panel, göstəricilər, videolar, analiz, bağlama və ayırma."""
+from concurrent.futures import ThreadPoolExecutor
 import re
 import threading
 import time
@@ -10,9 +11,9 @@ from fastapi import APIRouter, Request
 from fastapi.responses import JSONResponse, RedirectResponse
 
 import plans
-from config import SITE_BASE_URL, ZERNIO_API_KEY, ZERNIO_API_V2, templates
+from config import SITE_BASE_URL, ZERNIO_API_KEY, ZERNIO_API_V2, get_http_client, templates
 from database import get_social_history, get_user, update_zernio_connection
-from security import get_user_id, too_many_attempts
+from security import get_user_id, is_safe_https_redirect, too_many_attempts
 from social_analyst import analyze_social_performance, clear_posts_cache, fetch_seller_posts_result
 
 router = APIRouter()
@@ -40,7 +41,7 @@ ERRORS = {
 
 def _zernio(method: str, path: str, **kwargs) -> dict:
     headers = {"Authorization": f"Bearer {ZERNIO_API_KEY}", **kwargs.pop("headers", {})}
-    response = httpx.request(method, ZERNIO_API_V2 + path, headers=headers, timeout=20, **kwargs)
+    response = get_http_client().request(method, ZERNIO_API_V2 + path, headers=headers, timeout=20, **kwargs)
     response.raise_for_status()
     return response.json()
 
@@ -117,7 +118,7 @@ def _build_metrics(platform: str, account_id: str | None, force: bool = False) -
     metrics = dict(empty)
 
     try:
-        r = httpx.get(
+        r = get_http_client().get(
             f"{ZERNIO_API_V2}/metrics/accounts",
             headers=headers,
             params={"accountId": account_id, "granularity": "total"},
@@ -138,7 +139,7 @@ def _build_metrics(platform: str, account_id: str | None, force: bool = False) -
         print("Zernio v2 metrics/accounts xətası:", type(error).__name__)
 
     try:
-        r = httpx.get(
+        r = get_http_client().get(
             f"{ZERNIO_API_V2}/metrics/posts",
             headers=headers,
             params={"accountId": account_id, "granularity": "total"},
@@ -308,12 +309,14 @@ def connect_platform(request: Request, platform: str):
             "profileId": _get_or_create_profile_id(user_id),
             "redirectUrl": f"{base_url}/social/callback",
         }
-        if platform == "facebook":
+        if platform in ("facebook", "youtube"):
             body["hostedSelection"] = True
+            body["singleSelection"] = True
         connection = _zernio("POST", "/connections", json=body)
 
-        if connection.get("authUrl"):
-            return RedirectResponse(connection["authUrl"], status_code=303)
+        auth_url = str(connection.get("authUrl") or "").strip()
+        if auth_url and is_safe_https_redirect(auth_url):
+            return RedirectResponse(auth_url, status_code=303)
         if connection.get("status") == "connected" and connection.get("accountIds"):
             new_id = connection["accountIds"][0]
             update_zernio_connection(user_id, platform, new_id)
@@ -345,7 +348,7 @@ def disconnect_platform(request: Request, platform: str):
     if ZERNIO_API_KEY:
         try:
             acc_enc = urllib.parse.quote(str(account_id), safe="")
-            r = httpx.delete(
+            r = get_http_client().delete(
                 f"{ZERNIO_API_V2}/accounts/{acc_enc}",
                 headers={"Authorization": f"Bearer {ZERNIO_API_KEY}", "Idempotency-Key": str(uuid.uuid4())},
                 timeout=15,
@@ -419,8 +422,13 @@ def platform_page(request: Request, platform: str):
 
     posts: list[dict] = []
     posts_error: str | None = None
+    metrics = {"followers": None, "reach": None, "engagement": None, "posts": None, "synced_at": None}
     if account_id:
-        posts, posts_error = fetch_seller_posts_result(platform, account_id, force=force_refresh)
+        with ThreadPoolExecutor(max_workers=2) as pool:
+            f_posts = pool.submit(fetch_seller_posts_result, platform, account_id, force_refresh)
+            f_metrics = pool.submit(_build_metrics, platform, account_id, force_refresh)
+            posts, posts_error = f_posts.result()
+            metrics = f_metrics.result()
 
     return templates.TemplateResponse(
         request=request,
@@ -431,7 +439,7 @@ def platform_page(request: Request, platform: str):
             "platforms": platforms,
             "connected": bool(account_id),
             "account_id": account_id,
-            "metrics": _build_metrics(platform, account_id, force=force_refresh),
+            "metrics": metrics,
             "posts": posts,
             "posts_error": posts_error,
             "post_summary": _summarize_posts(posts),

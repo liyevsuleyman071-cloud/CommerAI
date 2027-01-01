@@ -1,4 +1,5 @@
 """Məhsullar: satıcının öz məhsulları, AI ilə link/şəkil oxuma, kateqoriyalar, limitlər və public mağaza."""
+import io
 import ipaddress
 import math
 import re
@@ -8,6 +9,7 @@ from pathlib import Path
 from urllib.parse import quote, urljoin, urlsplit
 
 import httpx
+from PIL import Image, ImageOps
 from fastapi import APIRouter, File, Form, Request, UploadFile
 from fastapi.responses import JSONResponse, PlainTextResponse, RedirectResponse
 
@@ -28,7 +30,7 @@ from database import (
 )
 from product_ai import read_product_link
 from product_image_ai import read_product_screenshot
-from security import get_user_id, too_many_attempts
+from security import get_user_id, sniff_image_mime, too_many_attempts
 
 router = APIRouter()
 
@@ -37,6 +39,32 @@ ALLOWED_EXT = {".jpg", ".jpeg", ".png", ".webp", ".gif"}
 MAX_IMAGE_BYTES = 5 * 1024 * 1024
 MAX_SCREENSHOT_BYTES = 10 * 1024 * 1024
 MAX_IMAGES_TOTAL = 10
+PRODUCT_IMG_MAX_DIM = 1200
+
+
+def _optimize_product_image(data: bytes, real_mime: str) -> tuple[bytes, str]:
+    """Məhsul şəklini avtomatik 1200px WebP-ə sıxır (animasiyalı GIF qorunur)."""
+    ext_map = {"image/jpeg": "jpg", "image/png": "png", "image/webp": "webp", "image/gif": "gif"}
+    fallback_ext = ext_map.get(real_mime, "jpg")
+    if real_mime == "image/gif":
+        return data, "gif"
+    try:
+        with Image.open(io.BytesIO(data)) as im:
+            im = ImageOps.exif_transpose(im)
+            if max(im.size) > PRODUCT_IMG_MAX_DIM:
+                im.thumbnail((PRODUCT_IMG_MAX_DIM, PRODUCT_IMG_MAX_DIM), Image.Resampling.LANCZOS)
+            if im.mode in ("RGBA", "LA") or (im.mode == "P" and "transparency" in im.info):
+                im = im.convert("RGBA")
+            else:
+                im = im.convert("RGB")
+            buf = io.BytesIO()
+            im.save(buf, format="WEBP", quality=82, method=4)
+            out = buf.getvalue()
+            if out and (len(out) < len(data) or real_mime != "image/webp"):
+                return out, "webp"
+    except Exception:
+        pass
+    return data, fallback_ext
 
 
 def _parse_price(raw: str):
@@ -67,8 +95,11 @@ def _is_safe_public_url(url: str) -> bool:
         if not infos:
             return False
         for info in infos:
-            ip = ipaddress.ip_address(info[4][0])
-            if ip.is_private or ip.is_loopback or ip.is_link_local or ip.is_reserved or ip.is_multicast:
+            raw_ip = info[4][0].split("%")[0]
+            ip = ipaddress.ip_address(raw_ip)
+            if isinstance(ip, ipaddress.IPv6Address) and ip.ipv4_mapped:
+                ip = ip.ipv4_mapped
+            if not ip.is_global:
                 return False
         return True
     except Exception:
@@ -86,8 +117,12 @@ def _save_image(file: UploadFile) -> str | None:
         return None
     if len(data) > MAX_IMAGE_BYTES:
         raise ValueError("Şəkil 5 MB-dan böyükdür")
+    real_mime = sniff_image_mime(data)
+    if not real_mime:
+        raise ValueError("Fayl həqiqi şəkil deyil (jpg, png, webp, gif olmalıdır)")
+    opt_data, opt_ext = _optimize_product_image(data, real_mime)
     try:
-        return upload_product_image(data, ext.lstrip("."))
+        return upload_product_image(opt_data, opt_ext)
     except Exception as error:
         print("Storage upload xətası:", type(error).__name__, error)
         raise ValueError("Şəkil yüklənmədi, yenidən yoxlayın")

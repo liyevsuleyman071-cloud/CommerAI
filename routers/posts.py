@@ -48,6 +48,7 @@ def _save_post_trigger(user_id: str, platform: str, post_id: str | None, keyword
             "post_id": str(post_id) if post_id else None,
             "keyword": kw,
             "reply_text": rp,
+            "is_active": True,
         }).execute()
     except Exception as error:
         print("Trigger saxlanmadı:", type(error).__name__, error)
@@ -125,5 +126,9 @@ def caption(request: Request, platform: str, data: Hint):
             raise posting.PostError("Əvvəlcə mətn qutusuna qısa fikir yazın (məs: yeni çanta, 25 AZN).")
         if not plans.try_use(user_id, "chat_daily"):
             raise posting.PostError("Bugünkü AI limitiniz dolub.")
-        return {"caption": posting.ai_caption(platform, data.hint)}
+        try:
+            return {"caption": posting.ai_caption(platform, data.hint)}
+        except Exception:
+            plans.give_back(user_id, "chat_daily")
+            raise
     return _run(request, platform, action, ("caption", 20))

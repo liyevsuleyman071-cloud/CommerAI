@@ -2,9 +2,9 @@
 from fastapi import APIRouter, Form, Request
 from fastapi.responses import RedirectResponse
 
-from config import invalidate_name, templates
+from config import COOKIE_SECURE, invalidate_name, templates
 from database import find_user
-from security import (COOKIE_NAME, clean_phone, get_user_id, login_user,
+from security import (COOKIE_NAME, clean_phone, get_client_ip, get_user_id, login_user,
                       too_many_attempts, verify_password)
 
 router = APIRouter()  # bu faylın ünvanları bura yığılır, main.py onu qoşur
@@ -31,8 +31,11 @@ def login_submit(request: Request, phone: str = Form(), password: str = Form()):
     if not phone:
         return show_error(request, "Nömrə düzgün deyil", 400)
 
-    ip = request.client.host if request.client else "?"
-    if too_many_attempts(f"login:{ip}:{phone}"):
+    ip = get_client_ip(request)
+    if (
+        too_many_attempts(f"login_ip:{ip}", limit=25, window=300)
+        or too_many_attempts(f"login:{ip}:{phone}", limit=6, window=300)
+    ):
         return show_error(request, "Çox cəhd etdiniz. 5 dəqiqə sonra yoxlayın.", 429)
 
     user = find_user(phone)
@@ -54,5 +57,5 @@ def logout(request: Request):
     if user_id:
         invalidate_name(user_id)
     response = RedirectResponse("/login", status_code=303)
-    response.delete_cookie(COOKIE_NAME)
+    response.delete_cookie(COOKIE_NAME, httponly=True, secure=COOKIE_SECURE, samesite="lax")
     return response

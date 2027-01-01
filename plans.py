@@ -1,8 +1,28 @@
 """Paketlər, limitlər və funksiya açarları. Qiymət, xüsusiyyət və limitlər admin panelindən idarə olunur."""
 import copy
+import threading
+import time
 from datetime import datetime, timedelta, timezone
 
 from database import client
+
+_PLANS_CACHE: tuple[float, dict] | None = None
+_PLANS_TTL = 60.0
+_USER_PLAN_CACHE: dict[str, tuple[float, dict]] = {}
+_USER_PLAN_TTL = 30.0
+_PLAN_CACHE_MAX = 5000
+_PLAN_LOCK = threading.Lock()
+
+
+def invalidate_plans_cache() -> None:
+    global _PLANS_CACHE
+    with _PLAN_LOCK:
+        _PLANS_CACHE = None
+
+
+def invalidate_user_plan_cache(user_id: str) -> None:
+    with _PLAN_LOCK:
+        _USER_PLAN_CACHE.pop(str(user_id), None)
 
 BAKU = timezone(timedelta(hours=4))
 
@@ -87,13 +107,22 @@ DEFAULTS = {
 }
 
 
-def all_plans() -> dict[str, dict]:
+def all_plans(force: bool = False) -> dict[str, dict]:
+    global _PLANS_CACHE
+    now = time.time()
+    if not force:
+        with _PLAN_LOCK:
+            if _PLANS_CACHE and (now - _PLANS_CACHE[0]) < _PLANS_TTL:
+                return copy.deepcopy(_PLANS_CACHE[1])
+
     plans = {key: {**copy.deepcopy(DEFAULTS[key]), "key": key} for key in PLAN_KEYS}
+    ok = True
     try:
         rows = client().table("plans").select("*").execute().data or []
     except Exception as error:
         print("Paketlər oxunmadı:", type(error).__name__)
         rows = []
+        ok = False
     for row in rows:
         if row.get("key") in plans:
             base = plans[row["key"]]
@@ -107,6 +136,9 @@ def all_plans() -> dict[str, dict]:
     for plan in plans.values():
         price = float(plan["price"] or 0)
         plan["price"] = int(price) if price.is_integer() else price
+    if ok:
+        with _PLAN_LOCK:
+            _PLANS_CACHE = (now, copy.deepcopy(plans))
     return plans
 
 
@@ -114,6 +146,7 @@ def save_plan(key: str, name: str, price: float, features: dict, limits: dict):
     client().table("plans").upsert(
         {"key": key, "name": name, "price": price, "features": features, "limits": limits}
     ).execute()
+    invalidate_plans_cache()
 
 
 def set_user_plan(user_id: str, plan: str, overrides: dict, limit_overrides: dict | None = None):
@@ -121,43 +154,56 @@ def set_user_plan(user_id: str, plan: str, overrides: dict, limit_overrides: dic
     if limit_overrides is not None:
         payload["limit_overrides"] = limit_overrides
     client().table("users").update(payload).eq("id", user_id).execute()
+    invalidate_user_plan_cache(str(user_id))
 
 
 def access(user_id) -> dict:
     """İstifadəçinin paketi, açıq funksiyaları, limitləri və fərdi istisnaları.
     Baza xətası olduqda fail-closed (funksiyalar bağlı, limitlər 0) qaytarır."""
-    try:
-        rows = (
-            client()
-            .table("users")
-            .select("plan,feature_overrides,limit_overrides")
-            .eq("id", user_id)
-            .limit(1)
-            .execute()
-            .data
-        )
-        row = rows[0] if rows else {}
-    except Exception:
+    uid = str(user_id)
+    now = time.time()
+    with _PLAN_LOCK:
+        cached = _USER_PLAN_CACHE.get(uid)
+        row = cached[1] if cached and (now - cached[0]) < _USER_PLAN_TTL else None
+
+    if row is None:
         try:
             rows = (
                 client()
                 .table("users")
-                .select("plan,feature_overrides")
+                .select("plan,feature_overrides,limit_overrides")
                 .eq("id", user_id)
                 .limit(1)
                 .execute()
                 .data
             )
             row = rows[0] if rows else {}
-        except Exception as error:
-            print("Paket yoxlanmadı:", type(error).__name__)
-            return {
-                "plan": {"key": "?", "name": "?", "price": 0},
-                "features": dict(ALL_OFF),
-                "limits": {k: 0 for k in LIMITS},
-                "overrides": {},
-                "limit_overrides": {},
-            }
+        except Exception:
+            try:
+                rows = (
+                    client()
+                    .table("users")
+                    .select("plan,feature_overrides")
+                    .eq("id", user_id)
+                    .limit(1)
+                    .execute()
+                    .data
+                )
+                row = rows[0] if rows else {}
+            except Exception as error:
+                print("Paket yoxlanmadı:", type(error).__name__)
+                return {
+                    "plan": {"key": "?", "name": "?", "price": 0},
+                    "features": dict(ALL_OFF),
+                    "limits": {k: 0 for k in LIMITS},
+                    "overrides": {},
+                    "limit_overrides": {},
+                }
+        with _PLAN_LOCK:
+            _USER_PLAN_CACHE[uid] = (now, row)
+            if len(_USER_PLAN_CACHE) > _PLAN_CACHE_MAX:
+                for k in list(_USER_PLAN_CACHE.keys())[: len(_USER_PLAN_CACHE) - _PLAN_CACHE_MAX]:
+                    _USER_PLAN_CACHE.pop(k, None)
 
     plans = all_plans()
     plan = plans.get(row.get("plan") or "free", plans["free"])

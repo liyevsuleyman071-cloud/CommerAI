@@ -10,7 +10,7 @@ from datetime import datetime, timedelta, timezone
 import httpx
 from langchain_core.messages import HumanMessage, SystemMessage
 
-from config import ZERNIO_API_KEY, ZERNIO_API_V2, ai_model_chain, build_llm, is_retryable_ai_error
+from config import ZERNIO_API_KEY, ZERNIO_API_V2, ai_model_chain, build_llm, get_http_client, is_retryable_ai_error
 from database import get_user_public
 
 PLATFORMS = ("instagram", "facebook", "tiktok", "youtube")
@@ -144,7 +144,7 @@ def fetch_seller_posts_result(
     headers = {"Authorization": f"Bearer {ZERNIO_API_KEY}"}
     rows = []
     try:
-        r = httpx.get(
+        r = get_http_client().get(
             f"{ZERNIO_API_V2}/metrics/posts",
             headers=headers,
             params={"accountId": account_id, "granularity": "total", "include": "post", "limit": 100},
@@ -193,8 +193,14 @@ def fetch_seller_posts_result(
             views = m.get("reach") if m.get("reach") is not None else m.get("impressions")
 
         media_type = str(post.get("mediaType") or p.get("mediaType") or "").lower().strip()
-        avg_watch = round(_safe_float(m.get("averageWatchTime")), 1)
-        total_watch = _safe_float(m.get("totalWatchTime"))
+        raw_avg_watch = _safe_float(m.get("averageWatchTime"))
+        if platform == "instagram" and raw_avg_watch > 120:
+            raw_avg_watch = raw_avg_watch / 1000.0
+        avg_watch = round(raw_avg_watch, 1)
+        raw_total_watch = _safe_float(m.get("totalWatchTime"))
+        if platform == "instagram" and raw_total_watch > 10000:
+            raw_total_watch = raw_total_watch / 1000.0
+        total_watch = raw_total_watch
         comp_raw = m.get("completionRate")
         completion_rate = round(_safe_float(comp_raw), 1) if comp_raw is not None else None
 

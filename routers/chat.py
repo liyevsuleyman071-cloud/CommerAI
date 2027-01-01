@@ -10,7 +10,7 @@ from agent import stream_agent
 from config import SITE_BASE_URL, templates
 from database import clear_history, get_buyer_conversations, get_history, save_message
 from posting import FILE_TYPES, MAX_BYTES, context_for_agent, upload_file
-from security import check_rate, get_user_id
+from security import check_rate, get_user_id, sniff_image_mime
 
 router = APIRouter()
 
@@ -43,9 +43,11 @@ def _extract_attachments(files: list[UploadFile]) -> tuple[list[str], str, list[
         if not data:
             continue
         if ct in AI_IMAGE_TYPES and len(images) < 3 and len(data) <= MAX_AI_IMG_BYTES:
-            b64 = base64.b64encode(data).decode("ascii")
-            images.append(f"data:{ct};base64,{b64}")
-            labels.append(f"[Şəkil: {name}]")
+            real_mime = sniff_image_mime(data)
+            if real_mime:
+                b64 = base64.b64encode(data).decode("ascii")
+                images.append(f"data:{real_mime};base64,{b64}")
+                labels.append(f"[Şəkil: {name}]")
         elif ext in AI_TEXT_EXTS and len(data) <= MAX_AI_DOC_BYTES:
             text = data.decode("utf-8", errors="ignore").strip()[:6000]
             if text:

@@ -1,5 +1,6 @@
 """YouTube yorumlarını hər 2 dəqiqədən bir Zernio API v2 ilə yoxlayıb cavablandıran fon taskı."""
 import asyncio
+from concurrent.futures import ThreadPoolExecutor, as_completed
 import urllib.parse
 import uuid
 
@@ -7,7 +8,7 @@ import httpx
 
 import plans
 from agent import is_seller_or_product_question
-from config import SITE_BASE_URL, SOCIAL_POLL_INTERVAL, ZERNIO_API_KEY, ZERNIO_API_V2
+from config import SITE_BASE_URL, SOCIAL_POLL_INTERVAL, ZERNIO_API_KEY, ZERNIO_API_V2, get_http_client
 from database import comment_answered, get_sellers_with_social, save_social_message, social_event_exists
 
 POLL_INTERVAL_SECONDS = max(10, int(SOCIAL_POLL_INTERVAL or 120))
@@ -37,7 +38,7 @@ def _poll_account_once(seller: dict, platform: str) -> None:
     headers = {"Authorization": f"Bearer {ZERNIO_API_KEY}"}
 
     try:
-        posts_res = httpx.get(
+        posts_res = get_http_client().get(
             f"{ZERNIO_API_V2}/comments/posts",
             headers=headers,
             params={"accountId": account_id, "limit": 10},
@@ -57,7 +58,7 @@ def _poll_account_once(seller: dict, platform: str) -> None:
             continue
 
         try:
-            c_res = httpx.get(
+            c_res = get_http_client().get(
                 f"{ZERNIO_API_V2}/comments",
                 headers=headers,
                 params={"accountId": account_id, "postId": post_id},
@@ -117,7 +118,7 @@ def _poll_account_once(seller: dict, platform: str) -> None:
                 continue
             cid_enc = _v2_comment_id(account_id, post_id, raw_id)
             try:
-                r = httpx.post(
+                r = get_http_client().post(
                     f"{ZERNIO_API_V2}/comments/{cid_enc}/replies",
                     headers={
                         **headers,
@@ -158,11 +159,16 @@ def run_poll_cycle() -> None:
         except Exception as error:
             print(f"[Poller] {platform} satıcılar oxunmadı:", type(error).__name__, error)
             continue
-        for seller in sellers:
-            try:
-                _poll_account_once(seller, platform)
-            except Exception as error:
-                print(f"[Poller] {platform} satıcı ({seller.get('id')}) xətası:", type(error).__name__, error)
+        if not sellers:
+            continue
+        workers = min(8, len(sellers))
+        with ThreadPoolExecutor(max_workers=workers) as pool:
+            futs = {pool.submit(_poll_account_once, s, platform): s.get("id") for s in sellers}
+            for fut in as_completed(futs):
+                try:
+                    fut.result()
+                except Exception as error:
+                    print(f"[Poller] {platform} satıcı ({futs[fut]}) xətası:", type(error).__name__, error)
     print("[Poller] yoxlama bitdi.")
 
 

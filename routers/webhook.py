@@ -1,10 +1,12 @@
-"""Zernio webhook (API v1): IG/FB trigger söz ($0 AI) → DM + şərh altına bildiriş, TikTok/YouTube public link."""
+"""Zernio webhook (API v2 + v1 uyğunluq): IG/FB trigger söz ($0 AI) → DM + şərh altına bildiriş, TikTok/YouTube public link."""
+import base64
 import hashlib
 import hmac
 import ipaddress
 import json
 import re
 import threading
+import time
 import urllib.parse
 import uuid
 
@@ -19,10 +21,13 @@ from config import (
     SITE_BASE_URL,
     ZERNIO_API_KEY,
     ZERNIO_API_V1,
+    ZERNIO_API_V2,
     ZERNIO_WEBHOOK_SECRET,
+    get_http_client,
     is_retryable_ai_error,
 )
 from database import (
+    _norm_kw,
     client,
     comment_answered,
     create_seller_notification,
@@ -38,6 +43,9 @@ router = APIRouter()
 if not ZERNIO_WEBHOOK_SECRET:
     print("XƏBƏRDARLIQ: ZERNIO_WEBHOOK_SECRET boşdur; təhlükəsizlik üçün webhook sorğuları rədd ediləcək.")
 _in_progress: set[str] = set()
+_recent_events: dict[str, float] = {}
+_RECENT_TTL = 300.0
+_RECENT_MAX = 5000
 _lock = threading.Lock()
 
 PRIVATE_REPLY_PLATFORMS = {"instagram", "facebook"}
@@ -63,8 +71,42 @@ def _owner_reply(seller: dict, shop_url: str) -> str:
     return f"Əlbəttə! Satıcının əlaqə məlumatları mağaza səhifəsindədir:\n{shop_url}"
 
 
+def _verify_standard_webhook(
+    raw_body: bytes,
+    wh_id: str | None,
+    wh_ts: str | None,
+    wh_sig: str | None,
+    max_skew: int = 300,
+) -> bool:
+    """Zernio API v2 Standard Webhooks (webhook-id, webhook-timestamp, webhook-signature) yoxlaması."""
+    if not (ZERNIO_WEBHOOK_SECRET and wh_id and wh_ts and wh_sig):
+        return False
+    try:
+        ts_int = int(wh_ts.strip())
+    except ValueError:
+        return False
+    if abs(int(time.time()) - ts_int) > max_skew:
+        return False
+    secret_str = ZERNIO_WEBHOOK_SECRET.strip()
+    if secret_str.startswith("whsec_"):
+        try:
+            key = base64.b64decode(secret_str[len("whsec_"):])
+        except Exception:
+            return False
+    else:
+        key = secret_str.encode("utf-8")
+    signed = f"{wh_id.strip()}.{ts_int}.".encode("utf-8") + raw_body
+    expected_b64 = base64.b64encode(hmac.new(key, signed, hashlib.sha256).digest()).decode("ascii")
+    for part in wh_sig.strip().split():
+        if part.startswith("v1,"):
+            sig_val = part[3:].strip()
+            if hmac.compare_digest(expected_b64, sig_val):
+                return True
+    return False
+
+
 def _verify_signature(raw_body: bytes, signature: str | None) -> bool:
-    # Fail-closed: secret təyin olunmayıbsa saxta webhook-ları qəbul etmirik
+    # Köhnə v1 X-Zernio-Signature (fail-closed)
     if not ZERNIO_WEBHOOK_SECRET or not signature:
         return False
     expected = hmac.new(
@@ -92,7 +134,7 @@ def _is_safe_https_url(url: str) -> bool:
 
 
 def _zernio_post(url: str, payload: dict) -> dict:
-    response = httpx.post(
+    response = get_http_client().post(
         url,
         headers={
             "Authorization": f"Bearer {ZERNIO_API_KEY}",
@@ -105,13 +147,29 @@ def _zernio_post(url: str, payload: dict) -> dict:
     return response.json()
 
 
+def _v2_comment_id(account_id: str, post_id: str, comment_id: str) -> str:
+    raw = str(comment_id)
+    if ":" not in raw and account_id and post_id:
+        raw = f"{account_id}:{post_id}:{raw}"
+    return urllib.parse.quote(raw, safe="")
+
+
 def _reply_to_comment(post_id: str, comment_id: str, account_id: str, message: str) -> None:
-    """Zernio v1: POST /inbox/comments/{postId}. commentId gövdədə gedir ki, cavab həmin şərhin altına düşsün."""
-    post_enc = urllib.parse.quote(str(post_id), safe="")
-    _zernio_post(
-        f"{ZERNIO_API_V1}/inbox/comments/{post_enc}",
-        {"accountId": account_id, "commentId": str(comment_id), "message": message},
-    )
+    """Zernio API v2: POST /v2/comments/{commentId}/replies (fallback: v1)."""
+    cid_enc = _v2_comment_id(account_id, post_id, comment_id)
+    try:
+        _zernio_post(
+            f"{ZERNIO_API_V2}/comments/{cid_enc}/replies",
+            {"text": message},
+        )
+    except httpx.HTTPStatusError as err:
+        if err.response.status_code not in (404, 405, 422):
+            raise
+        post_enc = urllib.parse.quote(str(post_id), safe="")
+        _zernio_post(
+            f"{ZERNIO_API_V1}/inbox/comments/{post_enc}",
+            {"accountId": account_id, "commentId": str(comment_id), "message": message},
+        )
 
 
 def _notify_under_comment(post_id: str, comment_id: str, account_id: str, mention: str = "") -> None:
@@ -138,25 +196,42 @@ def _send_reply(
     if not ZERNIO_API_KEY:
         raise RuntimeError("ZERNIO_API_KEY yoxdur")
 
-    # DM mesajı → birbaşa conversation-a göndərilir
+    # DM mesajı → Zernio API v2: POST /v2/conversations/{conversationId}/messages (fallback: v1)
     if event_name == "message.received" and conversation_id:
         conv_enc = urllib.parse.quote(str(conversation_id), safe="")
-        _zernio_post(
-            f"{ZERNIO_API_V1}/inbox/conversations/{conv_enc}/messages",
-            {"accountId": account_id, "message": text},
-        )
+        try:
+            _zernio_post(
+                f"{ZERNIO_API_V2}/conversations/{conv_enc}/messages",
+                {"text": text},
+            )
+        except httpx.HTTPStatusError as err:
+            if err.response.status_code not in (404, 405, 422):
+                raise
+            _zernio_post(
+                f"{ZERNIO_API_V1}/inbox/conversations/{conv_enc}/messages",
+                {"accountId": account_id, "message": text},
+            )
         return "dm"
 
     if event_name == "comment.received" and post_id and comment_id:
         post_enc = urllib.parse.quote(str(post_id), safe="")
         comment_enc = urllib.parse.quote(str(comment_id), safe="")
 
-        # Instagram / Facebook → cavab DM (private reply) + şərh altına bildiriş
+        # Instagram / Facebook → Zernio API v2: POST /v2/comments/{commentId}/private-replies (fallback: v1)
         if platform in PRIVATE_REPLY_PLATFORMS:
-            _zernio_post(
-                f"{ZERNIO_API_V1}/inbox/comments/{post_enc}/{comment_enc}/private-reply",
-                {"accountId": account_id, "message": text},
-            )
+            cid_v2 = _v2_comment_id(account_id, post_id, comment_id)
+            try:
+                _zernio_post(
+                    f"{ZERNIO_API_V2}/comments/{cid_v2}/private-replies",
+                    {"text": text},
+                )
+            except httpx.HTTPStatusError as err:
+                if err.response.status_code not in (404, 405, 422):
+                    raise
+                _zernio_post(
+                    f"{ZERNIO_API_V1}/inbox/comments/{post_enc}/{comment_enc}/private-reply",
+                    {"accountId": account_id, "message": text},
+                )
             _notify_under_comment(post_id, comment_id, account_id, mention)
             return "dm"
 
@@ -172,30 +247,54 @@ def _send_reply(
 @router.post("/webhook/social")
 async def social_webhook(request: Request):
     raw_body = await request.body()
-    sig = request.headers.get("X-Zernio-Signature") or request.headers.get("X-Late-Signature")
-    if not _verify_signature(raw_body, sig):
+    if len(raw_body) > 1024 * 1024:
+        return JSONResponse({"error": "payload_too_large"}, status_code=413)
+    wh_id = request.headers.get("webhook-id")
+    wh_ts = request.headers.get("webhook-timestamp")
+    wh_sig = request.headers.get("webhook-signature")
+    v1_sig = request.headers.get("X-Zernio-Signature") or request.headers.get("X-Late-Signature")
+
+    if wh_sig:
+        if not _verify_standard_webhook(raw_body, wh_id, wh_ts, wh_sig):
+            return JSONResponse({"error": "invalid_signature"}, status_code=401)
+    elif not _verify_signature(raw_body, v1_sig):
         return JSONResponse({"error": "invalid_signature"}, status_code=401)
 
     event_name = request.headers.get("X-Zernio-Event") or request.headers.get("X-Late-Event") or ""
-    event_id = request.headers.get("X-Zernio-Event-Id") or request.headers.get("X-Late-Event-Id") or ""
+    event_id = wh_id or request.headers.get("X-Zernio-Event-Id") or request.headers.get("X-Late-Event-Id") or ""
 
     try:
         body = json.loads(raw_body)
     except ValueError:
         return JSONResponse({"error": "invalid_json"}, status_code=400)
+    if not isinstance(body, dict):
+        return JSONResponse({"error": "invalid_json"}, status_code=400)
 
-    event_name = event_name or str(body.get("event") or "")
-    event_id = event_id or str(body.get("id") or "")
+    event_name = (event_name or str(body.get("type") or body.get("event") or "")).strip()[:64]
+    event_id = re.sub(r"[^A-Za-z0-9_.:-]", "", (event_id or str(body.get("id") or "")).strip())[:128]
+    # v2 webhook payload data.object içində gələ bilər — düz struktur ilə birləşdiririk
+    v2_data = body.get("data")
+    if isinstance(v2_data, dict) and isinstance(v2_data.get("object"), dict):
+        body = {**v2_data["object"], **body}
     if event_name == "webhook.test":
         return {"ok": True, "event": "webhook.test"}
 
+    now = time.time()
     with _lock:
         if event_id:
-            if event_id in _in_progress:
+            ts = _recent_events.get(event_id)
+            if event_id in _in_progress or (ts and (now - ts) < _RECENT_TTL):
                 return {"ok": True, "skipped": "duplicate"}
             _in_progress.add(event_id)
     try:
-        return await run_in_threadpool(_handle_event, request, event_name, event_id, body)
+        res = await run_in_threadpool(_handle_event, request, event_name, event_id, body)
+        if event_id and not (isinstance(res, JSONResponse) and res.status_code >= 500):
+            with _lock:
+                _recent_events[event_id] = time.time()
+                if len(_recent_events) > _RECENT_MAX:
+                    for k in list(_recent_events.keys())[: len(_recent_events) - _RECENT_MAX]:
+                        _recent_events.pop(k, None)
+        return res
     finally:
         if event_id:
             with _lock:
@@ -334,37 +433,46 @@ def _handle_event(request: Request, event_name: str, event_id: str, body: dict):
             rows = (
                 client()
                 .table("comment_triggers")
-                .select("keyword,reply_text,post_id")
+                .select("keyword,reply_text,dm_text,post_id,match_mode")
                 .eq("seller_id", seller_id)
-                .eq("platform", platform)
+                .in_("platform", [platform, "all"])
                 .eq("is_active", True)
                 .execute()
                 .data
                 or []
             )
-            low_text = text.lower()
+            clean_text = _norm_kw(text)
+            words = set(clean_text.split())
 
             def _post_matches(row: dict) -> bool:
                 rp = str(row.get("post_id") or "").strip()
-                if not rp:
-                    return True
-                return rp in post_ref_ids
+                return (not rp) or (rp in post_ref_ids)
 
-            matched = next(
-                (
-                    r for r in rows
-                    if _post_matches(r)
-                    and str(r.get("keyword") or "").strip().lower() in low_text
-                ),
-                None,
-            )
-            if matched and plans.try_use(seller_id, "triggers_monthly"):
+            def _kw_matches(row: dict) -> bool:
+                kw = _norm_kw(row.get("keyword") or "")
+                reply_val = str(row.get("reply_text") or row.get("dm_text") or "").strip()
+                if not (kw and reply_val and clean_text):
+                    return False
+                mode = str(row.get("match_mode") or "word").lower()
+                if mode == "exact":
+                    return clean_text == kw
+                if mode == "contains":
+                    return kw in clean_text
+                return kw in words or f" {kw} " in f" {clean_text} "
+
+            rows.sort(key=lambda r: 0 if str(r.get("post_id") or "").strip() else 1)
+            matched = next((r for r in rows if _post_matches(r) and _kw_matches(r)), None)
+            if matched:
+                trigger_reply = str(matched.get("reply_text") or matched.get("dm_text") or "").strip()
+                if not plans.try_use(seller_id, "triggers_monthly"):
+                    save_social_message({**base_row, "is_relevant": True, "sent_link": False, "status": "skipped"})
+                    return {"ok": True, "skipped": "trigger_limit"}
                 try:
                     channel = _send_reply(
                         event_name=event_name,
                         platform=platform,
                         account_id=account_id,
-                        text=matched["reply_text"],
+                        text=trigger_reply,
                         conversation_id=conversation_id,
                         post_id=post_id,
                         comment_id=comment_id,
@@ -373,7 +481,7 @@ def _handle_event(request: Request, event_name: str, event_id: str, body: dict):
                     save_social_message({
                         **base_row,
                         "reply_channel": channel,
-                        "reply_text": matched["reply_text"],
+                        "reply_text": trigger_reply,
                         "is_relevant": True,
                         "sent_link": True,
                         "status": "replied",

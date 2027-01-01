@@ -4,8 +4,7 @@ from fastapi.responses import RedirectResponse
 
 from config import templates
 from database import create_user, find_user
-from security import (clean_phone, get_user_id, hash_password, login_user,
-                      too_many_attempts)
+from security import (check_rate, clean_phone, get_client_ip, get_user_id, hash_password, login_user)
 
 router = APIRouter()
 
@@ -34,9 +33,10 @@ def signup_submit(
     password_again: str = Form(),
     shop_name: str = Form(""),
 ):
-    ip = request.client.host if request.client else "?"
-    if too_many_attempts(f"signup:{ip}"):
-        return show_error(request, "Çox cəhd etdiniz. 5 dəqiqə sonra yoxlayın.", 429)
+    ip = get_client_ip(request)
+    limited, _ = check_rate(f"signup:{ip}", [(5, 600), (15, 3600)])
+    if limited:
+        return show_error(request, "Çox cəhd etdiniz. Bir az sonra yenidən yoxlayın.", 429)
 
     # 1. Daxil edilənləri yoxlayırıq (brauzer yoxlaması kifayət deyil)
     phone = clean_phone(phone)

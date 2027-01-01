@@ -44,6 +44,30 @@ def verify_password(password: str, password_hash: str | None) -> bool:
     return matches and password_hash is not None
 
 
+# ---------- Fayl və URL təhlükəsizliyi ----------
+def sniff_image_mime(data: bytes) -> str | None:
+    """Faylın ilk baytlarına (magic bytes) görə real şəkil tipini qaytarır."""
+    if not data or len(data) < 12:
+        return None
+    if data[:3] == b"\xff\xd8\xff":
+        return "image/jpeg"
+    if data[:8] == b"\x89PNG\r\n\x1a\n":
+        return "image/png"
+    if data[:6] in (b"GIF87a", b"GIF89a"):
+        return "image/gif"
+    if data[:4] == b"RIFF" and data[8:12] == b"WEBP":
+        return "image/webp"
+    return None
+
+
+def is_safe_https_redirect(url: str) -> bool:
+    """Yalnız təmiz HTTPS xarici yönləndirmələrə icazə verir (javascript:, http:, control chars bloklanır)."""
+    raw = (url or "").strip()
+    if not raw or any(ch in raw for ch in ("\r", "\n", "\x00")):
+        return False
+    return raw.startswith("https://") and len(raw) <= 2048
+
+
 # ---------- Telefon ----------
 def clean_phone(phone: str) -> str | None:
     """'050 123-45-67' -> '0501234567'. Səhv formatdırsa None."""
@@ -133,6 +157,19 @@ def get_user_id(request: Request) -> str | None:
         return user_id
     except ValueError:
         return None
+
+
+def get_client_ip(request: Request) -> str:
+    """Reverse proxy (Railway/Cloudflare) arxasında real müştəri IP-sini qaytarır."""
+    cf_ip = (request.headers.get("cf-connecting-ip") or "").strip()
+    if cf_ip:
+        return cf_ip[:64]
+    xff = (request.headers.get("x-forwarded-for") or "").strip()
+    if xff:
+        first = xff.split(",")[0].strip()
+        if first:
+            return first[:64]
+    return request.client.host if request.client else "unknown"
 
 
 # ---------- Cəhd limiti ----------

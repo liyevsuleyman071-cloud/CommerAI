@@ -478,6 +478,16 @@ def _handle_event(request: Request, event_name: str, event_id: str, body: dict):
                         comment_id=comment_id,
                         mention=mention,
                     )
+                except Exception as err:
+                    plans.give_back(seller_id, "triggers_monthly")
+                    print("Trigger göndərilmədi:", type(err).__name__, err)
+                    try:
+                        save_social_message({**base_row, "event_id": None, "is_relevant": True, "sent_link": False, "status": "failed"})
+                    except Exception as db_err:
+                        print("Trigger failed status yazılmadı:", type(db_err).__name__)
+                    return JSONResponse({"ok": False, "error": "trigger_send_failed"}, status_code=500)
+
+                try:
                     save_social_message({
                         **base_row,
                         "reply_channel": channel,
@@ -486,10 +496,9 @@ def _handle_event(request: Request, event_name: str, event_id: str, body: dict):
                         "sent_link": True,
                         "status": "replied",
                     })
-                    return {"ok": True, "event": event_name, "channel": channel, "trigger": matched["keyword"]}
-                except Exception as err:
-                    plans.give_back(seller_id, "triggers_monthly")
-                    print("Trigger göndərilmədi:", type(err).__name__, err)
+                except Exception as db_err:
+                    print("Trigger göndərildi, amma bazaya yazılmadı:", type(db_err).__name__, db_err)
+                return {"ok": True, "event": event_name, "channel": channel, "trigger": matched["keyword"]}
         except Exception as err:
             print("Trigger oxunmadı:", type(err).__name__, err)
 
@@ -569,6 +578,19 @@ def _handle_event(request: Request, event_name: str, event_id: str, body: dict):
             comment_id=comment_id,
             mention=mention,
         )
+    except Exception as error:
+        plans.give_back(seller_id, "replies_monthly")
+        try:
+            save_social_message({**base_row, "event_id": None, "is_relevant": True, "sent_link": False, "status": "failed"})
+        except Exception as db_err:
+            print("Webhook failed status yazılmadı:", type(db_err).__name__)
+        if is_retryable_ai_error(error):
+            return JSONResponse({"ok": False, "error": "rate_limit"}, status_code=429)
+        print("Webhook v2 xətası:", type(error).__name__, error)
+        return JSONResponse({"ok": False, "error": "send_failed"}, status_code=500)
+
+    # Cavab artıq göndərilib: baza/bildiriş xətası olarsa kvotanı geri qaytarmırıq və 500 qaytarmırıq (təkrar DM olmasın)
+    try:
         save_social_message({
             **base_row,
             "reply_channel": channel,
@@ -577,7 +599,11 @@ def _handle_event(request: Request, event_name: str, event_id: str, body: dict):
             "sent_link": include_link,
             "status": "replied",
         })
-        if wants_owner:
+    except Exception as db_err:
+        print("Webhook v2 cavab göndərildi, amma bazaya yazılmadı:", type(db_err).__name__, db_err)
+
+    if wants_owner:
+        try:
             create_seller_notification(
                 seller_id=seller_id,
                 kind="ai_note",
@@ -586,12 +612,7 @@ def _handle_event(request: Request, event_name: str, event_id: str, body: dict):
                 title=f"Alıcı sizinlə danışmaq istəyir ({platform.upper()})",
                 body=display_text,
             )
-    except Exception as error:
-        plans.give_back(seller_id, "replies_monthly")
-        save_social_message({**base_row, "event_id": None, "is_relevant": True, "sent_link": False, "status": "failed"})
-        if is_retryable_ai_error(error):
-            return JSONResponse({"ok": False, "error": "rate_limit"}, status_code=429)
-        print("Webhook v2 xətası:", type(error).__name__, error)
-        return JSONResponse({"ok": False, "error": "send_failed"}, status_code=500)
+        except Exception as notif_err:
+            print("Webhook bildirişi yazılmadı:", type(notif_err).__name__, notif_err)
 
     return {"ok": True, "event": event_name, "channel": channel, "sent_link": include_link}

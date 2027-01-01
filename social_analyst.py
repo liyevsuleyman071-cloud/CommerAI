@@ -5,12 +5,14 @@ import re
 import threading
 import time
 from collections import defaultdict
+from concurrent.futures import ThreadPoolExecutor
 from datetime import datetime, timedelta, timezone
+import math
 
 import httpx
 from langchain_core.messages import HumanMessage, SystemMessage
 
-from config import ZERNIO_API_KEY, ZERNIO_API_V2, ai_model_chain, build_llm, get_http_client, is_retryable_ai_error
+from config import ZERNIO_API_KEY, ZERNIO_API_V2, ai_model_chain, build_llm, extract_ai_text, get_http_client, is_retryable_ai_error
 from database import get_user_public
 
 PLATFORMS = ("instagram", "facebook", "tiktok", "youtube")
@@ -60,7 +62,8 @@ def _safe_int(val) -> int:
 
 def _safe_float(val) -> float:
     try:
-        return float(val or 0)
+        f = float(val or 0)
+        return f if math.isfinite(f) else 0.0
     except (TypeError, ValueError):
         return 0.0
 
@@ -265,22 +268,32 @@ def _get_seller_all_posts(
     days: int = 0,
     force: bool = False,
 ) -> tuple[list[dict], list[str], str | None]:
-    """Satıcının qoşulmuş hesablarından postları yığır."""
+    """Satıcının qoşulmuş hesablarından postları paralel yığır."""
     user = get_user_public(user_id) or {}
     want = [platform.lower()] if platform.lower() in PLATFORMS else list(PLATFORMS)
-    connected: list[str] = []
+    targets: list[tuple[str, str]] = []
+    for plat in want:
+        acc_id = str(user.get(f"{plat}_id") or "").strip()
+        if acc_id:
+            targets.append((plat, acc_id))
+
+    connected = [plat for plat, _ in targets]
     posts: list[dict] = []
     first_error: str | None = None
 
-    for plat in want:
-        acc_id = str(user.get(f"{plat}_id") or "").strip()
-        if not acc_id:
-            continue
-        connected.append(plat)
+    if len(targets) == 1:
+        plat, acc_id = targets[0]
         items, err = fetch_seller_posts_result(plat, acc_id, force=force)
-        if err and not first_error:
-            first_error = err
+        first_error = err
         posts.extend(items)
+    elif targets:
+        with ThreadPoolExecutor(max_workers=len(targets)) as pool:
+            futs = [pool.submit(fetch_seller_posts_result, plat, acc_id, force) for plat, acc_id in targets]
+            for fut in futs:
+                items, err = fut.result()
+                if err and not first_error:
+                    first_error = err
+                posts.extend(items)
 
     if days and days > 0:
         cutoff = (datetime.now(BAKU) - timedelta(days=days)).timestamp()
@@ -485,7 +498,7 @@ def analyze_social_performance(
         try:
             llm = build_llm(model_name=model, temperature=0.3, timeout=30, max_retries=0)
             res = llm.invoke([SystemMessage(content=prompt), HumanMessage(content=user_msg)])
-            clean = re.sub(r"<think>.*?</think>", "", str(res.content), flags=re.S).strip()
+            clean = re.sub(r"<think>.*?</think>", "", extract_ai_text(res.content), flags=re.S).strip()
             return {"stats": stats, "analysis": clean}
         except Exception as err_ai:
             if not is_retryable_ai_error(err_ai):

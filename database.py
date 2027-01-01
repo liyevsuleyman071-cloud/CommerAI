@@ -29,6 +29,9 @@ _admin_stats_cache: dict[str, tuple[float, object]] = {}
 
 def _cache_set(store: dict, key, value, now: float) -> None:
     with _CACHE_LOCK:
+        # Botların təsadüfi açarlarla (None) real keşi təmizləməsinin qarşısını alırıq
+        if value is None and len(store) >= _CACHE_MAX // 2:
+            return
         store[key] = (now, value)
         if len(store) > _CACHE_MAX:
             for k in list(store.keys())[: len(store) - _CACHE_MAX]:
@@ -184,6 +187,12 @@ def update_store_info(user_id: str, delivery_info: str, work_hours: str, bio: st
 
 def get_header_info(user_id: str):
     """Səhifə başlığı üçün: (istifadəçi adı, mağaza adı)."""
+    uid = str(user_id)
+    now = time.time()
+    with _CACHE_LOCK:
+        hit = _user_cache.get(uid)
+        if hit and (now - hit[0]) < _USER_TTL and hit[1]:
+            return hit[1].get("name"), hit[1].get("shop_name")
     result = client().table("users").select("name,shop_name").eq("id", user_id).limit(1).execute()
     if not result.data:
         return None, None
@@ -295,8 +304,10 @@ def get_public_product(product_id: int):
               .select("id,user_id,title,description,price,image_url,images,category,in_stock,created_at")
               .eq("id", pid).limit(1).execute())
     product = result.data[0] if result.data else None
-    if product and is_user_blocked(product["user_id"]):
-        product = None
+    if product:
+        from security import _is_blocked
+        if _is_blocked(str(product["user_id"])):
+            product = None
     _cache_set(_public_product_cache, pid, product, now)
     return product
 
@@ -740,6 +751,8 @@ def mark_notifications_read(seller_id: str) -> None:
             .eq("is_read", False)
             .execute()
         )
+        from config import invalidate_unread
+        invalidate_unread(str(seller_id))
     except Exception as error:
         print("seller_notifications update xətası:", type(error).__name__, error)
 
@@ -905,12 +918,16 @@ def delete_comment_trigger(seller_id: str, trigger_id: int) -> None:
 def delete_notification(seller_id: str, note_id: str) -> None:
     (client().table("seller_notifications").delete()
      .eq("id", note_id).eq("seller_id", str(seller_id)).execute())
+    from config import invalidate_unread
+    invalidate_unread(str(seller_id))
 
 
 def clear_notes(seller_id: str) -> None:
     """Bütün AI qeydlərini silir (sifarişlərə toxunmur)."""
     (client().table("seller_notifications").delete()
      .eq("seller_id", str(seller_id)).eq("kind", "ai_note").execute())
+    from config import invalidate_unread
+    invalidate_unread(str(seller_id))
 
 
 def delete_order(seller_id: str, order_id: int) -> None:
@@ -918,3 +935,5 @@ def delete_order(seller_id: str, order_id: int) -> None:
      .eq("order_id", int(order_id)).eq("seller_id", str(seller_id)).execute())
     (client().table("orders").delete()
      .eq("id", int(order_id)).eq("seller_id", str(seller_id)).execute())
+    from config import invalidate_unread
+    invalidate_unread(str(seller_id))

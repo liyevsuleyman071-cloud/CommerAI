@@ -5,6 +5,7 @@ import os
 import re
 import threading
 import time
+import urllib.parse
 import uuid
 from datetime import datetime, timedelta, timezone
 
@@ -14,7 +15,7 @@ from langchain_core.tools import tool
 from PIL import Image, ImageOps
 
 import plans
-from config import ZERNIO_API_KEY, ZERNIO_API_V2, ai_model_chain, build_llm, get_http_client, is_retryable_ai_error
+from config import ZERNIO_API_KEY, ZERNIO_API_V2, ai_model_chain, build_llm, extract_ai_text, get_http_client, is_retryable_ai_error
 from database import get_user
 
 API = ZERNIO_API_V2
@@ -30,6 +31,8 @@ TTL = 6 * 3600
 
 _files: dict[str, list[dict]] = {}
 _cancels: dict[str, int] = {}
+_profile_cache: dict[str, tuple[float, str]] = {}
+_PROFILE_TTL = 600.0
 _files_lock = threading.Lock()
 _MAX_USERS_MEM = 2000
 
@@ -118,15 +121,19 @@ def upload_file(user_id: str, filename: str, content_type: str, fileobj, size: i
         while part := fileobj.read(1024 * 1024):
             yield part
 
+    upload_url = str(upload.get("uploadUrl") or "")
+    if not upload_url.startswith("https://"):
+        raise PostError("Yükləmə ünvanı etibarsızdır.")
     try:
-        httpx.put(upload["uploadUrl"], content=chunks(), timeout=600,
+        httpx.put(upload_url, content=chunks(), timeout=600,
                   headers={"Content-Type": content_type, "Content-Length": str(size)}).raise_for_status()
     except httpx.HTTPError as error:
         raise PostError("Fayl yüklənmədi.") from error
-    _call("POST", f"/media/uploads/{upload['id']}/complete",
+    upload_id = urllib.parse.quote(str(upload["id"]), safe="")
+    _call("POST", f"/media/uploads/{upload_id}/complete",
           headers={"Idempotency-Key": str(uuid.uuid4())})
 
-    item = {"file_id": uuid.uuid4().hex[:8], "name": filename, "type": FILE_TYPES[content_type],
+    item = {"file_id": uuid.uuid4().hex[:12], "name": filename, "type": FILE_TYPES[content_type],
             "url": upload["url"], "at": time.time()}
     with _files_lock:
         lst = [f for f in _files.get(user_id, []) if time.time() - f["at"] < TTL][-29:]
@@ -196,6 +203,8 @@ def build_options(platform: str, files: list[dict], caption: str, opts: dict) ->
 
 def create_post(user_id: str, platform: str, file_ids: list[str], caption: str,
                 publish_at: str, opts: dict | None = None) -> dict:
+    if not plans.has_feature(user_id, "posting"):
+        raise PostError("Sizin paketdə planlı paylaşım bağlıdır.")
     by_id = {f["file_id"]: f for f in user_files(user_id)}
     if not file_ids or any(i not in by_id for i in file_ids):
         raise PostError("Fayl tapılmadı, yenidən yükləyin.")
@@ -213,9 +222,9 @@ def create_post(user_id: str, platform: str, file_ids: list[str], caption: str,
         target["platformOptions"] = options
     body = {"content": caption, "platforms": [target], "scheduledFor": _utc(when),
             "mediaItems": [{"type": f["type"], "url": f["url"]} for f in files]}
-    seed = f"{user_id}|{_cancels.get(user_id, 0)}|{int(time.time()) // 600}|{json.dumps(body, sort_keys=True)}"
-    if not plans.has_feature(user_id, "posting"):
-        raise PostError("Sizin paketdə planlı paylaşım bağlıdır.")
+    with _files_lock:
+        cancel_count = _cancels.get(user_id, 0)
+    seed = f"{user_id}|{cancel_count}|{int(time.time()) // 600}|{json.dumps(body, sort_keys=True)}"
     if not plans.try_use(user_id, "posts_monthly"):
         raise PostError("Bu ayın paylaşım limiti dolub.")
     try:
@@ -227,8 +236,20 @@ def create_post(user_id: str, platform: str, file_ids: list[str], caption: str,
 
 
 def _profile_id(user_id: str) -> str | None:
+    now = time.time()
+    with _files_lock:
+        cached = _profile_cache.get(user_id)
+        if cached and (now - cached[0]) < _PROFILE_TTL:
+            return cached[1]
     data = _call("GET", "/profiles", params={"externalId": f"commerai-{user_id}"}).get("data") or []
-    return data[0]["id"] if data else None
+    pid = data[0]["id"] if data else None
+    if pid:
+        with _files_lock:
+            _profile_cache[user_id] = (now, pid)
+            if len(_profile_cache) > _MAX_USERS_MEM:
+                for k in list(_profile_cache.keys())[: len(_profile_cache) - _MAX_USERS_MEM]:
+                    _profile_cache.pop(k, None)
+    return pid
 
 
 def list_posts(user_id: str, platform: str) -> list[dict]:
@@ -276,7 +297,7 @@ def _own_scheduled(user_id: str, platform: str, post_id: str):
 
 def cancel_post(user_id: str, platform: str, post_id: str):
     _own_scheduled(user_id, platform, post_id)
-    _call("DELETE", f"/posts/{post_id}")
+    _call("DELETE", f"/posts/{urllib.parse.quote(str(post_id), safe='')}")
     with _files_lock:
         _cancels[user_id] = _cancels.get(user_id, 0) + 1
         if len(_cancels) > _MAX_USERS_MEM:
@@ -287,7 +308,7 @@ def cancel_post(user_id: str, platform: str, post_id: str):
 def reschedule_post(user_id: str, platform: str, post_id: str, publish_at: str):
     when = _parse_time(publish_at)
     _own_scheduled(user_id, platform, post_id)
-    _call("PATCH", f"/posts/{post_id}", json={"scheduledFor": _utc(when)},
+    _call("PATCH", f"/posts/{urllib.parse.quote(str(post_id), safe='')}", json={"scheduledFor": _utc(when)},
           headers={"Idempotency-Key": str(uuid.uuid4())})
 
 
@@ -300,7 +321,7 @@ def ai_caption(platform: str, hint: str) -> str:
         try:
             llm = build_llm(model_name=model, temperature=0.7, timeout=30, max_retries=1)
             reply = llm.invoke(messages)
-            return re.sub(r"<think>.*?</think>", "", str(reply.content), flags=re.S).strip()
+            return re.sub(r"<think>.*?</think>", "", extract_ai_text(reply.content), flags=re.S).strip()
         except Exception as err:
             if not is_retryable_ai_error(err):
                 raise

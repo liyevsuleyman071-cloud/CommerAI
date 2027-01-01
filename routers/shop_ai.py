@@ -95,7 +95,7 @@ async def shop_chat(request: Request, slug: str):
     if too_many_attempts(f"shop_ai:{client_ip}", limit=20, window=300):
         return JSONResponse({"error": "Çox tez-tez sorğu göndərdiniz. Bir az gözləyin."}, status_code=429)
 
-    seller = get_user_by_slug(slug)
+    seller = await run_in_threadpool(get_user_by_slug, slug)
     if not seller:
         return JSONResponse({"error": "Mağaza tapılmadı."}, status_code=404)
 
@@ -112,7 +112,7 @@ async def shop_chat(request: Request, slug: str):
         vid = _clean_vid(str(form.get("visitor_id") or ""))
         up = form.get("file")
         if up is not None and hasattr(up, "read") and getattr(up, "filename", ""):
-            data = await up.read()
+            data = await up.read(MAX_IMG_BYTES + 1)
             name = os.path.basename(up.filename)[:60]
             ext = os.path.splitext(name)[1].lower()
             fct = (getattr(up, "content_type", "") or "").lower()
@@ -141,7 +141,10 @@ async def shop_chat(request: Request, slug: str):
         return JSONResponse({"error": "Mesaj və ya fayl göndərin."}, status_code=400)
 
     seller_id = str(seller["id"])
-    if not plans.has_feature(seller_id, "shop_ai") or not plans.try_use(seller_id, "replies_monthly"):
+    allowed = await run_in_threadpool(
+        lambda: plans.has_feature(seller_id, "shop_ai") and plans.try_use(seller_id, "replies_monthly")
+    )
+    if not allowed:
         return JSONResponse(
             {"error": "AI köməkçi hazırda əlçatan deyil. Satıcıya birbaşa yazın."},
             status_code=403,
@@ -166,7 +169,7 @@ async def shop_chat(request: Request, slug: str):
             _mem_add(seller_id, vid, stored_msg, answer)
         return {"answer": answer}
     except Exception as error:
-        plans.give_back(seller_id, "replies_monthly")
+        await run_in_threadpool(plans.give_back, seller_id, "replies_monthly")
         if is_retryable_ai_error(error):
             return JSONResponse({"error": "AI hazırda yüklüdür. 1 dəqiqə sonra yenidən yoxlayın."}, status_code=429)
         print("Shop AI xətası:", type(error).__name__, error)

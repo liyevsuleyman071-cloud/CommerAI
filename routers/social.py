@@ -1,5 +1,6 @@
 """Sosial şəbəkə inteqrasiyaları (Zernio API v2): panel, göstəricilər, videolar, analiz, bağlama və ayırma."""
 from concurrent.futures import ThreadPoolExecutor
+import math
 import re
 import threading
 import time
@@ -117,61 +118,89 @@ def _build_metrics(platform: str, account_id: str | None, force: bool = False) -
     headers = {"Authorization": f"Bearer {ZERNIO_API_KEY}"}
     metrics = dict(empty)
 
-    try:
-        r = get_http_client().get(
-            f"{ZERNIO_API_V2}/metrics/accounts",
-            headers=headers,
-            params={"accountId": account_id, "granularity": "total"},
-            timeout=10,
-        )
-        if r.status_code == 200:
-            rows = r.json().get("data") or r.json().get("rows") or []
-            if rows:
-                row = rows[0]
-                m = row.get("metrics") or row
-                followers = m.get("followers") if m.get("followers") is not None else m.get("currentFollowers")
-                if followers is not None:
-                    metrics["followers"] = _fmt_num(followers)
-                posts_count = m.get("postsCount") if m.get("postsCount") is not None else m.get("postCount")
-                if posts_count is not None:
-                    metrics["posts"] = _fmt_num(posts_count)
-    except Exception as error:
-        print("Zernio v2 metrics/accounts xətası:", type(error).__name__)
+    def _fetch_accounts():
+        try:
+            r = get_http_client().get(
+                f"{ZERNIO_API_V2}/metrics/accounts",
+                headers=headers,
+                params={"accountId": account_id, "granularity": "total"},
+                timeout=10,
+            )
+            if r.status_code == 200:
+                body = r.json()
+                return body.get("data") or body.get("rows") or []
+        except Exception as error:
+            print("Zernio v2 metrics/accounts xətası:", type(error).__name__)
+        return None
 
-    try:
-        r = get_http_client().get(
-            f"{ZERNIO_API_V2}/metrics/posts",
-            headers=headers,
-            params={"accountId": account_id, "granularity": "total"},
-            timeout=10,
-        )
-        if r.status_code == 200:
-            body = r.json()
-            rows = body.get("data") or body.get("posts") or body.get("rows") or []
-            if metrics["posts"] is None:
-                metrics["posts"] = _fmt_num(len(rows))
-            total_reach = 0
-            has_reach = False
-            eng_rates = []
-            for p in rows:
-                m = p.get("metrics") or p.get("analytics") or p
-                reach_val = m.get("reach")
-                if reach_val is None:
-                    reach_val = m.get("impressions")
-                if reach_val is None:
-                    reach_val = m.get("views")
-                if reach_val is not None:
-                    total_reach += int(reach_val)
+    def _fetch_posts():
+        try:
+            r = get_http_client().get(
+                f"{ZERNIO_API_V2}/metrics/posts",
+                headers=headers,
+                params={"accountId": account_id, "granularity": "total"},
+                timeout=10,
+            )
+            if r.status_code == 200:
+                body = r.json()
+                return body.get("data") or body.get("posts") or body.get("rows") or []
+        except Exception as error:
+            print("Zernio v2 metrics/posts xətası:", type(error).__name__)
+        return None
+
+    with ThreadPoolExecutor(max_workers=2) as pool:
+        f_acc = pool.submit(_fetch_accounts)
+        f_posts = pool.submit(_fetch_posts)
+        acc_rows = f_acc.result()
+        post_rows = f_posts.result()
+
+    if acc_rows:
+        row = acc_rows[0]
+        m = row.get("metrics") or row
+        followers = m.get("followers") if m.get("followers") is not None else m.get("currentFollowers")
+        if followers is not None:
+            metrics["followers"] = _fmt_num(followers)
+        posts_count = m.get("postsCount") if m.get("postsCount") is not None else m.get("postCount")
+        if posts_count is not None:
+            metrics["posts"] = _fmt_num(posts_count)
+
+    if post_rows is not None:
+        if metrics["posts"] is None:
+            metrics["posts"] = _fmt_num(len(post_rows))
+        total_reach = 0
+        has_reach = False
+        eng_rates = []
+        for p in post_rows:
+            if not isinstance(p, dict):
+                continue
+            m = p.get("metrics") or p.get("analytics") or p
+            if not isinstance(m, dict):
+                continue
+            reach_val = m.get("reach")
+            if reach_val is None:
+                reach_val = m.get("impressions")
+            if reach_val is None:
+                reach_val = m.get("views")
+            if reach_val is not None:
+                try:
+                    rv = int(float(reach_val))
+                    total_reach += rv
                     has_reach = True
-                if m.get("engagementRate") is not None:
-                    eng_rates.append(float(m["engagementRate"]))
-            if has_reach:
-                metrics["reach"] = _fmt_num(total_reach)
-            if eng_rates:
-                metrics["engagement"] = f"{round(sum(eng_rates) / len(eng_rates), 1)}%"
-            metrics["synced_at"] = time.strftime("%H:%M")
-    except Exception as error:
-        print("Zernio v2 metrics/posts xətası:", type(error).__name__)
+                except (TypeError, ValueError):
+                    pass
+            eng_raw = m.get("engagementRate")
+            if eng_raw is not None:
+                try:
+                    ev = float(eng_raw)
+                    if math.isfinite(ev):
+                        eng_rates.append(ev)
+                except (TypeError, ValueError):
+                    pass
+        if has_reach:
+            metrics["reach"] = _fmt_num(total_reach)
+        if eng_rates:
+            metrics["engagement"] = f"{round(sum(eng_rates) / len(eng_rates), 1)}%"
+        metrics["synced_at"] = time.strftime("%H:%M")
 
     with _METRICS_LOCK:
         _METRICS_CACHE[cache_key] = (time.time(), metrics)

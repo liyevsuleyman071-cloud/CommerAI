@@ -156,6 +156,11 @@ def upload(request: Request, file: UploadFile = File()):
     file.file.seek(0)
     if not 0 < size <= MAX_BYTES:
         return PlainTextResponse("Fayl boşdur və ya 200 MB-dan böyükdür", status_code=400)
+    if file.content_type.startswith("image/"):
+        head = file.file.read(16)
+        file.file.seek(0)
+        if not sniff_image_mime(head):
+            return PlainTextResponse("Şəkil faylı etibarsızdır", status_code=400)
     name = os.path.basename(file.filename or "fayl")[:80].replace("[", "(").replace("]", ")")
     try:
         item = upload_file(user_id, name, file.content_type, file.file, size)

@@ -2,6 +2,7 @@
 import base64
 import ipaddress
 import json
+import math
 import re
 import socket
 from urllib.parse import parse_qsl, unquote, urljoin, urlsplit
@@ -12,7 +13,9 @@ from curl_cffi import requests as curl_requests
 from langchain_core.messages import HumanMessage, SystemMessage
 
 from categories import category_prompt_list, normalize_category
-from config import ai_model_chain, build_llm, is_retryable_ai_error
+from config import ai_model_chain, build_llm, extract_ai_text, is_retryable_ai_error
+
+MAX_HTML_BYTES = 4 * 1024 * 1024  # 4 MB limit (OOM qoruması)
 
 HEADERS = {
     "User-Agent": (
@@ -85,8 +88,18 @@ def _is_public_url(url: str) -> bool:
         parsed = urlsplit(url)
         if parsed.scheme not in ("http", "https") or not parsed.hostname:
             return False
+        if parsed.username or parsed.password:
+            return False
         addresses = socket.getaddrinfo(parsed.hostname, parsed.port or 443)
-        return all(ipaddress.ip_address(a[4][0].split("%")[0]).is_global for a in addresses)
+        if not addresses:
+            return False
+        for a in addresses:
+            ip = ipaddress.ip_address(a[4][0].split("%")[0])
+            if isinstance(ip, ipaddress.IPv6Address) and ip.ipv4_mapped:
+                ip = ip.ipv4_mapped
+            if not ip.is_global:
+                return False
+        return True
     except (ValueError, OSError):
         return False
 
@@ -100,8 +113,22 @@ def _get_checked(get, url: str, **kwargs):
         location = response.headers.get("location")
         if response.status_code not in (301, 302, 303, 307, 308) or not location:
             return response, url
+        if hasattr(response, "close"):
+            response.close()
         url = urljoin(url, location)
     raise RuntimeError("Həddindən çox yönləndirmə")
+
+
+def _read_limited_text(response, max_bytes: int = MAX_HTML_BYTES) -> str:
+    """Cavab həcmini max_bytes ilə məhdudlaşdıraraq oxuyur (OOM qoruması)."""
+    content = getattr(response, "content", None)
+    if isinstance(content, (bytes, bytearray)):
+        if len(content) > max_bytes:
+            content = content[:max_bytes]
+        enc = getattr(response, "encoding", None) or "utf-8"
+        return content.decode(enc, errors="ignore")
+    text = response.text or ""
+    return text[:max_bytes]
 
 
 def _fetch_html(url: str) -> tuple[str, str]:
@@ -111,29 +138,47 @@ def _fetch_html(url: str) -> tuple[str, str]:
         "enable javascript and cookies", "captcha", "checking your browser",
     )
     try:
-        session = curl_requests.Session(impersonate="chrome131")
-        session.headers.update(HEADERS)
-        response, final_url = _get_checked(session.get, url, timeout=20, allow_redirects=False)
-        text = response.text or ""
-        low = text.lower()
-        looks_like_challenge = any(m in low for m in challenge_markers)
-        print(f"curl_cffi: status={response.status_code} len={len(text)} "
-              f"challenge={looks_like_challenge}")
-        if response.status_code == 200 and len(text) > 5000 and not looks_like_challenge:
-            return text, final_url
+        with curl_requests.Session(impersonate="chrome131") as session:
+            session.headers.update(HEADERS)
+            response, final_url = _get_checked(session.get, url, timeout=20, allow_redirects=False)
+            text = _read_limited_text(response)
+            low = text.lower()
+            looks_like_challenge = any(m in low for m in challenge_markers)
+            print(f"curl_cffi: status={response.status_code} len={len(text)} "
+                  f"challenge={looks_like_challenge}")
+            if response.status_code == 200 and len(text) > 5000 and not looks_like_challenge:
+                return text, final_url
     except Exception as error:
         print("curl_cffi xətası:", type(error).__name__, error)
 
     try:
         with httpx.Client(timeout=15, follow_redirects=False, headers=HEADERS) as client:
-            response, final_url = _get_checked(client.get, url)
-            text = response.text or ""
-            low = text.lower()
-            looks_like_challenge = any(m in low for m in challenge_markers)
-            print(f"httpx fallback: status={response.status_code} len={len(text)} "
-                  f"challenge={looks_like_challenge}")
-            if response.status_code == 200 and len(text) > 5000 and not looks_like_challenge:
-                return text, final_url
+            current = url
+            for _ in range(6):
+                if not _is_public_url(current):
+                    raise RuntimeError("Bu ünvana icazə verilmir")
+                with client.stream("GET", current) as response:
+                    location = response.headers.get("location")
+                    if response.status_code in (301, 302, 303, 307, 308) and location:
+                        current = urljoin(current, location)
+                        continue
+                    chunks = []
+                    total = 0
+                    for chunk in response.iter_bytes(65536):
+                        total += len(chunk)
+                        chunks.append(chunk)
+                        if total >= MAX_HTML_BYTES:
+                            break
+                    raw = b"".join(chunks)[:MAX_HTML_BYTES]
+                    enc = response.encoding or "utf-8"
+                    text = raw.decode(enc, errors="ignore")
+                    low = text.lower()
+                    looks_like_challenge = any(m in low for m in challenge_markers)
+                    print(f"httpx fallback: status={response.status_code} len={len(text)} "
+                          f"challenge={looks_like_challenge}")
+                    if response.status_code == 200 and len(text) > 5000 and not looks_like_challenge:
+                        return text, current
+                    break
     except Exception as error:
         print("httpx fallback xətası:", type(error).__name__, error)
 
@@ -148,7 +193,8 @@ def _to_price(value):
     if isinstance(value, bool):
         return None
     if isinstance(value, (int, float)):
-        return round(float(value), 2) if value >= 0 else None
+        f = float(value)
+        return round(f, 2) if math.isfinite(f) and f >= 0 else None
 
     s = re.sub(r"[^0-9.,]", "", str(value).strip())
     if not s:
@@ -176,7 +222,7 @@ def _to_price(value):
         number = float(s)
     except ValueError:
         return None
-    return round(number, 2) if number >= 0 else None
+    return round(number, 2) if math.isfinite(number) and number >= 0 else None
 
 
 def _find_prices_in_html(html: str) -> list[str]:
@@ -491,10 +537,22 @@ def _collect_image_candidates(soup, base_url: str, title: str = "", raw_html: st
 
 # ---------- Fallback extract ----------
 
-def _direct_extract(html: str, base_url: str) -> dict:
-    soup = BeautifulSoup(html, "html.parser")
+def _direct_extract(
+    html: str,
+    base_url: str,
+    soup=None,
+    hints: dict | None = None,
+    prices: list[str] | None = None,
+    images: list[str] | None = None,
+) -> dict:
+    if soup is None:
+        soup = BeautifulSoup(html, "html.parser")
+    if hints is None:
+        hints = _extract_url_hints(base_url)
+    if prices is None:
+        prices = _find_prices_in_html(html)
     out = {"title": "", "description": "", "price": None,
-           "currency": "", "image_url": "", "category": "","images":[]}
+           "currency": "", "image_url": "", "category": "", "images": []}
 
     for prod in _walk_products_from_soup(soup):
         if prod.get("name") and not out["title"]:
@@ -552,14 +610,13 @@ def _direct_extract(html: str, base_url: str) -> dict:
                 break
 
     if out["price"] is None:
-        for value in _find_prices_in_html(html):
+        for value in prices:
             parsed = _to_price(value)
             if parsed is not None and parsed > 0:
                 out["price"] = parsed
                 break
 
     # URL hints fallback
-    hints = _extract_url_hints(base_url)
     if out["price"] is None and hints["price"] is not None:
         out["price"] = hints["price"]
     if not out["currency"] and hints["currency"]:
@@ -567,7 +624,8 @@ def _direct_extract(html: str, base_url: str) -> dict:
     if not out["title"] and hints["slug_title"]:
         out["title"] = hints["slug_title"]
 
-    images = _collect_image_candidates(soup, base_url, title=out["title"], raw_html=html)
+    if images is None:
+        images = _collect_image_candidates(soup, base_url, title=out["title"], raw_html=html)
     if images:
         out["image_url"] = images[0]
         out["images"] = images[:5]
@@ -581,12 +639,23 @@ def _direct_extract(html: str, base_url: str) -> dict:
 
 # ---------- AI context ----------
 
-def _extract_context(html: str, base_url: str) -> str:
-    soup = BeautifulSoup(html, "html.parser")
+def _extract_context(
+    html: str,
+    base_url: str,
+    soup=None,
+    hints: dict | None = None,
+    prices: list[str] | None = None,
+    images: list[str] | None = None,
+) -> str:
+    if soup is None:
+        soup = BeautifulSoup(html, "html.parser")
+    if hints is None:
+        hints = _extract_url_hints(base_url)
+    if prices is None:
+        prices = _find_prices_in_html(html)
     parts = []
 
     # URL-dən gələn məlumatlar — ən öndə!
-    hints = _extract_url_hints(base_url)
     if hints["slug_title"]:
         parts.append("url_slug_title: " + hints["slug_title"])
     if hints["price_raw"] is not None:
@@ -621,8 +690,9 @@ def _extract_context(html: str, base_url: str) -> str:
     if js["currency"]:
         parts.append(f"js_currency: {js['currency']}")
 
-    images = _collect_image_candidates(soup, base_url,
-                                       title=parts[0] if parts else "", raw_html=html)
+    if images is None:
+        images = _collect_image_candidates(soup, base_url,
+                                           title=parts[0] if parts else "", raw_html=html)
     if images:
         print(f"Şəkil namizədləri: {len(images)} (ilk: {images[0][:80]})")
         for i, img_url in enumerate(images[:8], 1):
@@ -637,7 +707,6 @@ def _extract_context(html: str, base_url: str) -> str:
         except Exception:
             pass
 
-    prices = _find_prices_in_html(html)
     if prices:
         parts.append("found_prices: " + ", ".join(prices))
 
@@ -703,12 +772,14 @@ def _normalize_ai_data(data: dict, base_url: str) -> dict:
         image = str(image_raw or "")
     image = image.strip()
     if image:
-        if image.startswith(("data:", "blob:")):
+        if image.lower().startswith(("data:", "blob:", "javascript:", "vbscript:")):
             image = ""
         elif image.startswith("//"):
             image = "https:" + image
-        elif not image.startswith(("http://", "https://")):
+        elif not image.lower().startswith(("http://", "https://")):
             image = urljoin(base_url, image)
+        if not image.lower().startswith(("http://", "https://")):
+            image = ""
     out["image_url"] = image[:1000]
 
     out["price"] = _to_price(out["price"])
@@ -737,17 +808,7 @@ def _llm_extract(context: str, base_url: str) -> dict | None:
         print("AI link oxuma xətası:", type(error).__name__, error)
         return None
 
-    content = reply.content
-    if isinstance(content, list):
-        pieces = []
-        for part in content:
-            if isinstance(part, dict):
-                pieces.append(str(part.get("text") or part.get("content") or ""))
-            else:
-                pieces.append(str(part))
-        content = "".join(pieces)
-
-    raw = str(content or "").strip()
+    raw = extract_ai_text(reply.content).strip()
     if not raw:
         print("AI boş cavab qaytardı")
         return None
@@ -825,8 +886,13 @@ def read_product_link(url: str) -> dict:
         print("Fetch xətası:", type(error).__name__, error)
         return {"error": "Linki açmaq mümkün olmadı. Sayt botu blok edir — məlumatları əl ilə doldurun."}
 
-    fallback = _direct_extract(html, final_url)
-    context = _extract_context(html, final_url)
+    # HTML-i cəmi 1 dəfə parse edib nəticələri bölüşürük (~2x sürət artımı)
+    soup = BeautifulSoup(html, "html.parser")
+    hints = _extract_url_hints(final_url)
+    prices = _find_prices_in_html(html)
+    fallback = _direct_extract(html, final_url, soup=soup, hints=hints, prices=prices)
+    images = fallback.get("images") or []
+    context = _extract_context(html, final_url, soup=soup, hints=hints, prices=prices, images=images)
     ai_data = _llm_extract(context, final_url)
     merged = _merge(ai_data, fallback)
     if merged.get("image_url"):

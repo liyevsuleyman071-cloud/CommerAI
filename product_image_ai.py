@@ -2,12 +2,13 @@
 import base64
 import io
 import json
+import math
 import re
 
 from langchain_core.messages import HumanMessage, SystemMessage
 from PIL import Image
 
-from config import AI_VISION_MODEL, build_llm
+from config import AI_VISION_MODEL, build_llm, extract_ai_text
 
 VISION_MODEL = AI_VISION_MODEL
 
@@ -57,7 +58,8 @@ def _to_price(value):
     if value is None or value == "":
         return None
     if isinstance(value, (int, float)) and not isinstance(value, bool):
-        return round(float(value), 2) if value >= 0 else None
+        f = float(value)
+        return round(f, 2) if math.isfinite(f) and f >= 0 else None
     s = re.sub(r"[^0-9.,]", "", str(value).strip())
     if not s:
         return None
@@ -68,12 +70,12 @@ def _to_price(value):
         s = (parts[0] + "." + parts[1]) if len(parts) == 2 and 1 <= len(parts[1]) <= 2 else s.replace(",", "")
     try:
         num = float(s)
-        return round(num, 2) if num >= 0 else None
+        return round(num, 2) if math.isfinite(num) and num >= 0 else None
     except ValueError:
         return None
 
 
-def _prepare_image(data: bytes) -> str:
+def _prepare_image(data: bytes) -> tuple[str, int, int]:
     img = Image.open(io.BytesIO(data)).convert("RGB")
     width, height = img.size
     if width > 1600:
@@ -81,7 +83,7 @@ def _prepare_image(data: bytes) -> str:
         img = img.resize((1600, int(height * ratio)), Image.LANCZOS)
     buf = io.BytesIO()
     img.save(buf, format="JPEG", quality=85)
-    return base64.b64encode(buf.getvalue()).decode("ascii")
+    return base64.b64encode(buf.getvalue()).decode("ascii"), width, height
 
 
 def _extract_bbox_xyxy(data_json: dict, width: int, height: int):
@@ -114,7 +116,7 @@ def read_product_screenshot(data: bytes, upload_dir=None) -> dict:
         return {"error": "Şəkil boşdur"}
 
     try:
-        b64 = _prepare_image(data)
+        b64, width, height = _prepare_image(data)
     except Exception:
         return {"error": "Şəkil oxunmadı. JPEG/PNG formatında yükləyin."}
 
@@ -131,18 +133,9 @@ def read_product_screenshot(data: bytes, upload_dir=None) -> dict:
         print("Vision AI xətası:", type(error).__name__, error)
         return {"error": "Vision AI şəkli oxuya bilmədi. Model adını və ya limiti yoxlayın."}
 
-    content = reply.content
-    if isinstance(content, list):
-        content = "".join(str(p.get("text") if isinstance(p, dict) else p) for p in content)
-    data_json = _parse_json(str(content or ""))
+    data_json = _parse_json(extract_ai_text(reply.content))
     if not data_json:
         return {"error": "AI cavabı JSON kimi oxunmadı. Yenidən yoxlayın."}
-
-    try:
-        img = Image.open(io.BytesIO(data))
-        width, height = img.size
-    except Exception:
-        width, height = 1000, 1000
 
     bbox = _extract_bbox_xyxy(data_json, width, height)
 

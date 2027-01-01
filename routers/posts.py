@@ -8,7 +8,7 @@ from pydantic import BaseModel
 import plans
 import posting
 from database import client
-from security import check_rate, get_user_id
+from security import check_rate, get_user_id, sniff_image_mime
 
 router = APIRouter()
 
@@ -80,6 +80,11 @@ def upload(request: Request, platform: str, file: UploadFile = File()):
         file.file.seek(0)
         if not 0 < size <= posting.MAX_BYTES:
             raise posting.PostError("Fayl boşdur və ya 200 MB-dan böyükdür.")
+        if file.content_type.startswith("image/"):
+            head = file.file.read(16)
+            file.file.seek(0)
+            if not sniff_image_mime(head):
+                raise posting.PostError("Şəkil faylı etibarsızdır.")
         name = os.path.basename(file.filename or "fayl")[:80].replace("[", "(").replace("]", ")")
         item = posting.upload_file(user_id, name, file.content_type, file.file, size)
         return {"file_id": item["file_id"]}

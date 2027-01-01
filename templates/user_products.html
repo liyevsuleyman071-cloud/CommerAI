@@ -585,16 +585,19 @@
     const note = (localStorage.getItem(NOTE_KEY) || '').trim(); if (note) lines.push('', 'Qeyd: ' + note);
     return lines.join('\n');
   }
+  const safeImg = v => { const s = String(v || '').trim(); return /^(https?:\/\/|\/)/i.test(s) ? escapeHtml(s) : ''; };
   function renderCart() {
-    cartCount.textContent = cart.reduce((s, it) => s + it.qty, 0);
+    cartCount.textContent = cart.reduce((s, it) => s + (Math.max(1, parseInt(it.qty, 10) || 1)), 0);
     if (!cart.length) { cartItems.innerHTML = '<p class="cart-empty">Səbət boşdur.</p>'; cartTotal.textContent = ''; }
     else {
-      cartItems.innerHTML = cart.map(it =>
-        '<div class="cart-item"><div class="cart-thumb">' + (it.image ? '<img src="' + escapeHtml(it.image) + '" alt="">' : '') + '</div>' +
+      cartItems.innerHTML = cart.map(it => {
+        const img = safeImg(it.image);
+        const qty = Math.max(1, parseInt(it.qty, 10) || 1);
+        return '<div class="cart-item"><div class="cart-thumb">' + (img ? '<img src="' + img + '" alt="">' : '') + '</div>' +
         '<div class="cart-item-info"><p class="cart-item-title">' + escapeHtml(it.title) + '</p><p class="cart-item-price">' + (it.price !== '' && it.price != null ? escapeHtml(it.price) + ' ₼' : '—') + '</p></div>' +
-        '<div class="cart-qty"><button type="button" data-action="dec" data-id="' + escapeHtml(it.id) + '">−</button><span>' + it.qty + '</span><button type="button" data-action="inc" data-id="' + escapeHtml(it.id) + '">+</button></div>' +
-        '<button type="button" class="cart-remove" data-action="remove" data-id="' + escapeHtml(it.id) + '">×</button></div>'
-      ).join('');
+        '<div class="cart-qty"><button type="button" data-action="dec" data-id="' + escapeHtml(it.id) + '">−</button><span>' + qty + '</span><button type="button" data-action="inc" data-id="' + escapeHtml(it.id) + '">+</button></div>' +
+        '<button type="button" class="cart-remove" data-action="remove" data-id="' + escapeHtml(it.id) + '">×</button></div>';
+      }).join('');
       const t = totalPrice(); cartTotal.textContent = t !== null ? 'Cəmi: ' + t + ' ₼' : '';
     }
     if (WA) { cartWa.href = 'https://wa.me/' + WA + '?text=' + encodeURIComponent(buildWaMessage()); cartWa.classList.toggle('show', cart.length > 0); }

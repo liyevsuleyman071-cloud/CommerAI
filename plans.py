@@ -274,28 +274,44 @@ def _social_count(user_id) -> int | None:
 
 
 def usage(user_id) -> list[dict]:
+    from database import count_products
     limits = access(user_id)["limits"]
+    day_p = datetime.now(BAKU).strftime("%Y-%m-%d")
+    month_p = datetime.now(BAKU).strftime("%Y-%m")
+    counters: dict[tuple[str, str], int] = {}
+    try:
+        rows = (
+            client()
+            .table("usage_counters")
+            .select("kind,period,count")
+            .eq("user_id", str(user_id))
+            .in_("period", [day_p, month_p])
+            .execute()
+            .data
+            or []
+        )
+        for r in rows:
+            counters[(str(r.get("kind") or ""), str(r.get("period") or ""))] = int(r.get("count") or 0)
+    except Exception as error:
+        print("İstifadə oxunmadı:", type(error).__name__)
+
+    prod_count = None
+    social_count = None
     result = []
     for kind, (label, period) in LIMITS.items():
         used = 0
         try:
             if period == "total":
-                used = client().table("products").select("id", count="exact").eq("user_id", user_id).limit(1).execute().count or 0
+                if prod_count is None:
+                    prod_count = count_products(str(user_id))
+                used = prod_count
             elif period == "total_social":
-                used = _social_count(user_id) or 0
+                if social_count is None:
+                    social_count = _social_count(user_id) or 0
+                used = social_count
             else:
-                rows = (
-                    client()
-                    .table("usage_counters")
-                    .select("count")
-                    .eq("user_id", str(user_id))
-                    .eq("kind", kind)
-                    .eq("period", _period(kind))
-                    .limit(1)
-                    .execute()
-                    .data
-                )
-                used = rows[0]["count"] if rows else 0
+                p_val = day_p if period == "day" else month_p
+                used = counters.get((kind, p_val), 0)
         except Exception as error:
             print("İstifadə oxunmadı:", type(error).__name__)
         result.append({"label": label, "used": used, "limit": limits.get(kind, 0)})
@@ -309,7 +325,8 @@ def can_add_product(user_id) -> bool:
     if limit < 0:
         return True
     try:
-        count = client().table("products").select("id", count="exact").eq("user_id", user_id).limit(1).execute().count or 0
+        from database import count_products
+        count = count_products(str(user_id))
     except Exception as error:
         print("Məhsul sayı oxunmadı:", type(error).__name__)
         return False  # fail-closed

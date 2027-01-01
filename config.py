@@ -173,6 +173,25 @@ def is_retryable_ai_error(err: Exception) -> bool:
     return any(k in msg for k in keywords)
 
 
+def extract_ai_text(content) -> str:
+    """LangChain cavabını (str və ya blok siyahısı — Gemini/Anthropic) təmiz mətnə çevirir."""
+    if content is None:
+        return ""
+    if isinstance(content, str):
+        return content
+    if isinstance(content, list):
+        parts: list[str] = []
+        for item in content:
+            if isinstance(item, str):
+                parts.append(item)
+            elif isinstance(item, dict) and item.get("type") in (None, "text"):
+                val = item.get("text")
+                if val is not None:
+                    parts.append(str(val))
+        return "".join(parts)
+    return str(content)
+
+
 # ---------- Sosial API ----------
 ZERNIO_API_KEY = os.getenv("ZERNIO_API_KEY", "").strip()
 ZERNIO_API_V2 = os.getenv("ZERNIO_API_V2", "https://api.zernio.com/v2").strip().rstrip("/")

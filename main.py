@@ -106,7 +106,17 @@ async def security_and_csrf_headers(request: Request, call_next):
     cl = request.headers.get("content-length")
     if cl:
         try:
-            max_len = (1024 * 1024) if request.url.path in _CSRF_EXEMPT_PATHS else (250 * 1024 * 1024)
+            path = request.url.path
+            if path in _CSRF_EXEMPT_PATHS:
+                max_len = 1024 * 1024  # 1 MB webhook
+            elif path == "/chat/upload" or path.endswith("/upload"):
+                max_len = 215 * 1024 * 1024  # 200 MB media + multipart overhead
+            elif path.startswith("/api/shop/"):
+                max_len = 8 * 1024 * 1024  # 8 MB store AI chat
+            elif path.startswith("/products") or path == "/send":
+                max_len = 60 * 1024 * 1024  # multi-image product/chat forms
+            else:
+                max_len = 2 * 1024 * 1024  # standard forms/JSON
             if int(cl) > max_len:
                 return PlainTextResponse("Sorğu həcmi çox böyükdür", status_code=413)
         except ValueError:

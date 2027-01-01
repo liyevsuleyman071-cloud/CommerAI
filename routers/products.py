@@ -4,6 +4,7 @@ import ipaddress
 import math
 import re
 import socket
+import uuid
 from concurrent.futures import ThreadPoolExecutor, as_completed
 from pathlib import Path
 from urllib.parse import quote, urljoin, urlsplit
@@ -11,6 +12,7 @@ from urllib.parse import quote, urljoin, urlsplit
 import httpx
 from PIL import Image, ImageOps
 from fastapi import APIRouter, File, Form, Request, UploadFile
+from fastapi.concurrency import run_in_threadpool
 from fastapi.responses import JSONResponse, PlainTextResponse, RedirectResponse
 
 import plans
@@ -145,7 +147,7 @@ def _download_and_upload_image(url: str) -> str:
         with httpx.Client(timeout=10, follow_redirects=False, headers=headers) as client:
             for _ in range(4):
                 if not _is_safe_public_url(current):
-                    return url
+                    return ""
                 with client.stream("GET", current) as r:
                     if r.status_code in (301, 302, 303, 307, 308):
                         loc = r.headers.get("location")
@@ -156,8 +158,8 @@ def _download_and_upload_image(url: str) -> str:
                     if r.status_code != 200:
                         return url
                     ct = (r.headers.get("content-type") or "").lower()
-                    if ct and not ct.startswith("image/"):
-                        return url
+                    if ct and (not ct.startswith("image/") or "svg" in ct):
+                        return ""
                     chunks = []
                     total = 0
                     for chunk in r.iter_bytes(65536):
@@ -168,23 +170,11 @@ def _download_and_upload_image(url: str) -> str:
                     data = b"".join(chunks)
                     if not data:
                         return url
-
-                    ext = "jpg"
-                    if "png" in ct:
-                        ext = "png"
-                    elif "webp" in ct:
-                        ext = "webp"
-                    elif "gif" in ct:
-                        ext = "gif"
-                    elif "jpeg" in ct or "jpg" in ct:
-                        ext = "jpg"
-                    else:
-                        path = urlsplit(current).path.lower()
-                        for e in ("png", "webp", "gif", "jpeg", "jpg"):
-                            if path.endswith("." + e):
-                                ext = "jpg" if e == "jpeg" else e
-                                break
-                    return upload_product_image(data, ext)
+                    real_mime = sniff_image_mime(data)
+                    if not real_mime:
+                        return ""
+                    opt_data, opt_ext = _optimize_product_image(data, real_mime)
+                    return upload_product_image(opt_data, opt_ext)
         return url
     except Exception as error:
         print("Image download xətası:", type(error).__name__, url[:60])
@@ -195,7 +185,7 @@ def _process_image_urls(urls: list[str], existing_urls: set[str] | None = None) 
     if not urls:
         return []
     existing_urls = existing_urls or set()
-    result: list[str] = [""] * len(urls)
+    result: list[str | None] = [None] * len(urls)
     to_download: list[tuple[int, str]] = []
 
     for i, u in enumerate(urls):
@@ -207,24 +197,24 @@ def _process_image_urls(urls: list[str], existing_urls: set[str] | None = None) 
             to_download.append((i, u))
 
     if not to_download:
-        return result
+        return [r for r in result if r]
 
-    with ThreadPoolExecutor(max_workers=min(5, len(to_download))) as pool:
-        futures = {pool.submit(_download_and_upload_image, url): idx for idx, url in to_download}
-        try:
-            for future in as_completed(futures, timeout=25):
-                idx = futures[future]
-                try:
-                    result[idx] = future.result() or urls[idx]
-                except Exception:
-                    result[idx] = urls[idx]
-        except Exception:
-            pass
+    pool = ThreadPoolExecutor(max_workers=min(5, len(to_download)))
+    futures = {pool.submit(_download_and_upload_image, url): idx for idx, url in to_download}
+    try:
+        for future in as_completed(futures, timeout=25):
+            idx = futures[future]
+            try:
+                val = future.result()
+                result[idx] = val if val is not None else urls[idx]
+            except Exception:
+                result[idx] = urls[idx]
+    except Exception:
+        pass
+    finally:
+        pool.shutdown(wait=False, cancel_futures=True)
 
-    for i, u in enumerate(urls):
-        if result[i] == "":
-            result[i] = u
-    return result
+    return [x for i, r in enumerate(result) if (x := (r if r is not None else urls[i]))]
 
 
 def _save_images(files: list[UploadFile], max_count: int = 10) -> list[str]:
@@ -482,6 +472,8 @@ def remove_product(request: Request, product_id: str = Form()):
     user_id = get_user_id(request)
     if not user_id:
         return PlainTextResponse("Daxil olmalısınız", status_code=401)
+    if too_many_attempts(f"prod_del:{user_id}", limit=30, window=60):
+        return PlainTextResponse("Çox tez-tez əməliyyat edirsiniz. Bir az gözləyin.", status_code=429)
     try:
         pid = int(product_id)
     except ValueError:
@@ -499,6 +491,8 @@ def toggle_stock(request: Request, product_id: str = Form(), in_stock: str = For
     user_id = get_user_id(request)
     if not user_id:
         return PlainTextResponse("Daxil olmalısınız", status_code=401)
+    if too_many_attempts(f"prod_stk:{user_id}", limit=60, window=60):
+        return PlainTextResponse("Çox tez-tez əməliyyat edirsiniz. Bir az gözləyin.", status_code=429)
     try:
         pid = int(product_id)
     except ValueError:
@@ -595,10 +589,10 @@ def ai_link(request: Request, url: str = Form()):
 
 @router.post("/products/ai-image")
 async def ai_image(request: Request, screenshot: UploadFile = File(...)):
-    user_id = get_user_id(request)
+    user_id = await run_in_threadpool(get_user_id, request)
     if not user_id:
         return JSONResponse({"error": "Daxil olmalısınız"}, status_code=401)
-    if not plans.has_feature(user_id, "ai_link"):
+    if not await run_in_threadpool(plans.has_feature, user_id, "ai_link"):
         return JSONResponse({"error": "Sizin paketdə AI link/şəkil oxuma bağlıdır."}, status_code=403)
     if too_many_attempts(f"aiimg:{user_id}", limit=10, window=60):
         return JSONResponse({"error": "Çox tez-tez sorğu göndərirsiniz. Bir az gözləyin."}, status_code=429)
@@ -608,22 +602,32 @@ async def ai_image(request: Request, screenshot: UploadFile = File(...)):
         return JSONResponse({"error": "Şəkil boşdur"}, status_code=400)
     if len(data) > MAX_SCREENSHOT_BYTES:
         return JSONResponse({"error": "Şəkil 10 MB-dan böyükdür"}, status_code=400)
-    if not plans.try_use(user_id, "ai_imports_monthly"):
+    if not await run_in_threadpool(plans.try_use, user_id, "ai_imports_monthly"):
         return JSONResponse({"error": "Bu ayın AI link/şəkil oxuma limiti dolub."}, status_code=429)
     try:
-        result = read_product_screenshot(data)
+        result = await run_in_threadpool(read_product_screenshot, data)
         if result.get("error"):
-            plans.give_back(user_id, "ai_imports_monthly")
+            await run_in_threadpool(plans.give_back, user_id, "ai_imports_monthly")
     except Exception as error:
-        plans.give_back(user_id, "ai_imports_monthly")
+        await run_in_threadpool(plans.give_back, user_id, "ai_imports_monthly")
         print("AI şəkil xətası:", type(error).__name__, error)
         return JSONResponse({"error": "Şəkil oxunarkən xəta baş verdi. Əl ilə doldurun."}, status_code=500)
     return JSONResponse(result)
 
 
+def _is_uuid(val: str) -> bool:
+    try:
+        uuid.UUID(str(val))
+        return True
+    except (ValueError, TypeError):
+        return False
+
+
 def _render_public_shop(request: Request, shop_key: str):
     try:
-        seller = get_user_by_slug(shop_key) or get_user_public(shop_key)
+        seller = get_user_by_slug(shop_key)
+        if not seller and _is_uuid(shop_key):
+            seller = get_user_public(shop_key)
         products = get_products(seller["id"]) if seller else []
     except Exception as error:
         print("Mağaza oxunmadı:", type(error).__name__)

@@ -14,7 +14,7 @@ from langgraph.prebuilt import ToolNode, tools_condition
 import plans
 from categories import normalize_category
 from config import AI_MODEL as MODEL
-from config import AI_VISION_MODEL, ai_model_chain, build_llm, is_retryable_ai_error
+from config import AI_VISION_MODEL, ai_model_chain, build_llm, extract_ai_text, is_retryable_ai_error
 from database import (
     create_order,
     create_product,
@@ -582,7 +582,7 @@ def _invoke_with_fallback(graph_builder, messages: list, recursion_limit: int, l
                 {"messages": messages},
                 config={"recursion_limit": recursion_limit},
             )
-            return str(result["messages"][-1].content).strip()
+            return extract_ai_text(result["messages"][-1].content).strip()
         except Exception as e:
             if not is_retryable_ai_error(e):
                 raise
@@ -713,7 +713,7 @@ def is_seller_or_product_question(text: str, dm: bool = False) -> bool:
         try:
             llm = build_llm(model_name=model_name, temperature=0, timeout=15, max_retries=0)
             res = llm.invoke([SystemMessage(content=prompt), HumanMessage(content=text[:500])])
-            answer = re.sub(r"<think>.*?</think>", "", str(res.content), flags=re.S)
+            answer = re.sub(r"<think>.*?</think>", "", extract_ai_text(res.content), flags=re.S)
             return answer.strip().upper().startswith("YES")
         except Exception as e:
             if not is_retryable_ai_error(e):

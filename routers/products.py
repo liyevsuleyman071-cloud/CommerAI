@@ -152,11 +152,11 @@ def _download_and_upload_image(url: str) -> str:
                     if r.status_code in (301, 302, 303, 307, 308):
                         loc = r.headers.get("location")
                         if not loc:
-                            return url
+                            return ""
                         current = urljoin(current, loc)
                         continue
                     if r.status_code != 200:
-                        return url
+                        return ""
                     ct = (r.headers.get("content-type") or "").lower()
                     if ct and (not ct.startswith("image/") or "svg" in ct):
                         return ""
@@ -165,20 +165,20 @@ def _download_and_upload_image(url: str) -> str:
                     for chunk in r.iter_bytes(65536):
                         total += len(chunk)
                         if total > MAX_IMAGE_BYTES:
-                            return url
+                            return ""
                         chunks.append(chunk)
                     data = b"".join(chunks)
                     if not data:
-                        return url
+                        return ""
                     real_mime = sniff_image_mime(data)
                     if not real_mime:
                         return ""
                     opt_data, opt_ext = _optimize_product_image(data, real_mime)
                     return upload_product_image(opt_data, opt_ext)
-        return url
+        return ""
     except Exception as error:
         print("Image download xətası:", type(error).__name__, url[:60])
-        return url
+        return ""
 
 
 def _process_image_urls(urls: list[str], existing_urls: set[str] | None = None) -> list[str]:
@@ -206,15 +206,15 @@ def _process_image_urls(urls: list[str], existing_urls: set[str] | None = None) 
             idx = futures[future]
             try:
                 val = future.result()
-                result[idx] = val if val is not None else urls[idx]
+                result[idx] = val if val is not None else ""
             except Exception:
-                result[idx] = urls[idx]
+                result[idx] = ""
     except Exception:
         pass
     finally:
         pool.shutdown(wait=False, cancel_futures=True)
 
-    return [x for i, r in enumerate(result) if (x := (r if r is not None else urls[i]))]
+    return [r for r in result if r]
 
 
 def _save_images(files: list[UploadFile], max_count: int = 10) -> list[str]:
@@ -408,6 +408,7 @@ def update_product_view(
     in_stock: str | None = Form(None),
     image_file: UploadFile | None = File(None),
     image_files: list[UploadFile] = File(default=[]),
+    clear_image: str = Form(""),
 ):
     user_id = get_user_id(request)
     if not user_id:
@@ -440,7 +441,7 @@ def update_product_view(
         return PlainTextResponse(str(error), status_code=400)
 
     extra_urls = _collect_extra_urls(image_urls)
-    existing_main = (existing.get("image_url") or "").strip()
+    existing_main = "" if clear_image == "1" else (existing.get("image_url") or "").strip()
     main_image = saved_url or image_url or existing_main
     all_images = _combine_images(main_image, extra_urls, saved_extras)
 

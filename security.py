@@ -1,6 +1,7 @@
 """Təhlükəsizlik funksiyaları: şifrə, sessiya cookie-si, cəhd limiti."""
 import hashlib
 import hmac
+import os
 import re
 import threading
 import time
@@ -159,16 +160,21 @@ def get_user_id(request: Request) -> str | None:
         return None
 
 
+_TRUST_PROXY_HEADERS = os.getenv("TRUST_PROXY_HEADERS", "1") != "0"
+
+
 def get_client_ip(request: Request) -> str:
-    """Reverse proxy (Railway/Cloudflare) arxasında real müştəri IP-sini qaytarır."""
-    cf_ip = (request.headers.get("cf-connecting-ip") or "").strip()
-    if cf_ip:
-        return cf_ip[:64]
-    xff = (request.headers.get("x-forwarded-for") or "").strip()
-    if xff:
-        first = xff.split(",")[0].strip()
-        if first:
-            return first[:64]
+    """Reverse proxy (Railway/Cloudflare) arxasında real müştəri IP-sini qaytarır.
+    Birbaşa internetə açıq mühitdə .env-də TRUST_PROXY_HEADERS=0 təyin edin."""
+    if _TRUST_PROXY_HEADERS:
+        cf_ip = (request.headers.get("cf-connecting-ip") or "").strip()
+        if cf_ip:
+            return cf_ip[:64]
+        xff = (request.headers.get("x-forwarded-for") or "").strip()
+        if xff:
+            first = xff.split(",")[0].strip()
+            if first:
+                return first[:64]
     return request.client.host if request.client else "unknown"
 
 

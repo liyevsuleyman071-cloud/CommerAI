@@ -128,6 +128,24 @@ def _poll_account_once(seller: dict, platform: str) -> None:
                     timeout=15,
                 )
                 r.raise_for_status()
+            except Exception as error:
+                plans.give_back(seller_id, "replies_monthly")
+                print(f"[Poller v2] Cavab xətası ({plat_comment_id}):", type(error).__name__, error)
+                # Keçici xətada sonrakı dövrdə təkrar cəhd edə bilmək üçün event_id=None yazılır
+                try:
+                    save_social_message({
+                        **base_row,
+                        "event_id": None,
+                        "is_relevant": True,
+                        "sent_link": False,
+                        "status": "failed",
+                    })
+                except Exception as db_err:
+                    print(f"[Poller v2] Failed status yazılmadı ({plat_comment_id}):", type(db_err).__name__)
+                continue
+
+            print(f"[Poller v2] Cavablandı: {platform} comment={plat_comment_id}")
+            try:
                 save_social_message({
                     **base_row,
                     "reply_channel": "public_comment",
@@ -136,18 +154,9 @@ def _poll_account_once(seller: dict, platform: str) -> None:
                     "sent_link": True,
                     "status": "replied",
                 })
-                print(f"[Poller v2] Cavablandı: {platform} comment={plat_comment_id}")
-            except Exception as error:
-                plans.give_back(seller_id, "replies_monthly")
-                print(f"[Poller v2] Cavab xətası ({plat_comment_id}):", type(error).__name__, error)
-                # Keçici xətada sonrakı dövrdə təkrar cəhd edə bilmək üçün event_id=None yazılır
-                save_social_message({
-                    **base_row,
-                    "event_id": None,
-                    "is_relevant": True,
-                    "sent_link": False,
-                    "status": "failed",
-                })
+            except Exception as db_err:
+                # Cavab artıq göndərilib — kvotanı geri qaytarmırıq və status="failed" yazmırıq
+                print(f"[Poller v2] Cavab göndərildi, amma bazaya yazılmadı ({plat_comment_id}):", type(db_err).__name__, db_err)
 
 
 def run_poll_cycle() -> None:

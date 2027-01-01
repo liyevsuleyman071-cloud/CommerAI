@@ -116,17 +116,26 @@ async def shop_chat(request: Request, slug: str):
             name = os.path.basename(up.filename)[:60]
             ext = os.path.splitext(name)[1].lower()
             fct = (getattr(up, "content_type", "") or "").lower()
-            if fct in AI_IMAGE_TYPES and 0 < len(data) <= MAX_IMG_BYTES:
-                real_mime = sniff_image_mime(data)
-                if real_mime:
+            if fct in AI_IMAGE_TYPES:
+                if len(data) > MAX_IMG_BYTES:
+                    return JSONResponse({"error": "Şəkil 5 MB-dan böyükdür."}, status_code=400)
+                if data:
+                    real_mime = sniff_image_mime(data)
+                    if not real_mime:
+                        return JSONResponse({"error": "Şəkil faylı etibarsızdır."}, status_code=400)
                     b64 = base64.b64encode(data).decode("ascii")
                     images.append(f"data:{real_mime};base64,{b64}")
                     label = f"[Şəkil: {name}]"
-            elif ext in AI_TEXT_EXTS and 0 < len(data) <= MAX_DOC_BYTES:
-                txt = data.decode("utf-8", errors="ignore").strip()[:4000]
-                if txt:
-                    doc_text = f"\n[Sənəd: {name}]\n{txt}\n"
-                    label = f"[Sənəd: {name}]"
+            elif ext in AI_TEXT_EXTS:
+                if len(data) > MAX_DOC_BYTES:
+                    return JSONResponse({"error": "Sənəd 150 KB-dan böyükdür."}, status_code=400)
+                if data:
+                    txt = data.decode("utf-8", errors="ignore").strip()[:4000]
+                    if txt:
+                        doc_text = f"\n[Sənəd: {name}]\n{txt}\n"
+                        label = f"[Sənəd: {name}]"
+            else:
+                return JSONResponse({"error": "Bu fayl tipi dəstəklənmir."}, status_code=400)
     else:
         try:
             body = await request.json()

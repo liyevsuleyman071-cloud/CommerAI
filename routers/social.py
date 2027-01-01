@@ -232,7 +232,7 @@ def _summarize_posts(posts: list[dict]) -> dict:
 
 
 def _back(platform: str | None, query: str) -> RedirectResponse:
-    path = f"/social/{platform}" if platform in PLATFORMS else "/social"
+    path = f"/social/{platform}" if platform in PLATFORMS else "/settings/social"
     return RedirectResponse(f"{path}?{query}", status_code=303)
 
 
@@ -296,6 +296,12 @@ def social_callback(request: Request):
         or (account_id and account_id not in account_ids)
     ):
         return _back(platform, "err=callback_failed")
+
+    if not plans.has_feature(user_id, "social"):
+        return _back(platform, "err=plan")
+    user = _load_user(user_id)
+    if not user.get(f"{platform}_id") and not plans.can_connect_social(user_id):
+        return _back(platform, "err=limit")
 
     new_id = account_id or account_ids[0]
     try:

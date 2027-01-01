@@ -43,9 +43,16 @@ def notifications_page(request: Request):
         print("Sifarişlər oxunmadı:", type(error).__name__, error)
         orders = []
     # Sifariş bildirişləri sifarişlər siyahısında onsuz da görünür
-    notes = [n for n in get_seller_notifications(user_id, limit=100) if n.get("kind") != "order"]
-    mark_notifications_read(user_id)
-    invalidate_unread(user_id)
+    try:
+        notes = [n for n in get_seller_notifications(user_id, limit=100) if n.get("kind") != "order"]
+    except Exception as error:
+        print("Bildirişlər oxunmadı:", type(error).__name__, error)
+        notes = []
+    try:
+        mark_notifications_read(user_id)
+        invalidate_unread(user_id)
+    except Exception as error:
+        print("Bildirişlər oxunmuş kimi işarələnmədi:", type(error).__name__, error)
 
     return templates.TemplateResponse(
         request=request,

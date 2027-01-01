@@ -27,11 +27,12 @@ MAX_AI_IMG_BYTES = 5 * 1024 * 1024
 MAX_AI_DOC_BYTES = 200 * 1024
 
 
-def _extract_attachments(files: list[UploadFile]) -> tuple[list[str], str, list[str]]:
+def _extract_attachments(files: list[UploadFile]) -> tuple[list[str], str, list[str], str]:
     """Şəkilləri data URL-ə, mətn sənədlərini prompt parçasına çevirir."""
     images: list[str] = []
     doc_parts: list[str] = []
     labels: list[str] = []
+    last_error = ""
 
     for f in (files or [])[:4]:
         if not f or not f.filename:
@@ -42,19 +43,29 @@ def _extract_attachments(files: list[UploadFile]) -> tuple[list[str], str, list[
         data = f.file.read(MAX_AI_IMG_BYTES + 1)
         if not data:
             continue
-        if ct in AI_IMAGE_TYPES and len(images) < 3 and len(data) <= MAX_AI_IMG_BYTES:
-            real_mime = sniff_image_mime(data)
-            if real_mime:
-                b64 = base64.b64encode(data).decode("ascii")
-                images.append(f"data:{real_mime};base64,{b64}")
-                labels.append(f"[Şəkil: {name}]")
-        elif ext in AI_TEXT_EXTS and len(data) <= MAX_AI_DOC_BYTES:
-            text = data.decode("utf-8", errors="ignore").strip()[:6000]
-            if text:
-                doc_parts.append(f"\n[Sənəd: {name}]\n{text}\n")
-                labels.append(f"[Sənəd: {name}]")
+        if ct in AI_IMAGE_TYPES:
+            if len(data) > MAX_AI_IMG_BYTES:
+                last_error = f"'{name}' şəkli 5 MB-dan böyükdür."
+            elif len(images) < 3:
+                real_mime = sniff_image_mime(data)
+                if real_mime:
+                    b64 = base64.b64encode(data).decode("ascii")
+                    images.append(f"data:{real_mime};base64,{b64}")
+                    labels.append(f"[Şəkil: {name}]")
+                else:
+                    last_error = f"'{name}' etibarlı şəkil faylı deyil."
+        elif ext in AI_TEXT_EXTS:
+            if len(data) > MAX_AI_DOC_BYTES:
+                last_error = f"'{name}' sənədi 200 KB-dan böyükdür."
+            else:
+                text = data.decode("utf-8", errors="ignore").strip()[:6000]
+                if text:
+                    doc_parts.append(f"\n[Sənəd: {name}]\n{text}\n")
+                    labels.append(f"[Sənəd: {name}]")
+        else:
+            last_error = f"'{name}' fayl tipi dəstəklənmir."
 
-    return images, "".join(doc_parts), labels
+    return images, "".join(doc_parts), labels, last_error
 
 
 @router.get("/chat")
@@ -102,8 +113,10 @@ def send_message(
         return PlainTextResponse("Sizin paketdə AI köməkçi bağlıdır.", status_code=403)
 
     message = (message or "").strip()[:2000]
-    images, doc_text, labels = _extract_attachments(files)
+    images, doc_text, labels, att_error = _extract_attachments(files)
     if not message and not images and not doc_text:
+        if att_error:
+            return PlainTextResponse(att_error, status_code=400)
         return PlainTextResponse("")
 
     if not plans.try_use(user_id, "chat_daily"):

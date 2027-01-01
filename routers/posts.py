@@ -54,12 +54,14 @@ def _save_post_trigger(user_id: str, platform: str, post_id: str | None, keyword
         print("Trigger saxlanmadı:", type(error).__name__, error)
 
 
-def _run(request: Request, platform: str, action, limit: tuple[str, int] | None = None):
+def _run(request: Request, platform: str, action, limit: tuple[str, int] | None = None, feature: str | None = None):
     user_id = get_user_id(request)
     if not user_id:
         return _fail("Daxil olmalısınız.", 401)
     if platform not in posting.PLATFORMS:
         return _fail("Platforma tanınmadı.", 404)
+    if feature and not plans.has_feature(user_id, feature):
+        return _fail("Sizin paketdə planlı paylaşım bağlıdır.", 403)
     if limit and check_rate(f"{limit[0]}:{user_id}", [(limit[1], 3600)])[0]:
         return _fail("Saatlıq limitə çatdınız, bir az sonra yoxlayın.", 429)
     try:
@@ -88,7 +90,7 @@ def upload(request: Request, platform: str, file: UploadFile = File()):
         name = os.path.basename(file.filename or "fayl")[:80].replace("[", "(").replace("]", ")")
         item = posting.upload_file(user_id, name, file.content_type, file.file, size)
         return {"file_id": item["file_id"]}
-    return _run(request, platform, action, ("upload", 60))
+    return _run(request, platform, action, ("upload", 60), feature="posting")
 
 
 @router.get("/social/{platform}/posts")
@@ -105,7 +107,7 @@ def create(request: Request, platform: str, data: NewPost):
         if data.trigger_keyword.strip() and data.trigger_reply.strip():
             _save_post_trigger(user_id, platform, post_id, data.trigger_keyword, data.trigger_reply)
         return {"id": post_id}
-    return _run(request, platform, action, ("post", 50))
+    return _run(request, platform, action, ("post", 50), feature="posting")
 
 
 @router.post("/social/{platform}/posts/{post_id}/cancel")
@@ -136,4 +138,4 @@ def caption(request: Request, platform: str, data: Hint):
         except Exception:
             plans.give_back(user_id, "chat_daily")
             raise
-    return _run(request, platform, action, ("caption", 20))
+    return _run(request, platform, action, ("caption", 20), feature="posting")

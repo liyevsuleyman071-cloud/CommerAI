@@ -43,7 +43,7 @@ MODEL = AI_MODEL
 
 
 def _resolve_api_key(prov: str) -> str:
-    if AI_API_KEY:
+    if AI_API_KEY and prov == (AI_PROVIDER or "openrouter").strip().lower():
         return AI_API_KEY
     env_map = {
         "openrouter": "OPENROUTER_API_KEY",
